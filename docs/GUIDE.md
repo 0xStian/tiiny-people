@@ -38,8 +38,10 @@ stand-in for the Tiiny, so that no real device's name shows.)*
 - It was built and tried on Linux. On macOS and Windows its unit tests pass (GitHub runs them there with every
   change), and nobody has used it there by hand yet.
 - The Tiiny it was built and measured with ran TiinyOS 0.1.39, as the **Tiiny** tab calls it (Tiiny's own app
-  calls that number the Service version). On the update of late November 2026 (0.1.56 and later) it has not been
-  tried yet.
+  calls that number the Service version). It was tried again on 0.1.60, the update of late November 2026: a town
+  runs there as before ([what moved on the device](DEVICE_NOTES.md#on-tiinyos-0160-tried-on-2026-12-02)). The
+  address that update's notes name, `http://127.0.0.1:60000`, belongs to the TiinyOS app on a Mac or a Windows PC.
+  Tiiny People does not use it: it talks to the Tiiny's own address.
 
 Without a Tiiny you can still try it: a world can run on simple stand-in minds (rules and chance).
 
@@ -49,7 +51,8 @@ Without a Tiiny you can still try it: a world can run on simple stand-in minds (
 python3 tiiny_people.py
 ```
 
-Your browser opens the welcome page (or open the address it prints, `http://127.0.0.1:8780/`).
+Your browser opens the welcome page (or open the address it prints, `http://127.0.0.1:8780/`). It also prints the
+address under which other devices at home can watch: see [From other devices](#from-other-devices).
 
 1. **Tiiny** (top left) gets your device ready: it searches the network, you log in once with the Tiiny's password,
    and it shows which model does each job. A missing one has **Get it** beside it. If the `tiiny` tool on this
@@ -65,6 +68,10 @@ Your browser opens the welcome page (or open the address it prints, `http://127.
 | `--pace 0.5` | Seconds per world minute for this run, instead of the world's own speed |
 | `--minds stand-in` | For this run no Tiiny is asked. `--minds decisions`: a silent town (only the decision model). `--minds tiiny`: full minds |
 | `--port 8780`, `--data DIR` | Where the page is served, and the folder the worlds are kept in |
+| `--local` | Serves the page to this computer only. Without it, other devices on your network can open it and watch |
+| `--open` | Other devices can do everything this computer can, without a password |
+| `--name NAME` | Another name this computer is reached by, if the page refuses to answer under it |
+| `--resume` | Goes on with the world that was running when the program last stopped (the container starts this way) |
 | `--no-browser` | Doesn't open a browser |
 
 Stop it with Ctrl+C. The town gives its models back to the Tiiny and goes on from where it was next time.
@@ -826,6 +833,62 @@ Until version 6.0 this program was called Terrarium. Nothing of yours is lost wi
   and set it up again as below; the new one is called `tiiny-people`.
 - **In your browser:** what the page kept (your settings, what you asked whom) is carried over.
 
+## From other devices
+
+The page is on your network. When the program starts, it says where:
+
+```
+  page    : http://127.0.0.1:8780/
+  network : http://192.168.1.20:8780/   other devices can watch there (--open: they can do everything; --local: this computer only)
+```
+
+Open the second address on a phone, a tablet or another computer at home. The same address stands at the bottom of
+**Settings**, under **Other devices**. On most home networks the computer's name works as well:
+`http://its-name.local:8780/`.
+
+A device that watches sees the town as you do, as it happens. It has **watching** beside the town's name, and the
+buttons it could not use are not there:
+
+<img src="images/watching-phone.png" width="300" alt="A phone that watches a town: “watching” beside the town's name, the row of buttons without Worlds, the town, its inhabitants along the bottom, and the speed shown in grey">
+
+*A stand-in town on a phone that watches. The speed shows, and is set on the computer that runs the town.*
+
+| | A watching device | With `--open`, and in a container |
+|---|---|---|
+| The town as it happens, every card, the story, Progress, the past, the film, voices | yes | yes |
+| Speed and pause, a question to an inhabitant or to the town, a dream, leading someone, a stranger of your making | no | yes |
+| Worlds: making, opening, stopping, removing, bringing in, downloading; who thinks for the town | no | yes |
+| The Tiiny: finding it, logging in, choosing and fetching models; voices and quick nights | no | yes |
+
+- **Each device looks where it likes.** The camera, Watch mode, the sound, whose thoughts show over heads and how
+  far back in time it has gone are its own. Any number of devices can watch at once.
+- **What the computer changes shows everywhere:** the speed, a pause, another world. While no town is open, a
+  watching device waits on the welcome page and shows the town as soon as there is one.
+- **Passing thoughts** are written for whoever the computer's own page follows. A watching device's choice counts
+  while that page follows nobody.
+- **`--open`** lets every device do everything this computer can. There is no password, so whoever is on your
+  network can then also remove a world or type the Tiiny's password. One inhabitant is led at a time, whichever
+  device does it: a device that opens the page meanwhile finds the bar at the bottom too, and can choose as well.
+- **`--local`** keeps the page to this computer, as it was before version 6.6.
+
+**If the page doesn't open on the other device,** it is nearly always one of these:
+
+- **The two are not on the same network.** A guest Wi-Fi keeps its devices apart, and so does a VPN on either of
+  them.
+- **The computer's firewall keeps port 8780 closed.** On Fedora Workstation the usual setting lets it through.
+  Where `firewalld` doesn't: `sudo firewall-cmd --add-port=8780/tcp --permanent`, then `sudo firewall-cmd --reload`.
+  With `ufw`: `sudo ufw allow 8780/tcp`. macOS and Windows ask at the first start whether Python may accept
+  connections: say yes (on Windows: for private networks).
+- **The address has changed.** A router gives a computer a new one now and then. The start prints the one of the
+  moment, and so does **Settings**.
+- **The page says it only answers under this computer's own address or name.** Then it was asked for by a name the
+  program can't know to be its own, such as one your router made up (`box.lan`). Use the address, or start with
+  `--name box.lan`. Its own name, names that end in `.local`, and every address need no such thing.
+
+The page has no password and nothing in it is encrypted: it is made for a home. What that means, and what a watching
+device can read, is in [SECURITY.md](../SECURITY.md#who-can-reach-the-page). On a network you share with people you
+don't know, start with `--local`.
+
 ## Around the clock
 
 ```
@@ -836,9 +899,74 @@ writes a systemd user service for that world (with any other options you add) an
 switch it on, keep it running while you are logged out, and stop it. Stopping gives the Tiiny's models back.
 The file it writes passes systemd's own check (`systemd-analyze verify`); running it as a service is untried.
 
-The page is served to this computer only (`127.0.0.1`). To watch from another one, forward the port, for example
-with `ssh -L 8780:127.0.0.1:8780 thatcomputer`. It has no password: whoever can use this computer can open it. What
-it answers to, and what it refuses, is in [SECURITY.md](../SECURITY.md).
+A town that runs as a service is watched like any other: from this computer, and from other devices at home (see
+[From other devices](#from-other-devices)). On a machine without a screen of its own, add `--open` to the line above,
+so that the town can be steered from wherever you sit; or run it [in a container](#in-a-container), which does that
+by itself.
+
+## In a container
+
+For a machine that is always on: a home server, a NAS, a Raspberry Pi. It needs Docker with Compose.
+
+```
+curl -O https://raw.githubusercontent.com/0xStian/tiiny-people/main/compose.yaml
+docker compose up -d
+```
+
+Then open `http://<that machine's address>:8780/` on any device at home, make a world, and leave it to itself.
+
+- **Every device can do everything there,** and there is no password. A container has no screen of its own, so
+  nobody would be "the computer that runs the town". [SECURITY.md](../SECURITY.md#in-a-container) says what that
+  hands out. To keep the page to the machine itself, publish the port as `127.0.0.1:8780:8780` (the last lines of
+  `compose.yaml`).
+- **It goes on by itself.** After a restart of the machine or an update of the image, the town that was running
+  runs again. A town you stopped on the page (**Worlds**, **Stop it**) stays stopped.
+- **Everything it keeps is in one folder,** `tiiny-people-data` beside `compose.yaml`: the worlds in `worlds`, the
+  login to the Tiiny in `tiiny`. That folder is the backup. (**Download** on the page gives a single world.)
+- **Stopping gives the models back.** `docker compose down` stops the town, which unloads what it loaded on the
+  Tiiny. `compose.yaml` allows a minute for that. With plain `docker stop`, add `-t 60`.
+- **Updating:** `docker compose pull`, then `docker compose up -d`.
+
+**The Tiiny.** A container gets to your Tiiny in one of two ways:
+
+1. **Log in on the page:** **Tiiny** on the welcome page, then the Tiiny's password, once. The key the Tiiny answers
+   with is kept in the data folder.
+2. **Share the login of Tiiny's own tool,** if that is set up on the machine: take the `#` from the line with
+   `~/.local/tiiny` in `compose.yaml`. The town then uses the same login as the `tiiny` command, and needs no
+   password.
+
+With host networking, which `compose.yaml` uses, the town looks for your Tiiny on the network by itself. That
+is Linux only. Docker Desktop on macOS and Windows has no host networking: there you publish the port instead (the
+last lines of `compose.yaml`) and type the Tiiny's address on the welcome page.
+
+**Whose files they are.** The town does not run as root. It runs as the owner of its data folder; where Docker
+made that folder itself, as user 1000. With the tool's folder shared, it runs as that folder's owner, so that the
+login stays yours. `PUID` and `PGID` in `compose.yaml` say it outright. In rootless Docker or Podman the container's
+root is you, and the town stays that.
+
+| In `compose.yaml` | What it does |
+|---|---|
+| `command: ["--world", "Riverside"]` | Always this world; it is made at the first start |
+| `command: ["--name", "box.lan"]` | Another name the machine is reached by (see [From other devices](#from-other-devices)) |
+| `TIINY_PEOPLE_PORT=9000` | Another port, with host networking. With a published port, change its left number instead |
+| `PUID=1000`, `PGID=1000` | The user and the group the files belong to |
+
+Without Compose:
+
+```
+docker run -d --name tiiny-people --network host --restart unless-stopped -v "$PWD/tiiny-people-data:/data" ghcr.io/0xstian/tiiny-people
+```
+
+To build the image yourself, in the project's folder: `docker build -t tiiny-people .`
+
+**What was tried.** GitHub builds the image with every change and runs it with Docker on Linux: started with
+`compose.yaml` as it is, with a published port, and with a login folder shared (`checks/container.py`). On a real
+Tiiny, a town of seven minutes ran from the image with the tool's folder shared: it found the login, loaded its
+three models, and gave them back when it was stopped
+([the numbers](DEVICE_NOTES.md#from-the-container-image-a-town-of-seven-minutes-on-2026-12-02)). Where that was done
+no Docker could run, so the image was built with Podman and its files were started directly, on the machine's own
+network. Not tried: Docker Desktop on macOS and Windows, running containers with Podman, the container managers of
+NAS systems, and the way to a real Tiiny through Docker's own network (a published port).
 
 ## Going back in time
 
@@ -891,6 +1019,8 @@ given them). And any world can be asked about: what its record knows is put into
 | `town/host.py` | The worlds on this computer: making, opening, backing up |
 | `static/js/watch.js`, `film.js`, `gif.js`, `book.js` | Watch mode, the film of the town so far (and the GIF it can be saved as), the chronicle as a book |
 | `static/js/cards/` | The cards: an inhabitant, a building, a place out on the land, the town (and its Progress tab), the story, the people, the Tiiny, settings |
+| `town/net.py` | The page on the network: which requests are meant for this computer, who counts as this computer, under which addresses others find it |
+| `Dockerfile`, `compose.yaml`, `docker/start.py` | The container: what the image holds, how it is started, and the entry script that chooses whose files the town's are |
 | `town/server.py`, `static/` | The page. `static/sheet.html` shows every building, tree and creature the town is drawn from, in every season; `/?season=winter&sky=snow` shows a town under any sky |
 | `tests/` | The unit tests, and the stand-in Tiiny they use (`fake_tiiny.py`) |
 | `checks/` | What the unit tests cannot see: the page in a real browser, older worlds, the balance of the rules, and the scripts that measured things on a real Tiiny ([what each is](../checks/README.md)) |
@@ -903,7 +1033,8 @@ python3 -m unittest
 ```
 
 They use a stand-in Tiiny (`tests/fake_tiiny.py`) and never reach a real device. GitHub runs them with every change:
-on Linux with every Python from 3.8 to 3.15, and on macOS and Windows with the newest.
+on Linux with every Python from 3.8 to 3.15, and on macOS and Windows with the newest. It also builds the container
+image and runs it with Docker (`checks/container.py`).
 
 What they cannot see (the page in a real browser, worlds made by older versions, whether twenty towns get through
 their winters, what a real Tiiny answers) is checked by the scripts in [`checks/`](../checks/README.md).

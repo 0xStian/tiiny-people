@@ -1,7 +1,7 @@
 /* An inhabitant's card: who it is, how it is, what it is doing and has in mind; and behind tabs its nature, its
    diary, its talks, its friends, how it chose, and its life. */
 import { hear, voice } from '../sound.js';
-import { A, el, bus, get, post, kept, when, dayOf, doing, pretty, kindWord, aKind, intentText, KIND, KIND_ICON, plural, cap, list, pro, madeWord, TRADE, HOUSE } from '../util.js';
+import { A, el, bus, get, post, kept, when, dayOf, doing, pretty, kindWord, aKind, intentText, KIND, KIND_ICON, plural, cap, list, pro, madeWord, TRADE, HOUSE, onlooker } from '../util.js';
 import { icon } from '../icons.js';
 import { MOOD_TONE, MOOD_WORD } from '../creature.js';
 import { face, chip, botOf } from '../faces.js';
@@ -41,7 +41,7 @@ export async function openCharacter(id) {
   card.body.remove();
   card.el.classList.add('inhabitant');
   card.el.classList.toggle('big', kept.get(':bigcard') === '1');
-  me.tabs = tabs(TABS, tab, key => { me.tab = key; pane(true); });
+  me.tabs = tabs(onlooker() ? TABS.filter(t => t[0] !== 'ask') : TABS, tab, key => { me.tab = key; pane(true); });      // (asking and dreams are for the computer that runs the town)
   me.stick.append(me.slim, me.tabs);
   me.scroll.append(me.head, me.stick, me.pane);
   card.el.append(me.scroll);
@@ -180,7 +180,7 @@ function head() {
   const ask = el('button', 'link ask', `ask ${w.him} something`); ask.type = 'button';
   ask.onclick = () => { me.tabs.children[TABS.findIndex(t => t[0] === 'ask')].click(); setTimeout(() => { if (me && me.meet.q && !me.meet.q.disabled) me.meet.q.focus({preventScroll: true}); }, 400); };
   const kids = [el('div', 'who', me.face, el('div', '', el('h2', '', d.name, el('small', '', d.byname)), el('p', 'sub', sub), mood, d.feel ? el('span', 'tiny', ` · ${w.he} ${d.feel}`) : null,
-    d.guest ? null : el('div', '', ask)), me.tools)];
+    d.guest || onlooker() ? null : el('div', '', ask)), me.tools)];
   const slimSig = [d.name, what, ic, tone].join('|');
   if (me.slimSig !== slimSig) {      // whose card this is, for when the head has scrolled away: a face, the name, what it is doing, and the card's two buttons again
     me.slimSig = slimSig;
@@ -202,7 +202,7 @@ function head() {
   if (d.dog) kids.push(el('p', 'dream', icon('heart', 15), d.dog.name ? ` Has a dog, ${d.dog.name}, that follows ${w.him} everywhere.` : ` A dog has taken to ${w.him}, and follows ${w.him} everywhere.`));
   if (d.dream && !d.guest) kids.push(el('p', 'dream', icon('star', 15), ` Longs ${d.dream}.`));
   let lead = null;                          // be this one: its choices are yours from then on (play.js), until you hand it back
-  if (A.live && !d.guest && d.stage !== 'child' && A.W.play) {
+  if (A.live && !d.guest && d.stage !== 'child' && A.W.play && !onlooker()) {
     const mine = leading() === d.id;
     lead = el('button', 'link lead', mine ? 'hand back' : `lead ${w.him}`); lead.type = 'button';
     lead.title = mine ? `${d.name} goes on by ${w.himself || 'itself'} again` : `Be ${d.name}: you choose what ${w.he} does, by the bar at the bottom or by clicking in the picture`;
@@ -303,7 +303,7 @@ const PANES = {
       play.onclick = sound;
       other.onclick = async () => { other.disabled = true; await post('/api/voice/new', {bot: d.id}); other.disabled = false; sound(); };
       other.title = `${w.He} gets another voice, and keeps that one from now on`;
-      out.push(el('div', 'chips voicing', play, other));
+      out.push(el('div', 'chips voicing', play, onlooker() ? null : other));
     }
     if (d.dream_far) {                     // what she or he longs for, and how far it has come true
       const [share, words] = d.dream_far, fill = el('b'); fill.style.width = `${Math.round(share * 100)}%`; fill.style.background = d.came_true != null ? 'var(--leaf)' : 'var(--sun)';

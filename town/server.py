@@ -3,8 +3,10 @@
 The page only draws. Every frame it shows, of now or of the past, is worked out here from the record. Looking at
 the past replays a copy; the living world is never touched by a viewer.
 
-It listens on 127.0.0.1 and only answers requests addressed to this computer, so a web page elsewhere can't read it;
-what another site's page asks of it is turned away, and no other site can show it in a frame.
+It only answers requests addressed to this computer (town/net.py), so a web page elsewhere can't read it; what
+another site's page asks of it is turned away, and no other site can show it in a frame. Since 6.6 it is on the
+network unless told otherwise: other devices may look, and only this computer changes things, unless the town was
+opened to every device (--open, and always in a container).
 """
 
 from __future__ import annotations
@@ -24,6 +26,7 @@ from pathlib import Path
 
 from . import bots as botlib
 from . import engine
+from . import net
 from . import progress
 from . import society
 from . import story
@@ -32,7 +35,8 @@ from .record import SNAP_EVERY
 from .tiiny import Unavailable
 
 STATIC = Path(__file__).resolve().parent.parent / "static"
-LOCAL = ("127.0.0.1", "localhost", "[::1]")
+WATCHING = "Only the computer that runs this town can change things."      # what another device is told when it asks for more than a look
+WATCHERS_MAY = ("/api/watching", "/api/listening")      # what a watching device may say all the same: whom it follows, that its sound is on
 PACES = (0.25, 4.0)         # the quickest and the slowest a viewer may set, in seconds per world minute
 QUICK = 0.04                # a minute of a night in which the whole town sleeps and nothing stirs: eight hours in twenty seconds
 UNHURRIED, BRISK = 2.0, 0.5 # the two paces of a town that chooses its own speed: while there is something to hear or to fear, and in between
@@ -312,7 +316,19 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
     def local(self) -> bool:
-        return (self.headers.get("Host") or "").rsplit(":", 1)[0].lower() in LOCAL
+        """Is this request addressed to this computer: by an IP address, as localhost, or by one of its names?"""
+        return net.addressed(self.headers.get("Host"), self.server.names)
+
+    def full(self) -> bool:
+        """May whoever asks change things? This computer itself may; another device only when the town was opened to
+        every device."""
+        if self.server.open:
+            return True
+        try:
+            here = self.connection.getsockname()[0]
+        except OSError:
+            here = ""
+        return self.server.near(self.client_address[0], here)
 
     def foreign(self) -> bool:
         """Does another site's page ask this? A browser says where a request comes from (Sec-Fetch-Site): this page's
@@ -343,10 +359,15 @@ class Handler(BaseHTTPRequestHandler):
             if not ours or kind != "application/octet-stream" or self.headers.get("X-Tiiny-People") != "1" or not hasattr(host, "adopt"):
                 self.close_connection = True
                 return self.send_json({"error": "Not allowed."}, 403)
+            if not self.full():
+                self.close_connection = True
+                return self.send_json({"error": WATCHING, "watching": True}, 403)
             return self.take_in(host, length, {k: v[0] for k, v in urllib.parse.parse_qs(url.query).items()}.get("name", ""))
         raw = self.rfile.read(min(length, 65536)) if length > 0 else b""
         if not ours or kind != "application/json":
             return self.send_json({"error": "Not allowed."}, 403)
+        if path not in WATCHERS_MAY and not self.full():       # another device, and the town is not open to all: it watches
+            return self.send_json({"error": WATCHING, "watching": True}, 403)
         try:
             body = json.loads(raw or b"{}")
             if not isinstance(body, dict):
@@ -387,7 +408,7 @@ class Handler(BaseHTTPRequestHandler):
                     host.open(str(body.get("id") or ""))
                     return self.send_json({"ok": True, "id": host.open_id})
                 if path == "/api/worlds/close":
-                    return self.send_json({"ok": True, "unloaded": host.close()})
+                    return self.send_json({"ok": True, "unloaded": host.stop()})      # (stopped by someone: not gone on with by itself at the next start)
                 if path == "/api/worlds/minds":      # who thinks for the open world, from now on
                     return self.send_json({"ok": True, "minds": host.rethink(str(body.get("minds") or "")).mode})
                 if path == "/api/worlds/remove":
@@ -518,10 +539,19 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json({"ok": True})
         if path == "/api/watching":                  # the page follows an inhabitant (it says so every few seconds): only then are passing thoughts written for it
             bid = str(body.get("bot") or "")
-            live.watched = (bid, time.time() + 30) if bid in live.state["bots"] else ("", 0.0)
+            mine, now = self.full(), time.time()
+            if mine or now >= live.watched_here:      # (a watching device's word counts while this computer's own page follows nobody)
+                live.watched = (bid, now + 30) if bid in live.state["bots"] else ("", 0.0)
+                if mine:
+                    live.watched_here = live.watched[1]
             return self.send_json({"ok": True})
         if path == "/api/listening":                 # the page has its sound on (it says so every few seconds): only then are voices made
-            live.heard = time.time() + (40 if body.get("on") else -1)
+            who, now = self.client_address[0], time.time()         # (kept for each device: one that switches its sound off doesn't silence another's)
+            hearing = {k: v for k, v in live.hearing.items() if v > now and k != who}
+            if body.get("on"):
+                hearing[who] = now + 40
+            live.hearing = hearing
+            live.heard = max(hearing.values(), default=now - 1)
             return self.send_json({"ok": True})
         if path == "/api/settings" and live.sched:
             said = {}
@@ -597,7 +627,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         if not self.local():
-            return self.send_json({"error": "This viewer only answers on this computer."}, 403)
+            return self.send_json({"error": "This page only answers under this computer's own address or name."}, 403)
         url = urllib.parse.urlsplit(self.path)
         if url.path.startswith("/api/") and self.foreign():
             return self.send_json({"error": "Only this page may ask that."}, 403)
@@ -612,11 +642,14 @@ class Handler(BaseHTTPRequestHandler):
             if url.path.startswith("/static/"):
                 return self.static(url.path[len("/static/"):])
             if url.path == "/api/app":
+                mine = self.full()                   # (this computer, or a town open to all: everything; another device: a look)
                 return self.send_json({"version": VERSION, "engine": engine.ENGINE, "world": host.open_id if live else getattr(host, "changing", None), "name": live.state["name"] if live else "",
-                                       "worlds": hasattr(host, "worlds")})
+                                       "worlds": hasattr(host, "worlds"), "you": "host" if mine else "guest", "open": bool(self.server.open), "hosted": bool(self.server.hosted),
+                                       "container": bool(self.server.container), "port": self.server.server_address[1],
+                                       "addresses": net.addresses() if mine and self.server.hosted and not self.server.container else []})
             if hasattr(host, "worlds"):
                 if url.path == "/api/worlds":
-                    return self.send_json({"worlds": host.worlds(), "open": host.open_id, "folder": host.data, "version": VERSION})
+                    return self.send_json({"worlds": host.worlds(), "open": host.open_id, "folder": host.data if self.full() else "", "version": VERSION})      # (where the files lie is this computer's own business)
                 if url.path == "/api/preview":       # the world a spec would make: for the world maker, and for the picture behind the welcome
                     try:
                         spec = json.loads(q.get("spec") or "{}")
@@ -624,9 +657,13 @@ class Handler(BaseHTTPRequestHandler):
                         spec = {}
                     return self.send_json(host.preview(spec))
                 if url.path == "/api/setup":         # where things stand with the Tiiny, and whether it has what a town needs
+                    if not self.full():              # (the Tiiny is set up from this computer; a watching device's page never asks)
+                        return self.send_json({"error": WATCHING, "watching": True}, 403)
                     st = host.setup.status()
                     return self.send_json({"status": st, "models": host.setup.models() if st["state"] == "ok" else None})
                 if url.path == "/api/worlds/export":
+                    if not self.full():              # a world's file holds everything the town ever said: for this computer only
+                        return self.send_json({"error": WATCHING, "watching": True}, 403)
                     try:
                         path, name = host.export(q.get("id", ""))
                     except Exception as e:
@@ -736,7 +773,8 @@ class Handler(BaseHTTPRequestHandler):
                         mine = next((g for g in (s.get("guests") or {}).values() if g.get("yours")), None)      # the stranger whoever watches the town came as, until the town has answered
                         return self.send_json({"bot": "", "led": engine.led(s), "options": [], "floor": live.thoughts.floor_state() if live.thoughts else None,
                                                "guest": {"id": mine["id"], "name": mine["name"], "here": bool(mine.get("here")), "leaving": bool(mine.get("leaving"))} if mine else None})
-                    live.led_seen = time.monotonic()
+                    if self.full():                  # (the page of whoever leads is there; a watching device's look says nothing about that)
+                        live.led_seen = time.monotonic()
                     task = bot["task"]
                     opts = engine.options(s, live.rules, bid) if engine.free(bot) else []
                     return self.send_json({"bot": bid, "led": engine.led(s), "away": bool((s.get("played") or {}).get("away")), "free": engine.free(bot), "t": s["tick"],
@@ -863,7 +901,9 @@ class Live:
         self.led_seen = self.led_chose = time.monotonic()         # when the page of whoever leads an inhabitant last asked what it could do, and last chose for it
         self.led_idle = None                                      # since when the led one has stood with nothing to do
         self.heard = 0.0             # until when someone is known to be listening with the sound on
+        self.hearing = {}            # ... and which devices said so, each until when
         self.watched = ("", 0.0)     # the inhabitant someone is following, and until when that is known
+        self.watched_here = 0.0      # ... and until when this computer's own page said so (its word goes before a watching device's)
         self.mind = Mind(self.record)
         last = self.record.last_tick()
         self.mind.take(self.record.events(max(0, last - THOUGHTS), last, kinds=list(MINDED), limit=400))
@@ -1012,9 +1052,16 @@ def host_most(host) -> int:
     return hosts.MOST_UPLOAD
 
 
-def serve(what, port: int = 8780):
-    """The web server for a host (host.Host), or for one living world."""
-    httpd = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+def serve(what, port: int = 8780, bind: str = "127.0.0.1", open: bool = False, names=(), near=None):
+    """The web server for a host (host.Host), or for one living world. `bind`: the address it listens on ("" for every
+    address of this computer: the page is on the network). `open`: other devices may do what this computer may.
+    `names`: other names this computer is reached by. `near`: who counts as this computer (net.near; tests say
+    otherwise to be "another device")."""
+    httpd = ThreadingHTTPServer((bind, port), Handler)
     httpd.daemon_threads = True
+    httpd.open, httpd.near = bool(open), near or net.near
+    httpd.hosted = not (bind.startswith("127.") or bind in ("localhost", "::1"))
+    httpd.names = {str(n).strip().lower() for n in names if str(n).strip()} | net.own_names()
+    httpd.container = bool(os.environ.get("TIINY_PEOPLE_CONTAINER"))
     httpd.host = what if hasattr(what, "open_id") else One(what)
     return httpd

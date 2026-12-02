@@ -8,7 +8,7 @@
 
    The same director serves "Follow the action" (Settings): the camera alone, with the page as it is, whenever nobody
    has steered for a while. */
-import { A, $, el, bus, post, doing, pretty } from './util.js';
+import { A, $, el, bus, post, doing, pretty, onlooker } from './util.js';
 import { icon } from './icons.js';
 import * as world from './world.js';
 import { closeCard } from './cards/base.js';
@@ -121,7 +121,7 @@ export function start() {
   const box = $('caption'), give = el('button', 'btn small', icon('close', 14), el('span', 'label', 'Take the camera back'));
   give.type = 'button'; give.onclick = stop;
   box.replaceChildren(el('span', 'token', icon('eye', 18)), el('p', '', ''), give); box.hidden = false;
-  if (!A.S.auto) post('/api/pace', {auto: true, hold: false}).catch(() => {});      // the town chooses its own speed while it is watched this way
+  if (!A.S.auto && !onlooker()) post('/api/pace', {auto: true, hold: false}).catch(() => {});      // the town chooses its own speed while it is watched this way
   bus.emit('watching', true);
   tick();
 }
@@ -129,7 +129,7 @@ export function stop() {
   if (!state.on) return;
   state.on = false; state.shot = null; state.queue.length = 0;
   $('hud').classList.remove('watching'); $('caption').hidden = true;
-  if (before && !before.auto) post('/api/pace', {pace: before.pace || 2}).catch(() => {});      // the speed it had before
+  if (before && !before.auto && !onlooker()) post('/api/pace', {pace: before.pace || 2}).catch(() => {});      // the speed it had before
   A.selected = null; world.cam.zto = null;
   touched = now();
   bus.emit('watching', false); bus.emit('frame');

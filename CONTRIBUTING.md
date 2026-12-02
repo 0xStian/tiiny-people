@@ -25,7 +25,7 @@ Without a Tiiny, choose **No Tiiny** in the world maker (it is chosen for you wh
 python3 -m unittest
 ```
 
-About 470 tests, four to six minutes. They use a stand-in Tiiny (`tests/fake_tiiny.py`) and never reach a real
+About 500 tests, four to six minutes. They use a stand-in Tiiny (`tests/fake_tiiny.py`) and never reach a real
 device. They have to pass on every Python from 3.8 to the newest, and on Linux, macOS and Windows; GitHub runs all
 of that for every push. (Windows deletes no file that is still open, so a test closes its world before the folder
 it lies in goes: `folder()` in `tests/test_growth.py` sees to the order.)
@@ -33,6 +33,9 @@ it lies in goes: `folder()` in `tests/test_growth.py` sees to the order.)
 `checks/` holds what the unit tests cannot see: the page in a real browser, older worlds, the balance of the world's
 rules, and the scripts that measured things on a real Tiiny. [checks/README.md](checks/README.md) says what each one
 is and what it needs. A change to the page should come with a run of the browser check that covers it.
+
+GitHub also builds the container image and runs it with Docker (`checks/container.py`). With Docker on your own
+machine: `docker build -t tiiny-people:check .`, then `python3 checks/container.py tiiny-people:check /tmp/out`.
 
 ## How it is built, and what to keep
 
@@ -52,6 +55,10 @@ is and what it needs. A change to the page should come with a run of the browser
 - **A real Tiiny is somebody's device.** A script that uses one sends only the name "Tiiny People", unloads what it
   loaded, deletes nothing, and never sends a password.
 - **Plain words on the page.** Short sentences, no jargon, and the page says what it is doing and why it waits.
+- **The program decides who may change what, not the page.** A device that watches is refused every change in
+  `town/server.py`; the page only leaves out what would be refused (`onlooker()` in `static/js/util.js`). A new
+  request that changes something is refused for a watching device by itself: say so only if it should be allowed
+  (`WATCHERS_MAY`). A new control belongs behind `onlooker()`.
 - **No personal data:** no device name, address, key or serial number in code, tests, documents or pictures. The
   Tiiny tab is only ever pictured with the stand-in Tiiny.
 

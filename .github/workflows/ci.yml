@@ -24,19 +24,25 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
       - name: Compile
-        run: python -m compileall -q tiiny_people.py town tests
+        run: python -m compileall -q tiiny_people.py town tests docker
       - name: The unit tests (they use a stand-in Tiiny; nothing is installed)
         run: python -m unittest
       - name: A town of two days without a Tiiny
         run: python tiiny_people.py --world "CI Town" --seed 7 --days 2 --minds stand-in --data "$RUNNER_TEMP/worlds"
-      - name: The page answers, and only to its own computer and its own page
+      - name: The page answers under this computer's addresses, and to its own page only
         run: |
           python tiiny_people.py --no-browser --port 8765 --data "$RUNNER_TEMP/worlds" > page.log 2>&1 &
           for i in $(seq 1 40); do curl -sf http://127.0.0.1:8765/api/app > /dev/null && break; sleep 0.5; done
           curl -sf http://127.0.0.1:8765/ | grep -q "<title>Tiiny People</title>"
           curl -sf -o /dev/null http://127.0.0.1:8765/static/js/main.js
           curl -sf -o /dev/null http://127.0.0.1:8765/static/css/app.css
-          # a request that names another computer, a request from another site's page, a change that is no JSON: all refused
+          # it is on the network: this machine's own address answers, and to this machine as to the computer that runs it
+          ip=$(python -c "from town import net; print(net.addresses()[0])")
+          curl -sf "http://$ip:8765/api/app" | python -c "import json, sys; app = json.load(sys.stdin); assert (app['you'], app['hosted']) == ('host', True), app"
+          # asked for by an address or by a name only a home network gives: answered
+          test "$(curl -s -o /dev/null -w '%{http_code}' -H 'Host: 192.168.1.20:8765' http://127.0.0.1:8765/api/app)" = 200
+          test "$(curl -s -o /dev/null -w '%{http_code}' -H 'Host: nas.local:8765' http://127.0.0.1:8765/api/app)" = 200
+          # a request that names a computer somebody else could point here, a request from another site's page, a change that is no JSON: all refused
           test "$(curl -s -o /dev/null -w '%{http_code}' -H 'Host: example.com' http://127.0.0.1:8765/api/app)" = 403
           test "$(curl -s -o /dev/null -w '%{http_code}' -H 'Sec-Fetch-Site: cross-site' http://127.0.0.1:8765/api/app)" = 403
           test "$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: text/plain' -d '{}' http://127.0.0.1:8765/api/worlds/close)" = 403
@@ -65,6 +71,19 @@ jobs:
         run: python -m compileall -q checks
       - name: Every link and picture in the documents is there
         run: python checks/links.py
+
+  # The container image, built and run with real Docker: as compose.yaml starts it, with a published port, with the
+  # folder of Tiiny's tool mounted, and watched through Docker's own network. checks/container.py says what it looks at.
+  container:
+    name: Container
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build the image
+        run: docker build -t tiiny-people:ci .
+      - name: Run it, and look at what it does
+        run: python3 checks/container.py tiiny-people:ci "$RUNNER_TEMP/container"
 
   # Tiiny People was built and tried on Linux. Its unit tests have to pass on macOS and Windows too.
   elsewhere:

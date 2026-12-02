@@ -70,6 +70,7 @@ a.btn { color: inherit; text-decoration: none; }
 .badge .counts { display: flex; gap: 6px; margin-left: 4px; }
 .badge.past { background: var(--paper-3); }
 .badge .tag { background: var(--edge); color: var(--paper); border-radius: 6px; padding: 0 6px; font-size: 11px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; margin-left: 6px; vertical-align: 2px; }
+.badge .tag.look { background: transparent; color: var(--edge); box-shadow: inset 0 0 0 1.5px var(--edge); cursor: help; }      /* this page is open on another device: it watches */
 
 /* ---- the dock ---- */
 .dock { position: absolute; right: 12px; top: 12px; display: flex; gap: 8px; }

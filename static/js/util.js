@@ -28,7 +28,18 @@ export const kept = {
   },
   set(key, value) { try { localStorage.setItem('tiinypeople' + key, String(value)); } catch (e) { /* not kept, then */ } },
 };
-export const post = async (path, body = {}) => (await fetch(path, {method: 'POST', headers: {'Content-Type': 'application/json', 'X-Tiiny-People': '1'}, body: JSON.stringify(body)})).json();
+export const post = async (path, body = {}) => {
+  const got = await (await fetch(path, {method: 'POST', headers: {'Content-Type': 'application/json', 'X-Tiiny-People': '1'}, body: JSON.stringify(body)})).json();
+  if (got && got.watching) refused(got.error);
+  return got;
+};
+/* The page draws no control that a watching device can't use. Should one slip through, this says why nothing happened. */
+let refusedAt = 0;
+function refused(text) {
+  if (Date.now() - refusedAt < 8000) return;
+  refusedAt = Date.now();
+  bus.emit('notice', {kind: 'abandoned', ic: 'info', text: `${text} This device is watching.`});
+}
 
 /* What the parts tell each other: bus.on('pick', fn), bus.emit('pick', {...}). */
 const heard = {};
@@ -47,6 +58,10 @@ export function homeLink(text = HOME.replace('https://', '')) {
   return a;
 }
 export const A = {app: null, W: null, cur: null, prev: null, live: true, selected: null, S: {paused: false, why: '', minds: 'stand-in'}, names: {}, hues: {}, gotAt: 0};
+/* Is this page open on another device than the computer that runs the town, and the town not opened to every device?
+   Then it watches: it sees everything and changes nothing (the program says which it is, and refuses what a watching
+   device would send). */
+export const onlooker = () => !!(A.app && A.app.you === 'guest');
 
 export const pretty = id => A.names[id] || 'someone';
 export const kindWord = k => String(k || '').replace('_', ' ');

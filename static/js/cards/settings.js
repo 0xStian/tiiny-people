@@ -1,5 +1,5 @@
 /* What the viewer may set for themselves. Kept in this browser. */
-import { A, el, bus, post, kept, homeLink } from '../util.js';
+import { A, el, bus, post, kept, homeLink, onlooker } from '../util.js';
 import { icon } from '../icons.js';
 import { openCard, cardOn } from './base.js';
 import { runs, sharp } from '../world.js';
@@ -35,6 +35,22 @@ setInterval(() => { if (runLine && runLine.isConnected) runLine.textContent = ru
 bus.on('status', () => { if (voiceLine && voiceLine.isConnected) voiceLine.say(); });
 bus.on('prefs', () => { if (voiceLine && voiceLine.isConnected) voiceLine.say(); });
 
+/* Who else can open this page, and what they may do there. The program serves it to the network unless it was
+   started with --local; other devices watch, unless it was started with --open (a container always is). */
+function others() {
+  const app = A.app || {}, p = el('p', 'muted'); p.id = 'others';
+  if (onlooker()) { p.textContent = 'You are watching this town from another device: you see all of it, and nothing here changes it. Its speed, questions to its inhabitants, its worlds and its Tiiny are in the hands of the computer that runs it.'; return p; }
+  if (!app.hosted) { p.textContent = 'This town is served to this computer only (it was started with --local).'; return p; }
+  // Where: the addresses the program found for this computer; in a container (which can't know them), the address this
+  // very page was opened at, if that is not the machine's name for itself.
+  const where = (app.addresses || []).map(ip => `http://${ip}:${app.port}/`), self = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+  if (!where.length && !self) where.push(`${location.origin}/`);
+  const at = where.length ? where.join(' or ') : `this ${app.container ? 'machine' : 'computer'}’s address, port ${location.port || app.port}`;
+  p.append(app.open ? `Every device on your network can open this town at ${at} and do everything you can here. There is no password.`
+    : `Other devices on your network can watch this town at ${at}. They see all of it and change nothing. Started with --open, the program lets them do everything; with --local, it serves this computer only.`);
+  return p;
+}
+
 export function openSettings() {
   const card = openCard('right', 'settings', {title: 'Settings', ic: 'gear'});
   const toggle = (key, label, about) => {
@@ -57,7 +73,7 @@ export function openSettings() {
     };
     who.append(b);
   }
-  if (A.app && A.app.worlds) card.body.append(el('h3', '', 'Who thinks for this town'), who, means);
+  if (A.app && A.app.worlds && !onlooker()) card.body.append(el('h3', '', 'Who thinks for this town'), who, means);
   if ((A.W.mode || 'tiiny') === 'tiiny' && A.S.tiiny) {       // voices need the Tiiny's voice model beside the other three
     const on = () => !!A.S.voices, v = el('button', 'btn' + (on() ? ' on' : ''), icon(on() ? 'check' : 'close', 15), on() ? 'On' : 'Off'); v.type = 'button';
     const how = el('p', 'tiny');
@@ -74,6 +90,7 @@ export function openSettings() {
     };
     v.onclick = async () => { v.disabled = true; const want = !on(); await post('/api/settings', {voices: want}); A.S.voices = want; v.disabled = false; v.className = 'btn' + (want ? ' on' : ''); v.replaceChildren(icon(want ? 'check' : 'close', 15), want ? 'On' : 'Off'); how.say(); };
     how.say(); voiceLine = how;
+    v.disabled = onlooker();           // (a watching device hears them; whether they are made is the town's own setting)
     card.body.append(el('h3', '', 'Voices'), el('div', 'house', el('div', 'what', 'Speak aloud', el('small', '', 'what they say, in a voice of their own')), v), how);
   }
   // whose thoughts show over heads: a plan, an evening thought, what one makes of a neighbour, and what came of a talk
@@ -88,7 +105,7 @@ export function openSettings() {
   const full = (A.W.mode || 'tiiny') === 'tiiny' && A.S.tiiny;
   // a night in which the whole town sleeps passes quickly: a setting of the world, not of this browser
   const mark = b => { b.className = 'btn' + (A.S.quick ? ' on' : ''); b.replaceChildren(icon(A.S.quick ? 'check' : 'close', 15), A.S.quick ? 'On' : 'Off'); };
-  const quick = el('button', 'btn'); quick.type = 'button'; quick.id = 'quick'; mark(quick);
+  const quick = el('button', 'btn'); quick.type = 'button'; quick.id = 'quick'; mark(quick); quick.disabled = onlooker();
   quick.onclick = async () => { quick.disabled = true; const r = await post('/api/pace', {quick: !A.S.quick}); if (!r.error) A.S.quick = r.quick; quick.disabled = false; mark(quick); };
   card.body.append(el('h3', '', 'Watching'), toggle('action', 'Follow the action', 'the camera goes to where something happens; the Watch button at the top does the same, with the page out of the way'),
     el('div', 'house', el('div', 'what', 'Quick nights', el('small', '', 'while the whole town sleeps and nothing stirs, a night passes in about twenty seconds')), quick),
@@ -104,5 +121,6 @@ export function openSettings() {
     el('h3', '', 'This world'), el('p', 'muted', `“${A.W.name}”, grown from seed ${A.W.seed}. Its file is ${A.W.file_mb} MB.`),
     el('h3', '', 'Looking around'), el('p', 'muted', 'Drag to move, scroll or pinch to zoom. Click an inhabitant to follow her or him, a building to read about it. Drag the ribbon at the bottom to go back in time.'),
     (() => { const b = el('button', 'btn small', icon('picture', 15), el('span', 'label', 'Save this view as a picture')); b.type = 'button'; b.id = 'snap'; b.title = 'The town as you see it now, without the page around it'; b.onclick = () => bus.emit('picture'); return b; })(),
+    el('h3', '', onlooker() ? 'This device' : 'Other devices'), others(),
     el('h3', '', 'This program'), (() => { const p = el('p', 'muted', `Tiiny People ${(A.app && A.app.version) || ''}. Its guide, its changes and the place to report a problem: `, homeLink(), '.'); p.id = 'madeby'; return p; })());
 }

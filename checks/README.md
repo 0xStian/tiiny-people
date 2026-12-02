@@ -23,10 +23,10 @@ A check prints `PASS` or `FAIL` for each thing it looks at, and the count at the
 ## In a browser, against a stand-in for the Tiiny
 
 No device is asked: a stand-in (`tests/fake_tiiny.py`) answers the way a Tiiny does. The ones with a count in the
-last column are run for every version, and that is how they came out at 6.5; the others make pictures or
+last column are run for every version, and that is how they came out at 6.6; the others make pictures or
 measure something and were run when they were needed.
 
-| Script | What it looks at | At 6.5 |
+| Script | What it looks at | At 6.6 |
 |---|---|---|
 | `check_page.py OUT` | the town page: HUD, every card, the past, voices, the waiting card, a phone, the dark look | 66 of 66 pass |
 | `lobby.py OUT` | welcome page, world maker, download, bring in, remove | 22 of 22 pass |
@@ -54,13 +54,15 @@ measure something and were run when they were needed.
 | `askcheck.py OUT [DAYS]` | asking the town (6.3): Reedwater, a stand-in town grown for eight days, then served with the stand-in's chat and embedding models (the field on the Story card and three questions to try; the answer with the days, faces and sentences it was drawn from; kept over a reload; nothing asked of the past or of a town without a chat model; a phone) | 19 of 19 pass |
 | `playcheck.py OUT` | being one of them (6.4), first half: Fernhollow, a stand-in town of three days ("lead her" on a card, the bar and what it offers, the town taking its time while the led one waits, a choice from the bar, a click on free ground and on a tree, a neighbour, the story, a reload, handing back, a phone) | 16 of 16 pass |
 | `wordscheck.py OUT` | being one of them, second half, against the stand-in Tiiny: a talk whose one side you type; coming as a stranger of your making and asking the assembly to stay in your own words (about six minutes: the afternoon has to pass until the bell) | 12 of 12 pass |
-| `firststart.py OUT` | the first start on a computer that knows nothing of Tiiny People or of a Tiiny (6.5): an empty home folder; the welcome page with the version and the project's address; the world maker choosing "No Tiiny" by itself and saying why; a town that runs at once; the badge and the row of buttons at seven window widths; what another site's page is refused; nothing written but the world | 11 of 11 pass |
+| `firststart.py OUT` | the first start on a computer that knows nothing of Tiiny People or of a Tiiny (6.5): an empty home folder; the welcome page with the version and the project's address; the world maker choosing "No Tiiny" by itself and saying why; a town that runs at once; the badge and the row of buttons at seven window widths; what another site's page is refused; where other devices can watch, in the start's words and in Settings (6.6); nothing written but the world | 12 of 12 pass |
+| `hostcheck.py OUT` | the page on the network (6.6): one stand-in town open as the computer that runs it, as another device, and as another device of a town started with `--open`. The computer keeps every control and its Settings say where others can watch; the other device says "watching" by the town's name, sees the town move, opens a card, the story and the past, and has no speed to set, no Worlds button, nothing to ask and nobody to lead; a change it asks for all the same is refused and the page says why; the speed set on the computer shows on it; a town that is stopped sends it to a welcome page with nothing to press, and it shows the town again by itself ("another device" is played by a second door whose server is told that nobody is near) | 21 of 21 pass |
 
 ## Without a browser
 
 | Script | What it does |
 |---|---|
 | `links.py [ROOT]` | every link and picture in the documents leads to something that is there (GitHub runs it with every change) |
+| `container.py IMAGE OUT` | the container image, with real Docker (6.6; GitHub runs it with every change): started with `compose.yaml` as it is, with a published port and a folder of your own, with the folder of Tiiny's tool mounted, and the program without `--open` watched through Docker's own network: who it runs as and whose its files are, a stand-in world made through the page's requests, healthy, stopped cleanly, back by itself when started again. It needs Docker, not Playwright |
 | `loadcheck.py OUT [INHABITANTS…]` | how long inhabitants stand waiting for a choice at 4x, by how many they are: a town grown with stand-in minds, then run with its minds on a stand-in Tiiny that answers as slowly as the real one and one request after the other (FAKE=… TIINY_PEOPLE_ROOT=older: an older version's town with this version's stand-in, to compare) |
 | `oldworlds.py A.db B.terrarium …` | copies of older worlds: do they open, go on (five days), show their past? is everyone she or he, does the bell ring, has the land its reeds, clay, ore and sheep, do the rules hold from now on? |
 | `balance.py [DAYS] [SEEDS…] [short] [bold \| none]` | stand-in towns on the world maker's five lands (valley, lakeside, deep forest, highlands, island): who lives, what is built and made, how the assemblies go, what wolves, sheep, the trader and strangers bring about |
@@ -89,7 +91,7 @@ kept as it was: a record of how something was measured, not a check to rely on. 
 | `askprobe.py WORLD OUT.txt [CHAT_MODEL …]` | twelve questions about a recorded town, answered by its chronicler with each of two chat models (no town is run): seconds, the sentences it was given, the answer, to be read one against the other (OUT.txt names the world's inhabitants; ONLY=4,11: those questions alone) | 2026-12-01: [Asking the town](../docs/DEVICE_NOTES.md#asking-the-town-probed-on-2026-12-01) | ran through |
 | `realask.py OUT MINUTES WORLD [CHAT_MODEL]` | three questions put to a town while it runs on the device, the way the page puts them: seconds beside the running town, what the guard left out, that nothing reached the world (answers in OUT/answers.txt) | 2026-12-01: [Asking the town](../docs/DEVICE_NOTES.md#asking-the-town-probed-on-2026-12-01) | ran through |
 | `realplay.py OUT MINUTES WORLD [CHAT_MODEL]` | one inhabitant of a running town led the way the page leads it (6.4): taken, a talk chosen, two lines typed and answered, handed back; that the decision model is not asked for it, the town's pace while it waits, seconds until an answer (the lines in OUT/talk.txt) | 2026-12-01: [One of them led by whoever watches](../docs/DEVICE_NOTES.md#one-of-them-led-by-whoever-watches-a-run-of-2026-12-01) | ran through |
-| `realsix.py OUT MINUTES` | a new town under the new name: the name on the device and in its statistics, the change of chat model with one request, a line of the past spoken again | 2026-12-01: [Under its new name](../docs/DEVICE_NOTES.md#under-its-new-name-a-town-of-eighteen-minutes-on-2026-12-01) | ran through |
+| `realsix.py OUT MINUTES` | a new town under the new name: the name on the device and in its statistics, the change of chat model with one request, a line of the past spoken again | 2026-12-01: [Under its new name](../docs/DEVICE_NOTES.md#under-its-new-name-a-town-of-eighteen-minutes-on-2026-12-01); 2026-12-02 on TiinyOS 0.1.60: [On TiinyOS 0.1.60](../docs/DEVICE_NOTES.md#on-tiinyos-0160-tried-on-2026-12-02) | ran through |
 | `realnew.py OUT MINUTES` | a town with its page, numbers against the device's own statistics | 26 to 28 November 2026 | ran through |
 | `realvoice.py OUT MINUTES` | the same with voices | 26 to 28 November 2026 | ran through |
 | `realfinal.py OUT MINUTES` | a whole world day with voices, a past line spoken on request | 26 to 28 November 2026 | ran through |

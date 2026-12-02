@@ -1,5 +1,5 @@
 /* Everyone at a glance: a face, a name, how they are and what they are doing. */
-import { A, el, bus, doing, cap } from '../util.js';
+import { A, el, bus, doing, cap, onlooker } from '../util.js';
 import { MOOD_WORD, MOOD_TONE, emote } from '../creature.js';
 import { SIGN } from '../world.js';
 import { face } from '../faces.js';
@@ -11,7 +11,7 @@ const SORT = [['name', 'name'], ['mood', 'how they are'], ['age', 'age']], BAD =
 export function openPeople() {
   const card = openCard('right', 'people', {title: 'Who lives here', ic: 'people', onClose: () => { if (me && me.card === card) me = null; }});
   me = {card, sort: 'name', sig: ''};
-  if (A.W.play && A.live) {             // be one of them: lead someone (on their card), or come as someone new
+  if (A.W.play && A.live && !onlooker()) {             // be one of them: lead someone (on their card), or come as someone new
     const come = el('button', 'link', 'come as someone new'); come.type = 'button'; come.title = 'A stranger of your making walks in from the edge of the land and asks the assembly whether to stay'; come.onclick = () => bus.emit('come');
     card.el.insertBefore(el('p', 'tiny be-one', 'To be one of them: open someone’s card and press “lead her” or “lead him”, or ', come, '.'), card.body);
   }

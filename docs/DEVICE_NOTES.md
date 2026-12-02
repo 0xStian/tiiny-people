@@ -1,7 +1,9 @@
 # What Tiiny People relies on from the Tiiny
 
 Measured on one Tiiny (TiinyOS 0.1.39) in November 2026 while building the Tiiny Control Panel. Numbers can change
-with the device's software; anything marked *not measured* still has to be.
+with the device's software; anything marked *not measured* still has to be. On 2026-12-02 that Tiiny was updated to
+0.1.60 and what a town needs was tried again: [On TiinyOS 0.1.60](#on-tiinyos-0160-tried-on-2026-12-02) says what
+stayed and what moved.
 
 **The name.** Until version 6.0 this program was called Terrarium, and that is the name it sent to the device.
 Everything below that is dated before December 2026 was measured under that name; it reads "Tiiny People" here
@@ -29,7 +31,8 @@ since its version 1.4.1. **Tiiny People's own code for this has only ever run ag
   - `POST /api/v1/account/unlock_with_auth_key` `{"auth_key": key}` unlocks the data after a restart; no password.
 
 ## What it says about itself (read on 2026-11-26, GET requests only)
-- `GET /api/v1/sys/device_info`: `device_name`, `device_model_name`, `tiiny_os`, `ram`, `storage` and more.
+- `GET /api/v1/sys/device_info`: `device_name`, `device_model_name`, `tiiny_os`, `ram`, `storage` and more. (Since
+  0.1.56 without the name and the version: [On TiinyOS 0.1.60](#on-tiinyos-0160-tried-on-2026-12-02).)
 - `GET /api/v1/npu/status`: `devices[0]` has `mem_used_mb`, `mem_total_mb` (49,024) and `util_percent`; each running
   task in `occupants[].activate_model[].active_tasks[]` carries `display_type` (the app's name) and `modality`
   (`systemone` for a decision).
@@ -1167,6 +1170,74 @@ The same town had three births in 87 days, with a dozen pairs who could have rai
   odds of 0.04 or more in 27 of them (in none of 638 before), 0.13 at the most. In the first run someone asked
   after three and a half hours, the answer was yes (odds 0.67) and a child was born; in the second after 29 hours,
   and the answer was no. After either, nobody was asked again in that run: four days had not passed.
+
+## On TiinyOS 0.1.60 (tried on 2026-12-02)
+
+In late November 2026 Tiiny brought out TiinyOS 1.1 for the computer and, for the device, the versions 0.1.56 to
+0.1.60 (the number the **Tiiny** tab shows; Tiiny's own app calls it the Service version). The Tiiny all of this was
+measured on was updated from 0.1.39 to 0.1.60 on 2026-12-02, and what Tiiny People relies on was tried again that day.
+
+- **The address in that update's notes is not this program's concern.** "Switch the API Base URL to
+  `http://127.0.0.1:60000`" is about the TiinyOS app on a Mac or a Windows PC: its own service moved there from the
+  names `openai.api.tiiny`, `ollama.api.tiiny` and `anthropic.api.tiiny`. Tiiny People talks to the device's own
+  address, as before. On the device nothing answers on port 60000.
+- **Every route a town uses is where it was:** `/v1/systemone`, `/v1/chat/completions`, `/v1/embeddings`,
+  `/v1/audio/speech`, `/api/v1/models/` with `start`, `stop` and `running`, `/api/v1/models/online_models`,
+  `/api/v1/npu/status`, `/api/v1/statistics/…`, and the account service under its name.
+- **A town of twelve minutes** (`checks/realsix.py`, the script of the eighteen minutes on 0.1.39 under
+  [Under its new name](#under-its-new-name-a-town-of-eighteen-minutes-on-2026-12-01)): no error. The device listed
+  the work as "Tiiny People" and went on counting under that name. 47 lines were said, three of them spoken again
+  with a voice, and the chat model changed with one request in 0.8 s. Seconds a request at the median, on 0.1.39 and
+  on 0.1.60:
+
+  | | 0.1.39 | 0.1.60 |
+  |---|---|---|
+  | a choice (KnowLine-4B-Gen5.5) | 0.61 | 0.67 |
+  | a plan (Qwen3-8B) | 1.75 | 1.81 |
+  | a line of talk (Qwen3.6-35B-A3B) | 4.27 | 4.24 |
+  | an embedding | 0.11 | 0.09 |
+  | a spoken line (three each) | 1.14 | 1.35 |
+
+- **What the device says about itself has moved.** `GET /api/v1/sys/device_info` no longer holds `device_name`,
+  `tiiny_os` and `version` (new: `sku_number`, `sn`), and it answers without a key.
+  - The name its owner gave it: the account service, `POST /api/v1/connect` `{"auth_key": key}`, says it in
+    `user_info.device_name`, and so does the answer to the UDP call.
+  - Its version: the update service, `GET /api/v2/device` with `Host: hardware-upgrade.api.tiiny` and the key (401
+    without it), says it in `data.versions.current`. That route is there on 0.1.39 too.
+  - Tiiny People 6.5 showed "Tiiny Pocket" and no version on such a device. Since 6.6 it asks those two.
+- **Gone:** `/api/v1/sys/status` and `/api/v1/sys/performance` (404). CPU and memory in percent are in
+  `/api/v1/npu/status`. `/api/v1/sys/storage` has its numbers inside `data` now. Tiiny People used none of the three.
+- **`/api/v1/npu/status` with nothing loaded** says `devices: []` and `hm_smi_available: false`. With a model loaded
+  the card is listed as before (`mem_used_mb`, `mem_total_mb`).
+- **Refusals:** without a key, 401 `{"error": "unauthorized", "reason": "missing_token", …}`. For a model that is not
+  loaded, 404 `{"error": {"message": "\"…\" is not loaded.", "type": "model_not_found", "code": 404}}`. Both are read
+  as before (`tiiny.Device._refused`).
+- **The device's services listen on the device itself only now.** Its web server on port 80 leads to them: by the
+  names as before (`auth.api.tiiny.local`, `wifi.api.tiiny`, `connector.api.tiiny`, `hardware-upgrade.api.tiiny`),
+  and newly by path (`/services/<name>/…`).
+- ***Not tried* on 0.1.60:** logging in with the password from the page and **Get it** (as on 0.1.39, both have only
+  run against the stand-in), what the device does past 100% of listed shares, and the limit of 240 s.
+
+## From the container image (a town of seven minutes on 2026-12-02)
+
+Version 6.6 brought a container image. To see that a town thinks from inside it as it does outside, the image was
+built and its entry script started with the folder of Tiiny's own tool shared read-only, as the guide describes
+([In a container](GUIDE.md#in-a-container)). A new town of eight was made through the page's own request, at the usual
+speed, on the Tiiny with TiinyOS 0.1.60.
+
+- **It found the login and the Tiiny by itself:** the page said "The Tiiny is ready" two seconds after the start.
+  The address comes from the tool's file; nothing was searched for on the network.
+- **It loaded what it needs,** one after the other, in under a minute: KnowLine-4B-Gen5.5, Qwen3-Embedding-0.6B and
+  Qwen3.6-35B-A3B. The device listed the work as "Tiiny People".
+- **Seven minutes were 3.3 world hours** of a first morning: 39 choices at 0.5 s (the slowest 1.9 s), 18 requests to
+  the chat model at 1.5 s (portraits and plans; nobody had talked yet), 10 embeddings at 0.09 s. No error.
+- **Stopped the way Docker stops a container** (the signal `docker stop` sends), the program ended by itself in
+  2.4 s and had unloaded all three models. The Tiiny was left as it was found, and the shared folder was not
+  written to.
+- ***Not tried:*** Docker itself was not at hand where this ran, so the image's files were started directly on the
+  machine's own network. What Docker adds (its own network on the way to the Tiiny, a published port) was not part
+  of it; GitHub runs the image with real Docker at every change, without a Tiiny. Searching for the Tiiny from a
+  container was not tried either.
 
 ## The whole town on the device (runs of 2026-11-26)
 Three models loaded by the town itself, one after the other: KnowLine-4B-Gen5.5 (17), Qwen3-8B (28) and

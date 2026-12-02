@@ -1,6 +1,6 @@
 /* The Tiiny's card: what the device is doing right now, which of its models think for the town and how much each
    has been asked and for what, the latest requests word for word, and what a viewer may set. */
-import { A, el, bus, get, post, pretty, when, cap, plural } from '../util.js';
+import { A, el, bus, get, post, pretty, when, cap, plural, onlooker } from '../util.js';
 import { icon } from '../icons.js';
 import { openCard, cardOn } from './base.js';
 import { npuBar, barList, hourColumns } from '../charts.js';
@@ -82,14 +82,14 @@ function render() {
   for (const [role, model] of Object.entries(t.models)) {
     const [verb, what] = ROLE[role] || [role, ''], fits = (look.fits && look.fits[role]) || [];
     let pick = el('b', '', model ? short(model) : 'not chosen yet');
-    if (fits.length > 1) {
+    if (fits.length > 1 && !onlooker()) {
       pick = el('select', 'pick'); pick.setAttribute('aria-label', `The model that ${DOES[role]}`);
       for (const f of fits) { const o = el('option', '', `${short(f.id)} (${f.share}%)`); o.value = f.id; o.selected = f.id === model; if (f.about) o.title = f.about; pick.append(o); }
       pick.onchange = async () => { pick.disabled = true; const r = await post('/api/settings', {models: {[role]: pick.value}}); if (r.error) notice({kind: 'abandoned', ic: 'info', text: r.error}); mine.sig = ''; load(); };
     }
     const about = (fits.find(f => f.id === model) || {}).about, better = role === 'chat' ? betterChat(fits, model) : [];
     let swap = null;
-    if (better.length) {                 // a model on this Tiiny that wrote a town's talk better when the two were compared: one press, and it writes this town's words
+    if (better.length && !onlooker()) {                 // a model on this Tiiny that wrote a town's talk better when the two were compared: one press, and it writes this town's words
       swap = el('button', 'btn small go', `Let ${short(better[0].id)} write`); swap.type = 'button'; swap.title = `The town gives ${short(model)} back and loads ${short(better[0].id)}: its talk, plans and thoughts are written by that one from then on.`;
       swap.onclick = async () => { swap.disabled = true; const r = await post('/api/settings', {models: {chat: better[0].id}}); if (r.error) notice({kind: 'abandoned', ic: 'info', text: r.error}); mine.sig = ''; load(); };
     }
@@ -100,7 +100,7 @@ function render() {
   if (d.status.mode === 'decisions') {
     const full = el('button', 'btn small go', 'Give it full minds'); full.type = 'button';
     full.onclick = async () => { full.disabled = true; const r = await post('/api/worlds/minds', {minds: 'tiiny'}); if (r.error) { full.disabled = false; return notice({kind: 'abandoned', ic: 'info', text: r.error}); } location.reload(); };
-    out.push(el('div', 'custom', icon('info', 18), el('div', '', 'This is a silent town: only the decision model is used, so nobody plans or speaks. ', A.app && A.app.worlds ? full : null)));
+    out.push(el('div', 'custom', icon('info', 18), el('div', '', 'This is a silent town: only the decision model is used, so nobody plans or speaks. ', A.app && A.app.worlds && !onlooker() ? full : null)));
   }
   // what each model did
   const range = el('div', 'seg');
@@ -132,7 +132,7 @@ function render() {
   // the hour's budget
   const fill = el('b'); fill.style.width = `${Math.min(100, t.hour / t.budget * 100)}%`; fill.style.background = t.hour > t.budget ? 'var(--warn)' : 'var(--s2)';
   const budget = el('div', 'seg');
-  for (const [n, label] of BUDGETS) { const b = el('button', 'btn small' + (t.budget === n ? ' on' : ''), label); b.type = 'button'; b.title = `${n.toLocaleString()} tokens an hour`; b.onclick = async () => { await post('/api/settings', {budget: n}); mine.sig = ''; load(); }; budget.append(b); }
+  for (const [n, label] of BUDGETS) { const b = el('button', 'btn small' + (t.budget === n ? ' on' : ''), label); b.type = 'button'; b.title = `${n.toLocaleString()} tokens an hour`; b.onclick = async () => { await post('/api/settings', {budget: n}); mine.sig = ''; load(); }; b.disabled = onlooker(); budget.append(b); }
   out.push(el('h3', '', 'How much it may write in an hour'), el('div', 'need', icon('chat', 18), el('div', 'meter', fill), el('span', '', `${t.hour.toLocaleString()} of ${t.budget.toLocaleString()} tokens`)), budget,
     el('p', 'tiny', 'Over that, the town keeps its evening thoughts, proposals and portraits to itself. Plans and talk go on.'));
 
@@ -158,8 +158,8 @@ function render() {
   const b = el('button', 'btn' + (t.held ? ' go' : ''), icon(t.held ? 'play' : 'pause', 16), t.held ? 'Resume' : 'Let go of the Tiiny'); b.type = 'button';
   b.title = t.held ? 'Use the Tiiny again' : 'Unload the models the town loaded, and stand still until you press Resume';
   b.onclick = async () => { b.disabled = true; await post(t.held ? '/api/resume' : '/api/release'); mine.sig = ''; load(); };
-  out.push(el('h3', '', 'Sharing it'), el('p', 'muted', 'The town steps aside by itself when another app uses the Tiiny. To free the device at once:'), el('p', '', b));
-  if (A.app && A.app.worlds) { const s = el('button', 'link', 'Another Tiiny, logging in, what it has for a town'); s.type = 'button'; s.onclick = () => openSetup(); out.push(el('p', '', s)); }
+  if (!onlooker()) out.push(el('h3', '', 'Sharing it'), el('p', 'muted', 'The town steps aside by itself when another app uses the Tiiny. To free the device at once:'), el('p', '', b));
+  if (A.app && A.app.worlds && !onlooker()) { const s = el('button', 'link', 'Another Tiiny, logging in, what it has for a town'); s.type = 'button'; s.onclick = () => openSetup(); out.push(el('p', '', s)); }
   const wasOpen = body.querySelector('details.table[open]');
   body.replaceChildren(...out);
   if (wasOpen) body.querySelector('details.table').open = true;

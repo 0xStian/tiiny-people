@@ -217,8 +217,10 @@ try:
         # the Town card, the story
         pg.click("#dock button:has-text('Town')"); pg.wait_for_timeout(1500)
         text = card("right")
-        check("the Town card has the land: how much has been looked at, the places with their finders, and that there is more",
-              "THE LAND ROUND IT" in text.upper() and f"of its {summer['parts'][1]} parts have been looked at" in text and "The Sleeping Giants" in text and "Steamwater" in text and "There is more out there that nobody has found: one place." in text, text[:900])
+        # (whoever walks off to look around may come upon the last place nobody knew: then the card says that all are known)
+        check("the Town card has the land: how much has been looked at, the places with their finders, and whether there is more",
+              "THE LAND ROUND IT" in text.upper() and f"of its {summer['parts'][1]} parts have been looked at" in text and "The Sleeping Giants" in text and "Steamwater" in text
+              and ("There is more out there that nobody has found: one place." in text or "Every place this land has is known now." in text), text[-900:])
         pg.evaluate("document.querySelector('.card.right .card-body').scrollTop = [...document.querySelectorAll('.card.right h3')].find(h => h.textContent.includes('The land')).offsetTop - 60"); pg.wait_for_timeout(400)
         pg.screenshot(path=f"{out}/land-05-town-card.png")
         pg.click("#dock button:has-text('Story')"); pg.wait_for_timeout(1800)
@@ -259,9 +261,11 @@ try:
         seen_notes.clear()
         fake.lean = {"watch": 900, "sleep": 20, "explore": 0.01, "company": 0.01, "work": 0.01, "idle": 0.01, "place": 0.01, "food": 0.01, "wood": 0.01, "stone": 0.01, "store": 0.01}
         srv = serve(winter)
+        post("/api/pace", {"hold": True})          # (the town waits until the page is there: the lookout stands on the crag for three seconds of this run, and the page has to see it)
         N = winter["names"]
         pg.goto(f"http://127.0.0.1:{PORT}/"); pg.wait_for_timeout(2500)
         look(*winter["place"]["crag"]["pos"], 1.8, 1500)
+        post("/api/pace", {"hold": False})
         seen = wait(f"A.cur && A.cur.by['{winter['lookout']}'] && m.doing(A.cur.by['{winter['lookout']}'])[0].includes('looking out') ? 1 : null", 60, "the lookout to be up on the crag", of=A)
         pg.screenshot(path=f"{out}/land-09-lookout.png")
         wait("document.querySelector('#notices') && [...document.querySelectorAll('#notices .notice')].some(n => n.textContent.includes('From the crag'))", 30, "the sighting's notice", of=lambda e: pg.evaluate(e))

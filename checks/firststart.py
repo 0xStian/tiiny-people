@@ -1,8 +1,9 @@
-"""The first start on a computer that knows nothing of Tiiny People or of a Tiiny (version 6.5), in a real browser: an
-empty home folder, no tiiny tool, no worlds.
+"""The first start on a computer that knows nothing of Tiiny People or of a Tiiny (version 6.5; the page on the
+network since 6.6), in a real browser: an empty home folder, no tiiny tool, no worlds.
   - the welcome page says that no Tiiny is set up, offers a new world, and shows the version and where the project lives;
   - the world maker has "No Tiiny" chosen and says why (a world that waits for a Tiiny nobody has would be no start);
   - the world it makes runs at once, on stand-in minds; Settings shows the version and the project's address;
+  - the start says where other devices can watch, and Settings says the same;
   - the badge and the row of buttons leave each other alone at every width (the buttons move closer, then drop their
     words; at last the badge drops the weather and the counts);
   - every answer forbids being shown in another site's frame, and another site's page is refused;
@@ -76,6 +77,11 @@ try:
         a = about.locator("a.home")
         check("Settings shows the version and the project's address", about.count() == 1 and f"Tiiny People {VERSION}" in about.inner_text() and a.get_attribute("href") == "https://github.com/0xStian/tiiny-people",
               about.inner_text() if about.count() else "none")
+        said = open(f"{out}/first-server.log").read()
+        others = pg.locator("#others")
+        check("the start says where other devices can watch, and Settings says the same and that they change nothing (6.6)",
+              f"  page    : http://127.0.0.1:{PORT}/" in said and "  network : " in said and "--local: this computer only" in said and others.count() == 1
+              and ("can watch this town at" in others.inner_text() and "change nothing" in others.inner_text()), said[-300:], others.inner_text() if others.count() else "")
         pg.keyboard.press("Escape"); pg.wait_for_timeout(300)
         # ---- the top of the page at seven widths
         gaps = {}

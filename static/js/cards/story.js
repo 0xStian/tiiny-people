@@ -1,6 +1,6 @@
 /* The town's story: each day told by its chronicler, then what happened as cards (a talk with its words, a building
    with who laid it out and who helped, a vote with who was for and against), each with a way to go and look. */
-import { A, el, bus, get, post, kept, when, dayOf, pretty, kindWord, aKind, cap, list, plural, madeWord, TRADE, HOUSE, goods, pro } from '../util.js';
+import { A, el, bus, get, post, kept, when, dayOf, pretty, kindWord, aKind, cap, list, plural, madeWord, TRADE, HOUSE, goods, pro, onlooker } from '../util.js';
 import { icon } from '../icons.js';
 import { chip } from '../faces.js';
 import { openCard, cardOn } from './base.js';
@@ -32,6 +32,11 @@ const EXAMPLES = ['Who is the newest in town?', 'Has anyone come close to death?
 const townKey = () => `:asked:town:${A.W.name}:${A.W.seed}`;
 const townAsked = () => { try { return JSON.parse(kept.get(townKey()) || '[]'); } catch (e) { return []; } };
 function askTown(card) {
+  if (onlooker()) {                 // a question costs the Tiiny's time: asked on the computer that runs the town
+    const quiet = el('div', 'asktown', el('p', 'tiny', 'Questions to the town are asked on the computer that runs it.'));
+    quiet.can = () => {};
+    return quiet;
+  }
   const box = el('div', 'asktown'), q = el('input'), go = el('button', 'btn small', 'Ask'), note = el('p', 'tiny'), said = el('div', 'town-answers'), tries = el('div', 'tries');
   q.type = 'text'; q.maxLength = 200; q.placeholder = 'Ask about the town…'; q.setAttribute('aria-label', 'A question about the town');
   go.type = 'button';

@@ -1,7 +1,7 @@
 /* The welcome page: the worlds on this computer, each as a card; going on with one, making one, taking one in from
    a file. It is also what the Worlds button shows over a running town. Entering or leaving a world starts the page
    afresh: the program then says whether a town is open, and the page shows that. */
-import { $, el, svg, get, post, plural, homeLink } from './util.js';
+import { $, el, svg, get, post, plural, homeLink, onlooker } from './util.js';
 import { icon } from './icons.js';
 import { drawPreview, stamp } from './preview.js';
 import { openMaker } from './maker.js';
@@ -55,10 +55,11 @@ async function render(over) {
   const enter = async id => { const r = await post('/api/worlds/open', {id}); if (r.error) return say(r.error, true); location.reload(); };
   const kids = [...mine.querySelectorAll('canvas.back')];
   if (over) { const x = el('button', 'btn round x', icon('close', 18)); x.type = 'button'; x.title = 'Back to the town'; x.setAttribute('aria-label', 'Back to the town'); x.onclick = hideLobby; kids.push(x); }
+  const looks = onlooker();        // another device: it sees which worlds there are, and waits for one to be opened
   const chip = el('button', 'btn tiinychip', el('i'), icon('tiiny', 18), el('span', '', 'Tiiny')); chip.type = 'button';
   const tiiny = async () => { const d = await get('/api/setup').catch(() => null); if (d && chip.isConnected) { chip.classList.toggle('ok', d.status.state === 'ok' && (!d.models || d.models.ok)); chip.lastChild.textContent = `Tiiny: ${d.status.state === 'ok' && d.models && !d.models.ok ? 'a model is missing' : TIINY[d.status.state]}`; } };
-  chip.onclick = () => openSetup(tiiny); tiiny();
-  kids.push(chip, el('div', 'wordmark', mark(), el('h1', '', 'Tiiny People')), el('p', 'tagline', 'A small town that runs by itself, its every choice made by a Tiiny.'));
+  chip.onclick = () => openSetup(tiiny); if (!looks) tiiny();
+  kids.push(looks ? null : chip, el('div', 'wordmark', mark(), el('h1', '', 'Tiiny People')), el('p', 'tagline', 'A small town that runs by itself, its every choice made by a Tiiny.'));
   const acts = el('div', 'acts'), running = worlds.find(w => w.open), latest = worlds.find(w => !w.broken);
   if (over && running) { const b = el('button', 'btn big go', icon('play', 18), `Back to ${running.name}`); b.type = 'button'; b.onclick = hideLobby; acts.append(b); }
   else if (latest) { const b = el('button', 'btn big go', icon('play', 18), `Go on with ${latest.name}`); b.type = 'button'; b.onclick = () => enter(latest.id); acts.append(b); }
@@ -73,12 +74,18 @@ async function render(over) {
     await render(over);
   };
   acts.append(make, take, file);
+  if (looks) {
+    acts.replaceChildren();
+    say('No town is open just now. One is opened on the computer that runs Tiiny People, and this page shows it as soon as it is.');
+    waitForATown();
+  }
   kids.push(acts, note);
   const grid = el('div', 'worlds');
   for (const w of worlds) {
     const cv = el('canvas'), facts = w.broken ? 'This file can’t be read as a world.' : `Day ${w.day} · ${plural(w.bots, 'inhabitant')} · ${plural(w.buildings, 'building')}` + (w.customs ? ` · ${plural(w.customs, 'custom')}` : '');
     const row = el('div', 'row'), card = el('div', 'panel world', cv, el('div', '', el('h3', '', w.name), el('p', 'facts', facts, el('br'), w.open ? '' : `${ago(w.played)} · `, `${w.mb} MB · ${MINDS[w.minds] || w.minds}`), row));
     if (w.thumb) stamp(cv, w.thumb);
+    if (looks) { if (w.open) row.append(el('span', 'running', el('i'), 'running now')); grid.append(card); continue; }
     if (w.open) {
       const stop = el('button', 'btn small', icon('pause', 14), 'Stop it'); stop.type = 'button'; stop.title = 'The town stands still and gives its models back to the Tiiny; it goes on when you open it again';
       stop.onclick = async () => { await post('/api/worlds/close'); location.reload(); };
@@ -95,7 +102,14 @@ async function render(over) {
     row.append(rm);
     grid.append(card);
   }
-  kids.push(grid, el('p', 'foot', worlds.length ? 'Each world is one file in ' : 'Worlds will be kept in ', el('code', '', data.folder), '. One town runs at a time.'),
+  kids.push(grid, looks ? null : el('p', 'foot', worlds.length ? 'Each world is one file in ' : 'Worlds will be kept in ', el('code', '', data.folder), '. One town runs at a time.'),
     el('p', 'foot madeby', `Tiiny People ${data.version || ''} · `, homeLink()));
-  mine.replaceChildren(...kids);
+  mine.replaceChildren(...kids.filter(Boolean));
+}
+
+/* A watching device on the welcome page: as soon as a town is open, the page shows it. */
+let waits = 0;
+function waitForATown() {
+  if (waits) return;
+  waits = setInterval(async () => { const app = await get('/api/app').catch(() => null); if (app && app.world) location.reload(); }, 4000);
 }

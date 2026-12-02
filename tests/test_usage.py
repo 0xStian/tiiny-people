@@ -127,6 +127,16 @@ class Looking(WithThoughts):
         self.assertEqual((look["used"], look["memory"][1]), (46.0, 47.9))
         self.assertEqual(look["busy"], [{"app": "Some Other App", "model": CHAT, "what": "chat"}])
         self.assertEqual((look["device"]["name"], look["device"]["os"]), ("Stand-in Tiiny", "0.0.0"))
+        # a Tiiny since the update of late November 2026 no longer says its name and its version in that answer:
+        # the name is asked of its account service, the version of its update service (which wants the key)
+        self.fake.newer, self.fake.system = True, "0.1.60"
+        self.assertEqual(self.sched.device.info()["device_model_name"], "Test")
+        self.assertEqual((self.sched.device.info()["device_name"], self.sched.device.info()["tiiny_os"]), ("Stand-in Tiiny", "0.1.60"))
+        asked = self.fake.asked("/api/v2/device")
+        self.assertTrue(asked and all(r["host"] == tiiny.UPDATES and r["auth"] for r in asked), asked[:1])
+        named = [r for r in self.fake.asked("/api/v1/connect") if (r["body"] or {}).get("auth_key")]
+        self.assertTrue(named and all(r["host"] == tiiny.AUTH and not r["auth"] for r in named), named[:1])     # (the account service is told the key in the question, not in a header)
+        self.fake.newer = False
         chats = len(self.fake.asked("/v1/chat/completions"))
         self.assertEqual((look["count"]["today"]["requests"], look["count"]["today"]["read"]), (chats, chats * 300))
         self.assertEqual([m["id"] for m in look["fits"]["chat"]], ["Other/Big-Model", "Other/Small-Chat", CHAT])

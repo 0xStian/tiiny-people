@@ -3,8 +3,65 @@
 What changed in each version of Tiiny People, newest first. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-The first number of a version is a round of work that changed what a town is, the second a stage of that round.
+The first number of a version is a round of work that changed what a town is, the second a stage of that round, and
+a third, where there is one, a fix.
 A world made by any version opens in every later one, and goes on under the newer rules from the moment it is opened.
+
+## [6.6] - 2026-12-02
+
+On your network, and in a container.
+
+### Added
+
+- **Other devices at home can watch the town.** The page is served to your network, and the start prints the address:
+  open it on a phone, a tablet or another computer. A watching device sees the town as it happens, looks where it
+  likes, opens every card, reads the story and winds the past back. It changes nothing: the speed, questions,
+  leading someone, the worlds and the Tiiny stay with the computer that runs the town. It has **watching** beside
+  the town's name, and the buttons it could not use are not drawn. There is no password.
+- **`--open`** lets every device do everything, **`--local`** keeps the page to this computer as before, and
+  **`--name`** names the computer where the page refuses to answer under a name of it. **Settings** says where
+  others find the page and what they may do. The guide has a section on it:
+  [From other devices](docs/GUIDE.md#from-other-devices).
+- **A container,** for a machine that is always on: `docker compose up -d` with the `compose.yaml` that is now part
+  of the project, and the town is at that machine's address. Each release publishes the image
+  (`ghcr.io/0xstian/tiiny-people`) for x86-64 and ARM. It runs as an ordinary user, keeps everything in one folder,
+  shares the login of Tiiny's own tool if you let it, and gives its models back when it is stopped. In a container
+  every device can do everything. The guide: [In a container](docs/GUIDE.md#in-a-container).
+- **`--resume`** goes on with the world that was running when the program last stopped. The container starts that
+  way, so a town is back by itself after a restart or an update; a town you stopped on the page stays stopped.
+
+### Changed
+
+- **Which requests the page answers.** It used to answer only when asked for as `127.0.0.1` or `localhost`. Now a
+  request may also ask for any IP address, this computer's own name, a name given with `--name`, or a name only a
+  home network gives (`.local`, `.home.arpa`, `.internal`). A website that points a name of its own at your computer
+  is still refused, and so is every request from another site's page.
+- **Several pages at once.** One device that switches its sound off no longer silences the voices for another, and
+  passing thoughts are written for whoever the computer's own page follows before a watching device's choice.
+- **Tried on TiinyOS 0.1.60.** A town ran there for twelve minutes as it does on 0.1.39: no error, and a choice
+  took 0.67 s at the median against 0.61 s. What moved on the device for a program that talks to it is in
+  [docs/DEVICE_NOTES.md](docs/DEVICE_NOTES.md#on-tiinyos-0160-tried-on-2026-12-02). The address those update notes
+  name, `http://127.0.0.1:60000`, belongs to the TiinyOS app on a Mac or a Windows PC; Tiiny People does not use it.
+- **The stand-in Tiiny of the tests** can answer like the newer device.
+- **GitHub builds the image with every change and runs it with Docker** (`checks/container.py`), and a new browser
+  check opens one town as the computer and as another device (`checks/hostcheck.py`).
+- **One browser check no longer depends on luck** (`checks/landcheck.py`). Its lookout had often left the crag
+  before the page was open, and whoever walked off to look around sometimes found the last unknown place, which the
+  check did not expect. It now holds the town until the page is there, and takes both outcomes of the walk.
+
+### Fixed
+
+- **The Tiiny tab names your Tiiny and its version again on a device with the update of late November 2026**
+  (TiinyOS 0.1.56 and later). Such a device no longer says either where it used to, so the tab showed "Tiiny
+  Pocket" and no version. The name is now asked of the device's account service and the version of its update
+  service.
+
+### Security
+
+- **The page is on your network now, without a password.** Read
+  [Who can reach the page](SECURITY.md#who-can-reach-the-page) before you start it on a network you share with
+  people you don't know: a watching device reads everything the town says and what its models were asked, and
+  nothing is encrypted. `--local` is the start for such a network.
 
 ## [6.5] - 2026-12-02
 
@@ -71,4 +128,5 @@ Tiiny People was built between 26 November and 1 December 2026, until 6.0 under 
 | 2.0 | 26 Nov | **A game to look at:** the town seen from an angle, a page that is all town with cards over it, the Tiiny tab, the welcome page and the world maker, worlds to download and bring in, finding a Tiiny and logging in, voices |
 | 1.0 | 26 Nov | A town that runs by itself on a Tiiny: a decision model chooses, a chat model plans and talks, and everything is recorded so that any moment can be gone back to |
 
+[6.6]: https://github.com/0xStian/tiiny-people/releases/tag/v6.6
 [6.5]: https://github.com/0xStian/tiiny-people/releases/tag/v6.5

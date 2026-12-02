@@ -30,7 +30,8 @@ winter. The minds are not written by anyone:
 - **Every word** is written by a second model: what they plan in the morning, what they say to each other, what they
   think back on at night, the name they give a house, the town's chronicle.
 - **Nothing is scripted and nothing leaves your home.** No cloud, no account, no key to buy. The program is Python's
-  standard library and a page in your browser.
+  standard library and a page in your browser, and in any other browser at home: the town can be watched from
+  every device on your network.
 
 Quietcombe, the town in these pictures, ran for 87 of its days on one Tiiny. All of it is the models' doing: 23,466
 choices and 5,398 lines of talk.
@@ -213,9 +214,25 @@ world your choices make before you create it.
 ![The world maker: choices on the left, the world they make on the right](docs/images/maker.png)
 
 You need a Tiiny on your network with the three models above, Python 3.8 or newer, and a browser. Nothing is
-installed. It was built and tried on Linux, with a Tiiny on TiinyOS 0.1.39. On macOS and Windows its unit tests
-pass, and nobody has used it there by hand yet. Nor has it been tried yet on a Tiiny with the update of late
-November 2026 (0.1.56 and later).
+installed. It was built on Linux with a Tiiny on TiinyOS 0.1.39, and tried again on 0.1.60, the update of late
+November 2026. On macOS and Windows its unit tests pass, and nobody has used it there by hand yet.
+
+**Watch it from the sofa.** The start also prints an address like `http://192.168.1.20:8780/`. Open it on a phone, a
+tablet or another computer at home: every device on your network can watch the town live, look around, read every
+card and wind the past back. Only the computer that runs the town changes things, and there is no password.
+`--open` lets every device do everything; `--local` keeps the page to this computer, as it was before 6.6. The guide
+has the rest under [From other devices](docs/GUIDE.md#from-other-devices), and what all this means for a network you
+share with others is in [SECURITY.md](SECURITY.md#who-can-reach-the-page).
+
+**On a machine that is always on** (a home server, a NAS, a Raspberry Pi) it runs in a container:
+
+```
+curl -O https://raw.githubusercontent.com/0xStian/tiiny-people/main/compose.yaml
+docker compose up -d
+```
+
+Then open `http://<that machine's address>:8780/` on any device, make a world, and leave it to itself. It goes on
+by itself after a restart or an update. More under [In a container](docs/GUIDE.md#in-a-container).
 
 **No Tiiny?** It still runs. A world can be made with stand-in minds, which decide by rules and chance: the town
 builds, grows and gets through its winters, and nobody talks. On a computer that knows no Tiiny, that is what the
@@ -224,7 +241,7 @@ world maker chooses for you.
 ## Read on
 
 - **[The guide](docs/GUIDE.md):** everything on the page and in the world, how an inhabitant thinks, worlds and
-  backups, running it around the clock.
+  backups, watching from other devices, running it around the clock or in a container.
 - **[Device notes](docs/DEVICE_NOTES.md):** what a Tiiny does when asked, measured.
 - **[Checks](checks/README.md):** how all of it was checked, in a browser and on a device.
 - **[Changes](CHANGELOG.md)**, **[contributing](CONTRIBUTING.md)**, **[security](SECURITY.md)**.

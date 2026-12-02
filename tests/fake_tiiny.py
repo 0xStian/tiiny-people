@@ -194,6 +194,7 @@ class FakeTiiny:
         self.vary, self.turn = False, 0          # vary: a talk is another exchange each time (for a town that is to keep talking)
         self.lean, self.yes, self.no_odds, self.as_list = {}, 0.8, False, False
         self.say = None                    # set to make the chat model write this, whatever it is asked
+        self.newer, self.system = False, "0.0.0"    # newer: it answers like a Tiiny since TiinyOS 0.1.56 (it no longer says its name and version itself); system: its version
         self.names = []                    # names it gives to what was built, one after the other (then the usual one)
         self.delay = {}                    # path -> seconds an answer takes (a real device needs about 0.7 s for a choice)
         self.one_by_one = 0.0              # > 0: like the real device, it answers the requests of one kind one after the other; so many seconds of each
@@ -340,7 +341,7 @@ class FakeTiiny:
         if path == "/api/v1/connect":         # the account service: it answers also while the data is locked
             known = (body or {}).get("auth_key") == KEY
             said = "not_activate" if self.new else "ok" if known else "not_auth"
-            return 200, {"status": said, "data_state": "locked" if self.locked else "unlocked", "user_info": {"user_name": "tester"}}
+            return 200, {"status": said, "data_state": "locked" if self.locked else "unlocked", "user_info": {"user_name": "tester", **({"device_name": "Stand-in Tiiny"} if known else {})}}
         if path == "/api/v1/account/auth":
             self.passwords.append((body or {}).get("password"))
             if (body or {}).get("password") == PASSWORD and not self.new:
@@ -377,7 +378,11 @@ class FakeTiiny:
                          "occupants": [{"app_id": a, "activate_model": [{"model_name": CHAT, "active_request_count": 1,
                                                                          "active_tasks": [{"app_id": a, "display_type": a, "modality": "chat"}]}]} for a in self.busy]}
         if path == "/api/v1/sys/device_info":
-            return 200, {"device_name": "Stand-in Tiiny", "device_model_name": "Test", "tiiny_os": "0.0.0", "ram": "80 GB (32 GB on SoC, 48 GB on dNPU)"}
+            if self.newer:                 # (since TiinyOS 0.1.56: neither the name its owner gave it nor its version)
+                return 200, {"device_model_name": "Test", "ram": "80 GB (32 GB on SoC, 48 GB on dNPU)", "sku_number": "Default", "sn": "TEST-0001"}
+            return 200, {"device_name": "Stand-in Tiiny", "device_model_name": "Test", "tiiny_os": self.system, "ram": "80 GB (32 GB on SoC, 48 GB on dNPU)"}
+        if path == "/api/v2/device":        # its update service (asked by the name hardware-upgrade.api.tiiny; it wants the key)
+            return 200, {"code": 0, "message": "", "data": {"versions": {"current": self.system}, "activity": {"status": "idle"}, "reboot_pending": False}}
         if path == "/api/v1/statistics/app_usage":
             c = self.counted.get(query.get("app_id", ""), [0, 0, 0])
             return 200, {"prompt_tokens": c[0], "completion_tokens": c[1], "total_tokens": c[0] + c[1], "request_count": c[2]}

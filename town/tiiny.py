@@ -19,6 +19,8 @@ import urllib.parse
 APP = "Tiiny People"
 FORMER = ("Terrarium",)          # the names this program had before: what the device counted under them is the same towns' work
 CONFIG = os.path.expanduser("~/.local/tiiny/config.json")
+AUTH = "auth.api.tiiny.local"            # the Tiiny's account service: reached at the same address, told apart by this name
+UPDATES = "hardware-upgrade.api.tiiny"   # and its update service
 
 
 class Unavailable(Exception):
@@ -48,13 +50,14 @@ class Device:
         host, _, port = addr.partition(":")
         return host, int(port) if port.isdigit() else 80, key
 
-    def call(self, method, path, body=None, timeout=60, host=None, raw=False):
+    def call(self, method, path, body=None, timeout=60, host=None, raw=False, keyed=False):
         """One request. Returns (status, parsed JSON or None); with `raw`, (status, the answer's bytes). Raises
-        Unavailable only when nothing answers."""
+        Unavailable only when nothing answers. A service named by `host` gets the key only when `keyed` says so (the
+        account service is told the key in the question itself, or not at all)."""
         addr, port, key = self._where()
         as_bytes = raw
         headers = {"Accept": "application/json", "Host": host or addr, "User-Agent": "TiinyPeople"}
-        if key and not host:
+        if key and (keyed or not host):
             headers["Authorization"] = "Bearer " + key
         data = None
         if body is not None:
@@ -102,7 +105,7 @@ class Device:
     # -- what the device is doing --------------------------------------------------------------------------------------
     def locked(self) -> bool:
         try:
-            status, data = self.call("POST", "/api/v1/connect", {}, timeout=8, host="auth.api.tiiny.local")
+            status, data = self.call("POST", "/api/v1/connect", {}, timeout=8, host=AUTH)
         except Unavailable:
             return False
         return isinstance(data, dict) and data.get("data_state") == "locked"
@@ -209,9 +212,38 @@ class Device:
         return data if isinstance(data, dict) else {}
 
     def info(self) -> dict:
-        """What the device says about itself: its name, its software."""
+        """What the device says about itself: its name, its software. Since the update of late November 2026 (TiinyOS
+        0.1.56 and later) a Tiiny leaves the name its owner gave it and its own version out of this answer: the name
+        is then asked of its account service, the version of its update service."""
         data = self.ok("GET", "/api/v1/sys/device_info", timeout=20)
-        return data if isinstance(data, dict) else {}
+        data = dict(data) if isinstance(data, dict) else {}
+        if not data.get("tiiny_os"):
+            data["tiiny_os"] = self._version()
+        if not data.get("device_name"):
+            data["device_name"] = self._given_name()
+        return data
+
+    def _version(self) -> str:
+        """The version of the Tiiny's own software as its update service tells it ("0.1.60"); "" when it doesn't."""
+        try:
+            status, data = self.call("GET", "/api/v2/device", timeout=10, host=UPDATES, keyed=True)
+        except Unavailable:
+            return ""
+        if status != 200 or not isinstance(data, dict):
+            return ""
+        data = data["data"] if isinstance(data.get("data"), dict) else data
+        versions = data.get("versions")
+        return str((versions.get("current") if isinstance(versions, dict) else "") or "")[:20]
+
+    def _given_name(self) -> str:
+        """The name its owner gave the Tiiny, as its account service tells whoever holds the key; "" when it doesn't."""
+        try:
+            key = self._where()[2]
+            status, data = self.call("POST", "/api/v1/connect", {"auth_key": key} if key else {}, timeout=8, host=AUTH)
+        except Unavailable:
+            return ""
+        user = data.get("user_info") if status == 200 and isinstance(data, dict) else None
+        return str((user.get("device_name") if isinstance(user, dict) else "") or "")[:60]
 
     def counted(self) -> dict:
         """The Tiiny's own count of what its chat models read and wrote for Tiiny People: {"today": {"read", "written",

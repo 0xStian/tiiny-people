@@ -1,7 +1,7 @@
 /* Tiiny People's page. It starts here: the world is fetched, the town is drawn (world.js), and what floats over it
    (hud.js, cards/) is kept up to date. The page only draws: every moment, of now or of the past, comes from the
    server, and a new one arrives over the stream with every tick of the living world. */
-import { A, $, get, post, kept, bus, when, pretty, kindWord, aKind, cap, plural, madeWord, TRADE, list, pro, HOUSE, goods } from './util.js';
+import { A, $, get, post, kept, bus, when, pretty, kindWord, aKind, cap, plural, madeWord, TRADE, list, pro, HOUSE, goods, onlooker } from './util.js';
 import * as world from './world.js';
 import { initHud, onFrame, onStatus, notice, dockState, setPins, addPin, playing, said } from './hud.js';
 import * as past from './past.js';
@@ -164,7 +164,7 @@ async function away() {
    (A town keeps the model it started with: one that ran for 87 days was still on the small one, with the bigger one
    beside it on the device, and nothing but a small line on the Tiiny card to say so.) */
 async function hint() {
-  if (!A.S.thoughts || !A.S.tiiny || !(A.S.tiiny.models || {}).chat) return;
+  if (onlooker() || !A.S.thoughts || !A.S.tiiny || !(A.S.tiiny.models || {}).chat) return;      // (advice for whoever runs the town)
   const key = `:hinted:chat:${A.W.name}:${A.W.seed}`, model = A.S.tiiny.models.chat;
   const look = (await get('/api/tiiny').catch(() => ({}))).look, better = look && look.reachable && look.fits ? betterChat(look.fits.chat || [], model) : [];
   if (!better.length || kept.get(key) === better[0].id) return;
@@ -179,6 +179,7 @@ async function hint() {
    The Tiiny answers about one choice a second, whatever is asked of it: only a slower town waits less.) */
 let slowSince = 0;
 function slow() {
+  if (onlooker()) return;
   const c = A.S.choices, spt = A.S.pace, key = `:hinted:slow:${A.W.name}:${A.W.seed}`;
   if (!A.live || A.S.auto || A.S.hold || A.S.paused || A.S.passing || !c || c.n < 30 || c.median / spt < 7) { slowSince = 0; return; }
   slowSince = slowSince || Date.now();
@@ -193,6 +194,7 @@ async function start() {
   if (!app || app.error || app.version !== file.version)
     return boot('Tiiny People has been updated on this computer, but the program that is running is the old one. Stop it (Ctrl+C) and start it again, then reload this page.');
   A.app = app;
+  document.body.classList.toggle('onlooker', onlooker());
   if (app.worlds && !app.world) { $('boot').classList.add('gone'); return showLobby(); }      // no town is open: the welcome page
   $('hud').hidden = false;
   A.W = await get('/api/world');
@@ -210,7 +212,7 @@ async function start() {
   bus.on('followed', onFrame);
   bus.on('progress', () => openTown('progress'));
   bus.on('notice', notice);                                 // (a part of the page that has something to say, without knowing how it is said)
-  lead.resume();                                            // someone may be led already (the page was loaded anew)           // the stage in the corner badge was pressed
+  if (!onlooker()) lead.resume();                           // someone may be led already (the page was loaded anew)           // the stage in the corner badge was pressed
   bus.on('lookat', what => world.lookAt(what, 1.5));        // something without a card of its own: a stretch of the wall
   world.start(cv);
   world.onShown(f => {                          // a line sounds when its moment is on the screen; one of the past, played back as it happened, is spoken again

@@ -405,9 +405,32 @@ class Host:
             live.came_from = int(was) if older and was.isdigit() else None       # the engine it was made by, for a word about what is new to it
             self.live, self.sched, self.thoughts, self.record, self.open_id = live, sched, thoughts, rec, wid
             if not sync:
+                self._running(wid)
                 self.thread = threading.Thread(target=live.run, daemon=True, name="world")
                 self.thread.start()
             return live
+
+    def _running(self, wid):
+        """Note which world runs (None: none). A start with --resume goes on with it: so a town on a machine that is
+        always on is back by itself after a restart or an update. The note stays when the program ends (`close`),
+        and goes when someone stops or removes the world (`stop`, `remove`)."""
+        if self.prefs.get("running") == wid:
+            return
+        if wid:
+            self.prefs["running"] = wid
+        else:
+            self.prefs.pop("running", None)
+        try:
+            self._keep()
+        except OSError:                 # (a folder that can't be written: the town runs all the same)
+            pass
+
+    def stop(self) -> list:
+        """Stop the open world because someone said so (the page's "Stop it"). Unlike `close`, which also ends every
+        run of the program, this is remembered: the world isn't gone on with by itself at the next start."""
+        with self.lock:
+            self._running(None)
+            return self.close()
 
     def close(self) -> list:
         """Stop the open world. Returns the models that were given back to the Tiiny."""
@@ -452,6 +475,8 @@ class Host:
                 raise Refused("No such world.")
             if self.open_id == wid:
                 self.close()
+            if self.prefs.get("running") == wid:
+                self._running(None)
             self._settle(path)
             trash = os.path.join(self.data, "trash")
             os.makedirs(trash, exist_ok=True)

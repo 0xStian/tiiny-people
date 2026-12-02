@@ -1,6 +1,6 @@
 /* What floats over the town: the town's badge, the roster of faces, the dock, notices, the time ribbon, and the card
    that says why the town stands still. It shows what main.js and the world tell it, and says what was pressed. */
-import { A, $, el, bus, post, when, doing, cap } from './util.js';
+import { A, $, el, bus, post, when, doing, cap, onlooker } from './util.js';
 import { icon } from './icons.js';
 import { MOOD_TONE, MOOD_WORD } from './creature.js';
 import { face } from './faces.js';
@@ -47,7 +47,9 @@ function badge(frame) {
   const tenth = [c.day, Math.floor(c.minute / 10), c.moon].join();      // (the little sky is drawn anew every ten world minutes; the time beside it every minute)
   if (tenth !== dialSig) { dialSig = tenth; dial(box.querySelector('canvas'), c.minute, A.W.night, c.moon == null ? 2 : c.moon); }
   box.querySelector('canvas').title = c.night && c.moon != null ? cap(MOON[c.moon]) : '';
-  box.querySelector('h1').replaceChildren(A.W.name, A.live ? '' : el('span', 'tag', 'the past'));
+  const look = onlooker() ? el('span', 'tag look', 'watching') : '';
+  if (look) look.title = 'You are watching this town from another device: you see everything. What changes it is done on the computer that runs it.';
+  box.querySelector('h1').replaceChildren(A.W.name, A.live ? '' : el('span', 'tag', 'the past'), look);
   const sub = box.querySelector('.sub');
   const stage = frame.age_name ? el('button', 'stage', frame.age_name) : null;          // the stage it has reached: a press opens what it has reached, as a tree
   if (stage) { stage.type = 'button'; stage.title = 'What the town has reached, and what comes next'; stage.onclick = () => bus.emit('progress'); }
@@ -108,7 +110,7 @@ function dock(worlds) {
   const f = el('button', 'btn', icon('film', 20), el('span', 'label', 'Film')); f.type = 'button'; f.id = 'film';
   f.title = 'The town so far, as a film: its whole past in a minute or two, to watch, or to save as a video or a GIF'; f.onclick = () => bus.emit('film');
   box.append(w, f);
-  for (const [key, label, ic] of worlds ? [...DOCK, ['worlds', 'Worlds', 'worlds']] : DOCK) {
+  for (const [key, label, ic] of worlds && !onlooker() ? [...DOCK, ['worlds', 'Worlds', 'worlds']] : DOCK) {      // (worlds are opened and closed on the computer that runs them)
     const b = el('button', 'btn', icon(ic, 20), el('span', 'label', label)); b.type = 'button'; b.dataset.card = key; b.title = label;
     if (key === 'tiiny') b.append(el('span', 'pulse'));
     b.onclick = () => bus.emit('card', key);
@@ -147,11 +149,11 @@ function waiting() {
   waitSig = sig;
   const box = $('wait'); box.hidden = !show; $('hud').classList.toggle('waits', show);
   if (!show) return box.replaceChildren();
-  const acts = el('div', 'acts');
-  if (S.kind === 'held') { const b = el('button', 'btn go small', icon('play', 14), 'Resume'); b.onclick = () => post('/api/resume'); acts.append(b); }
-  if (S.kind === 'pause') { const b = el('button', 'btn go small', icon('play', 14), 'Go on'); b.onclick = () => post('/api/pace', {hold: false}); acts.append(b); }
-  if (S.kind === 'locked') { const b = el('button', 'btn go small', icon('unlock', 14), 'Unlock it'); b.title = 'With the key this computer already has'; b.onclick = async () => { b.disabled = true; const r = await post('/api/setup/unlock'); if (r.error) notice({kind: 'abandoned', ic: 'info', text: r.error}); }; acts.append(b); }
-  if (['locked', 'login', 'unset', 'off', 'model'].includes(S.kind) && A.app && A.app.worlds) { const b = el('button', 'btn small', icon('tiiny', 14), S.kind === 'login' ? 'Log in' : S.kind === 'model' ? 'See what is missing' : 'Open Tiiny'); b.onclick = () => openSetup(); acts.append(b); }
+  const acts = el('div', 'acts'), mine = !onlooker();      // (a watching device reads why the town stands still; setting it going is not its part)
+  if (mine && S.kind === 'held') { const b = el('button', 'btn go small', icon('play', 14), 'Resume'); b.onclick = () => post('/api/resume'); acts.append(b); }
+  if (mine && S.kind === 'pause') { const b = el('button', 'btn go small', icon('play', 14), 'Go on'); b.onclick = () => post('/api/pace', {hold: false}); acts.append(b); }
+  if (mine && S.kind === 'locked') { const b = el('button', 'btn go small', icon('unlock', 14), 'Unlock it'); b.title = 'With the key this computer already has'; b.onclick = async () => { b.disabled = true; const r = await post('/api/setup/unlock'); if (r.error) notice({kind: 'abandoned', ic: 'info', text: r.error}); }; acts.append(b); }
+  if (mine && ['locked', 'login', 'unset', 'off', 'model'].includes(S.kind) && A.app && A.app.worlds) { const b = el('button', 'btn small', icon('tiiny', 14), S.kind === 'login' ? 'Log in' : S.kind === 'model' ? 'See what is missing' : 'Open Tiiny'); b.onclick = () => openSetup(); acts.append(b); }
   box.replaceChildren(el('span', 'token', icon(S.kind === 'pause' ? 'pause' : S.kind === 'locked' ? 'lock' : 'wait', 20)),
     el('div', '', el('h3', '', WAIT[S.kind] || 'The town stands still'), el('p', 'muted', S.why), acts.children.length ? acts : null));
 }
@@ -192,6 +194,7 @@ function ribbon() {
   for (const [label, ic, title, secs] of pace) {
     const b = el('button', 'btn', icon(ic, 15), secs ? el('span', 'label', label) : null); b.type = 'button'; b.title = title; b.dataset.pace = secs || 'hold';
     b.onclick = () => post('/api/pace', secs === 'auto' ? {auto: true, hold: false} : secs ? {pace: secs, hold: false} : {hold: !A.S.hold});
+    if (onlooker()) { b.disabled = true; b.title += '. The speed is set on the computer that runs the town'; }      // (it still shows which one it is)
     speed.append(b);
   }
   const replay = el('div', 'seg'); replay.id = 'replay'; replay.hidden = true;

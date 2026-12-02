@@ -1,0 +1,12 @@
+# What the image is not made of (see the Dockerfile: the program, its page and its entry script are all it takes)
+.git
+.github
+debug
+docs
+checks
+tests
+tiiny-people-data
+*.terrarium
+*.tiinypeople
+**/__pycache__
+**/*.pyc
