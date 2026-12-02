@@ -17,6 +17,7 @@ import mimetypes
 import os
 import sqlite3
 import sys
+import socketserver
 import threading
 import time
 import traceback
@@ -1052,13 +1053,24 @@ def host_most(host) -> int:
     return hosts.MOST_UPLOAD
 
 
+class Server(ThreadingHTTPServer):
+    daemon_threads = True
+
+    def server_bind(self):
+        """Bind as the standard server does, but without asking the network for this computer's full name. The
+        standard one asks at every start (`socket.getfqdn`), for a variable nothing here reads; for a server that
+        listens on every address the question is about the computer's own name, and where nobody answers for that
+        name the start waits for it."""
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
+
+
 def serve(what, port: int = 8780, bind: str = "127.0.0.1", open: bool = False, names=(), near=None):
     """The web server for a host (host.Host), or for one living world. `bind`: the address it listens on ("" for every
     address of this computer: the page is on the network). `open`: other devices may do what this computer may.
     `names`: other names this computer is reached by. `near`: who counts as this computer (net.near; tests say
     otherwise to be "another device")."""
-    httpd = ThreadingHTTPServer((bind, port), Handler)
-    httpd.daemon_threads = True
+    httpd = Server((bind, port), Handler)
     httpd.open, httpd.near = bool(open), near or net.near
     httpd.hosted = not (bind.startswith("127.") or bind in ("localhost", "::1"))
     httpd.names = {str(n).strip().lower() for n in names if str(n).strip()} | net.own_names()

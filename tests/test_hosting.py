@@ -3,6 +3,7 @@ another device may ask of a town, and a town opened to every device. Stand-in mi
 telling the server that nobody is near."""
 import json, os, socket, subprocess, sys, threading, time, unittest, urllib.error, urllib.request
 from pathlib import Path
+from unittest import mock
 from town import net, server
 from tests import test_host                 # (the module, not its test classes: a class named here would be run here a second time)
 
@@ -187,6 +188,15 @@ class Hosted(test_host.Base):
         self.assertIsNone(self.host.open_id)
         self.assertEqual(self.call("/api/pace", {"pace": 2}, {"Origin": "http://evil.example"})[0], 403)      # (another site's page still may not)
         self.assertEqual(self.call("/api/app", headers={"Host": "evil.example"})[0], 403)
+
+    def test_starting_asks_nobody_for_this_computers_full_name(self):
+        """(The standard web server does at every start; where no one answers for the computer's name, that takes long.)"""
+        with mock.patch("socket.getfqdn", side_effect=AssertionError("the network was asked for this computer's name")):
+            for bind in ("", "127.0.0.1"):
+                httpd = server.serve(self.host, 0, bind=bind)
+                self.assertGreater(httpd.server_address[1], 0)
+                self.assertEqual(httpd.server_port, httpd.server_address[1])
+                httpd.server_close()
 
     def test_a_name_this_computer_was_given(self):
         self.serve(bind="", names=["Town.Example", " "])
