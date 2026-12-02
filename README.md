@@ -213,7 +213,8 @@ world your choices make before you create it.
 ![The world maker: choices on the left, the world they make on the right](docs/images/maker.png)
 
 You need a Tiiny on your network with the three models above, Python 3.8 or newer, and a browser. Nothing is
-installed. It was built and tried on Linux; on macOS and Windows it is untried.
+installed. It was built and tried on Linux. On macOS and Windows its unit tests pass, and nobody has used it there
+by hand yet.
 
 **No Tiiny?** It still runs. A world can be made with stand-in minds, which decide by rules and chance: the town
 builds, grows and gets through its winters, and nobody talks. On a computer that knows no Tiiny, that is what the

@@ -1,9 +1,9 @@
 """Wild animals and visitors: wolves on winter nights, sheep on the far meadows and in the pen, the trader who comes
 by every few days, and strangers who ask the assembly whether they may stay."""
-import json, os, tempfile, unittest
+import json, os, unittest
 from town import bots as botlib
 from town import engine, host, minds, record, runner, server, society, story
-from tests.test_growth import still, world, stands, flat, village, do, kinds, ids
+from tests.test_growth import still, world, stands, flat, village, do, kinds, ids, folder
 from tests.test_life import sleep, to
 from tests.test_thoughts import WithThoughts
 from tests.fake_tiiny import DECISION, CHAT
@@ -819,7 +819,7 @@ class Words(WithThoughts):
 class Told(unittest.TestCase):
     """What the story and the page are given of it."""
     def test_cards_for_what_wolves_do_and_for_who_comes_by(self):
-        with tempfile.TemporaryDirectory() as tmp:
+        with folder(self) as tmp:
             rules = still()
             rec, s = record.Record.create(os.path.join(tmp, "w.db"), 7, rules)
             self.addCleanup(rec.close)
@@ -870,7 +870,7 @@ class Before(unittest.TestCase):
         return rec, s
 
     def test_a_world_from_before_gets_all_of_it_from_now_on(self):
-        with tempfile.TemporaryDirectory() as tmp:
+        with folder(self) as tmp:
             rec, s = self.older(tmp, record.ADDED[15] + record.ADDED[16], 14)
             self.addCleanup(rec.close)
             self.assertEqual((s.get("beasts"), "sheep" in s["seeded"]), (None, False))
@@ -894,7 +894,7 @@ class Before(unittest.TestCase):
             self.assertEqual(engine.digest(rec.latest()), engine.digest(town.state))
 
     def test_a_world_made_by_the_version_in_the_making(self):
-        with tempfile.TemporaryDirectory() as tmp:
+        with folder(self) as tmp:
             rec, s = self.older(tmp, record.ADDED[16], 15, days=1)
             self.addCleanup(rec.close)
             self.assertNotIn("keep_food", rec.rules()["trader"])
@@ -911,7 +911,7 @@ class Before(unittest.TestCase):
             self.assertEqual(engine.digest(rec.latest()), engine.digest(town.state))
 
     def test_a_world_from_an_earlier_version_in_the_making_gets_what_it_lacks(self):
-        with tempfile.TemporaryDirectory() as tmp:
+        with folder(self) as tmp:
             rec, s = self.older(tmp, ("houses", "wall", "stores", "buildings.house", "walks"), 14, days=1)      # its number says it had them
             self.addCleanup(rec.close)
             t0 = rec.last_tick()
@@ -923,14 +923,14 @@ class Before(unittest.TestCase):
             self.assertNotIn("ages", rules["since"])                                                      # what it had, it has had all along
 
     def test_a_land_made_without_wolves_stays_without_them(self):
-        with tempfile.TemporaryDirectory() as tmp:
+        with folder(self) as tmp:
             rec, s = self.older(tmp, ("wolves",) + record.ADDED[16], 15, days=1)                          # (the world maker left them out)
             self.addCleanup(rec.close)
             self.assertTrue(rec.engine_changed(host.RULES))
             rules = rec.rules()
             self.assertNotIn("wolves", rules)
             self.assertEqual(rules["trader"]["keep_food"], 60)
-        with tempfile.TemporaryDirectory() as tmp:
+        with folder(self) as tmp:
             rec, s = self.older(tmp, record.ADDED[15] + record.ADDED[16], 14, days=1)                     # one from before there were any gets the usual
             self.addCleanup(rec.close)
             self.assertTrue(rec.engine_changed(host.RULES))

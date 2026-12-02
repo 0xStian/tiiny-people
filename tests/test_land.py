@@ -1,12 +1,13 @@
 """A land with secrets: places to find (a hot spring, old standing stones, a giant tree, a bee tree, a lookout crag),
 looking around where nobody has looked, what each place gives, wolves seen coming from the crag, and outposts out
 where the land gives most. (What the page draws of it is looked at in a browser: checks/landcheck.py.)"""
-import json, os, tempfile, unittest
+import json, os, unittest
 from town import bots as botlib
 from town import engine, host, minds, record, runner, server, society, story
-from tests.test_growth import still, world, stands, ids, hours
+from tests.test_growth import still, world, stands, ids, hours, folder
 from tests.test_life import to
-from tests.test_wild import winter, steps, Before
+from tests import test_wild                                # (the module, not its test classes: a class named here would be run here a second time)
+from tests.test_wild import winter, steps
 from tests.test_thoughts import WithThoughts, RULES
 
 
@@ -96,7 +97,7 @@ class Places(unittest.TestCase):
         self.assertIn("Of the land round the town, only a small part has been looked at so far.", told)
         self.assertNotIn("Out there the town knows of", told)
         self.assertEqual([o["id"] for o in engine.options(s, rules, "b1") if o["group"] == "place"], [])
-        with tempfile.TemporaryDirectory() as d:
+        with folder(self) as d:
             rec, state = record.Record.create(os.path.join(d, "w.db"), 7, rules)
             self.addCleanup(rec.close)
             self.assertEqual(story.place(rec, state, rules, "m1"), {})
@@ -633,10 +634,10 @@ class Words(WithThoughts):
 
 
 class FromBefore(unittest.TestCase):
-    older = Before.older
+    older = test_wild.Before.older
 
     def test_a_world_made_while_this_version_was_being_built_gets_the_numbers_that_came_late(self):
-        with tempfile.TemporaryDirectory() as tmp:
+        with folder(self) as tmp:
             rules = still()
             del rules["marks"]["walk_again"], rules["assembly"]["earshot"]                  # as the rules stood on an afternoon in between
             rules["marks"]["again"] = 1440
@@ -653,7 +654,7 @@ class FromBefore(unittest.TestCase):
             self.assertEqual(rec.completed(host.RULES), [])                                 # once
 
     def test_a_world_from_before_gets_its_places_and_its_outposts(self):
-        with tempfile.TemporaryDirectory() as tmp:
+        with folder(self) as tmp:
             rec, s = self.older(tmp, record.ADDED[19], 18)
             self.addCleanup(rec.close)
             self.assertEqual((s.get("marks"), s.get("seen"), "marks" in s["seeded"]), (None, None, False))

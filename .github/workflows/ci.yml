@@ -66,11 +66,10 @@ jobs:
       - name: Every link and picture in the documents is there
         run: python checks/links.py
 
-  # Tiiny People was built and tried on Linux. These two say whether its unit tests pass elsewhere; they block nothing.
+  # Tiiny People was built and tried on Linux. Its unit tests have to pass on macOS and Windows too.
   elsewhere:
-    name: ${{ matrix.os }} (to learn from)
+    name: ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
-    continue-on-error: true
     timeout-minutes: 30
     strategy:
       fail-fast: false

@@ -3,7 +3,7 @@ town chooses for itself, and the film of its past."""
 import json, os, tempfile, time, unittest
 from town import bots as botlib
 from town import engine, host, minds, record, runner, server, story
-from tests.test_growth import still, world, stands, flat, village, do, kinds, ids
+from tests.test_growth import still, world, stands, flat, village, do, kinds, ids, folder
 from tests.test_life import to
 from tests.test_wild import home, steps, winter, wolf, sheep
 
@@ -82,7 +82,7 @@ class Sleep(unittest.TestCase):
             engine.weather = real
 
     def test_a_world_from_before_sleeps_on_from_the_moment_it_is_opened(self):
-        with tempfile.TemporaryDirectory() as tmp:
+        with folder(self) as tmp:
             rules = still()
             del rules["sleep"]
             engine._memo.clear()

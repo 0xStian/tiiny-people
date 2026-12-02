@@ -31,7 +31,8 @@ class Ready(Base):
         st = s.use("http://" + self.here + "/")
         self.assertEqual((st["state"], st["address"]), ("login", self.here))                # it answers, but doesn't know this computer
         self.assertEqual(self.saved(), {"deviceAddress": self.here})
-        self.assertEqual(stat.S_IMODE(os.stat(self.config).st_mode), 0o600)                 # only its owner may read it
+        if os.name == "posix":                                                              # (Windows has no such setting: there the user's own folder guards the file)
+            self.assertEqual(stat.S_IMODE(os.stat(self.config).st_mode), 0o600)             # only its owner may read it
         st = s.login(PASSWORD)
         self.assertEqual((st["state"], st["has_key"]), ("ok", True))
         self.assertEqual(self.saved(), {"deviceAddress": self.here, "account": {"authKey": KEY}})

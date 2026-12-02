@@ -1,11 +1,20 @@
 """A town that grows outward: its ages (camp, village, town, city), the trails its people wear into the land and the
 paths they pave, bridges to land nobody could reach, houses of their own, and a wall round it all."""
-import json, os, tempfile, unittest
+import contextlib, json, os, shutil, tempfile, unittest
 from pathlib import Path
 from town import bots as botlib
 from town import engine, host, minds, record, runner, server, story
 
 RULES = json.loads((Path(__file__).resolve().parent.parent / "town" / "rules.json").read_text())
+
+
+@contextlib.contextmanager
+def folder(test):
+    """A folder for the worlds of one test. It goes when the test is over, after what the test closes on its way out
+    (`addCleanup(rec.close)`), and not where the `with` ends: Windows deletes no file that is still open."""
+    tmp = tempfile.mkdtemp()
+    test.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
+    yield tmp
 
 
 def still(rules=RULES):
@@ -1069,7 +1078,7 @@ class WaysAndFields(unittest.TestCase):
         self.assertEqual(engine._costs(s, old)[cy * w + cx + 3], 1)
 
     def test_a_world_with_stones_under_a_field_is_put_right_once(self):
-        with tempfile.TemporaryDirectory() as tmp:
+        with folder(self) as tmp:
             rules = still()
             del rules["crops"]                                                                  # as the rules were before
             engine._memo.clear()

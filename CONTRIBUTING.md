@@ -25,9 +25,10 @@ Without a Tiiny, choose **No Tiiny** in the world maker (it is chosen for you wh
 python3 -m unittest
 ```
 
-About 480 tests, five to six minutes. They use a stand-in Tiiny (`tests/fake_tiiny.py`) and never reach a real
-device. They have to pass on Python 3.8 and on the newest Python; GitHub runs them on every version in between for
-every push.
+About 470 tests, four to six minutes. They use a stand-in Tiiny (`tests/fake_tiiny.py`) and never reach a real
+device. They have to pass on every Python from 3.8 to the newest, and on Linux, macOS and Windows; GitHub runs all
+of that for every push. (Windows deletes no file that is still open, so a test closes its world before the folder
+it lies in goes: `folder()` in `tests/test_growth.py` sees to the order.)
 
 `checks/` holds what the unit tests cannot see: the page in a real browser, older worlds, the balance of the world's
 rules, and the scripts that measured things on a real Tiiny. [checks/README.md](checks/README.md) says what each one

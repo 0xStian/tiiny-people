@@ -13,7 +13,8 @@ The first public version.
 ### Added
 
 - **Tiiny People is on GitHub,** with a front page that shows a town growing, this change log, notes on security and
-  on contributing, and tests that run on GitHub with every change.
+  on contributing, and tests that run on GitHub with every change: on Linux with every Python from 3.8 to 3.15, on
+  macOS and on Windows.
 - **A computer that knows no Tiiny** starts a new world on stand-in minds by itself, and says so. Before, the world
   maker offered full minds first, and such a world stood waiting for a Tiiny that was not there.
 - **Settings and the welcome page** show the version and where the project lives.

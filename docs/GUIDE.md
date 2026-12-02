@@ -35,7 +35,8 @@ stand-in for the Tiiny, so that no real device's name shows.)*
   Any model of the right kind works. Tiiny People finds them by itself; a model that is missing can be downloaded to the
   Tiiny from the welcome page, and you can choose another one for each job there (see [The Tiiny](#the-tiiny)).
 - **Python 3.8 or newer.** Nothing else is installed: Tiiny People uses the standard library only.
-- It was built and tried on Linux. On macOS and Windows it is untried.
+- It was built and tried on Linux. On macOS and Windows its unit tests pass (GitHub runs them there with every
+  change), and nobody has used it there by hand yet.
 
 Without a Tiiny you can still try it: a world can run on simple stand-in minds (rules and chance).
 
@@ -898,8 +899,8 @@ given them). And any world can be asked about: what its record knows is put into
 python3 -m unittest
 ```
 
-They use a stand-in Tiiny (`tests/fake_tiiny.py`) and never reach a real device. They pass on Python 3.8 and on the
-newest Python, and GitHub runs them on every version in between with every change.
+They use a stand-in Tiiny (`tests/fake_tiiny.py`) and never reach a real device. GitHub runs them with every change:
+on Linux with every Python from 3.8 to 3.15, and on macOS and Windows with the newest.
 
 What they cannot see (the page in a real browser, worlds made by older versions, whether twenty towns get through
 their winters, what a real Tiiny answers) is checked by the scripts in [`checks/`](../checks/README.md).

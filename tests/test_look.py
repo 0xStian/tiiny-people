@@ -1,8 +1,8 @@
 """A lived-in look: the moon that goes round, and names that fit what they name. (What the page draws of it is looked
 at in a browser: checks/lookcheck.py.)"""
-import json, os, tempfile, unittest
+import json, os, unittest
 from town import engine, host, minds, record, runner, server, society
-from tests.test_growth import still, world, stands, village, kinds
+from tests.test_growth import still, world, stands, village, kinds, folder
 from tests.test_life import to
 from tests.test_thoughts import WithThoughts, RULES
 
@@ -47,7 +47,7 @@ class Moon(unittest.TestCase):
         self.assertNotIn("moon", minds.situation(s, rules, "b1"))                           # by day nobody speaks of it
 
     def test_a_world_from_before_has_a_moon_from_the_moment_it_is_opened(self):
-        with tempfile.TemporaryDirectory() as tmp:
+        with folder(self) as tmp:
             rules = still()
             del rules["moon"]
             engine._memo.clear()

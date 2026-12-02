@@ -38,8 +38,9 @@ yourself.)
 - **It goes to one place:** the Tiiny that gave it. Choosing another address on the page takes the key out of that
   file rather than sending it to whatever answers there. That Tiiny is logged in to with its own password.
 - **The password** you type on the welcome page goes to the program and from there to the Tiiny's account service.
-  It is kept nowhere. The key the Tiiny answers with is saved in the file above, readable only by you. A Tiiny locks
-  itself after three wrong passwords; Tiiny People stops asking after two.
+  It is kept nowhere. The key the Tiiny answers with is saved in the file above, readable only by you (on Windows,
+  which has no such setting for a single file, your user folder guards it). A Tiiny locks itself after three wrong
+  passwords; Tiiny People stops asking after two.
 - **Between your computer and the Tiiny** everything travels as plain HTTP, the key included. That is how the device
   is spoken to by every program that uses it. Use it on a network you trust.
 - **A limit, said plainly:** logging in from the page and having the Tiiny download a model (**Get it**) were built
