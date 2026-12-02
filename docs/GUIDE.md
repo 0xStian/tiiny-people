@@ -37,6 +37,9 @@ stand-in for the Tiiny, so that no real device's name shows.)*
 - **Python 3.8 or newer.** Nothing else is installed: Tiiny People uses the standard library only.
 - It was built and tried on Linux. On macOS and Windows its unit tests pass (GitHub runs them there with every
   change), and nobody has used it there by hand yet.
+- The Tiiny it was built and measured with ran TiinyOS 0.1.39, as the **Tiiny** tab calls it (Tiiny's own app
+  calls that number the Service version). On the update of late November 2026 (0.1.56 and later) it has not been
+  tried yet.
 
 Without a Tiiny you can still try it: a world can run on simple stand-in minds (rules and chance).
 

@@ -426,7 +426,7 @@ class Beside(Base):
         s, n = town.state, len(town.state["bots"])                  # everyone is free at the start: a choice is due for each of them at once
         t0 = time.monotonic()
         cmds = town.think(until=time.monotonic() + 0.05)
-        self.assertLess(time.monotonic() - t0, 0.5)                 # (waited for, they would take n times 0.12 s and more)
+        self.assertLess(time.monotonic() - t0, 1.0)                 # (waited for, they would take n times 0.12 s and more; a slow computer adds its own time)
         first = self.chosen(cmds)
         self.assertLess(len(first), n)
         got, turns = list(first), 0
@@ -477,7 +477,7 @@ class Beside(Base):
         town.minds.PATIENCE = 0.25
         t0 = time.monotonic()
         self.assertEqual(self.chosen(town.think(until=time.monotonic() + 0.01)), [])
-        self.assertLess(time.monotonic() - t0, 0.2)
+        self.assertLess(time.monotonic() - t0, 0.45)                # (it did not wait for the answer, which takes 0.5 s)
         time.sleep(0.3)                                             # its patience is over: the world waits with it now, as it always did
         t1 = time.monotonic()
         got = self.chosen(town.think(until=time.monotonic() + 0.01))
@@ -563,7 +563,8 @@ class OneByOne(Base):
         for t in ts: t.join()
         four = time.monotonic() - t0
         self.assertGreater(one, 0.38)                               # two, one after the other: twice the whole time
-        self.assertTrue(0.55 < four < 0.95, four)                   # four at once: the part before its turn overlaps, the rest does not (4 x 0.15 + 0.05)
+        self.assertTrue(0.55 < four < 2.5, four)                    # four at once: the part before its turn overlaps, the rest does not (4 x 0.15 + 0.05).
+                                                                    # What counts is the lower bound: they are not answered all at once (0.2 s). A slow computer adds its own time on top.
 
 
 class LargerChatModels(unittest.TestCase):

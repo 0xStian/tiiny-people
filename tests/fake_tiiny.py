@@ -7,6 +7,7 @@ import socket
 import threading
 import time
 import urllib.parse
+import zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 DECISION, CHAT, EMBED, BIG = "PelaAI/KnowLine-4B-Gen5.5", "Qwen/Qwen3-8B", "Qwen/Qwen3-Embedding-0.6B", "Other/Big-Model"
@@ -176,10 +177,12 @@ def voice_hz(seed: str) -> float:
 
 
 def vector(text: str) -> list:
-    """A small embedding: texts that share words point the same way."""
+    """A small embedding: texts that share words point the same way. It is the same on every run and every computer
+    (Python's own `hash` of a word is another one each time a program starts, so which sentence came out likeliest
+    used to change now and then)."""
     v = [0.0] * 32
     for w in text.lower().split():
-        v[hash(w.strip(".,:;!?“”")) % 32] += 1.0
+        v[zlib.crc32(w.strip(".,:;!?“”").encode("utf-8")) % 32] += 1.0
     return v
 
 
