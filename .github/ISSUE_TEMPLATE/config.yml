@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Tiiny developer docs
+    url: https://dev.tiiny.ai/
+    about: Questions about the device itself, its models or the official tiiny tool.
+  - name: Report a security problem
+    url: https://github.com/0xStian/tiiny-people/security/advisories/new
+    about: Please report security problems privately, not as an issue.

@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>The chronicle · Tiiny People</title>
+<style>
+  :root { --paper: #fbf5e6; --ink: #2a2219; --ink-2: #6b5d4c; --line: #d9cbb0; --leaf: #3f8a4f; }
+  @media (prefers-color-scheme: dark) { :root { --paper: #1f1b16; --ink: #f1e8d6; --ink-2: #b9aa92; --line: #4a4033; --leaf: #7fc48c; } }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 17px/1.6 Georgia, "Iowan Old Style", "Times New Roman", serif; }
+  main { max-width: 40em; margin: 0 auto; padding: 48px 22px 80px; }
+  h1 { font-size: 2.1em; line-height: 1.15; margin: 0 0 .15em; }
+  .sub { color: var(--ink-2); font-style: italic; margin: 0 0 2.2em; }
+  section { margin: 0 0 2em; break-inside: avoid; }
+  h2 { font: 700 .82em/1.2 system-ui, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2); margin: 0 0 .4em; padding-top: .9em; border-top: 1px solid var(--line); }
+  h2 b { color: var(--ink); }
+  p { margin: 0 0 .5em; }
+  ul { margin: .3em 0 0; padding: 0 0 0 1.1em; color: var(--ink-2); font-size: .88em; line-height: 1.45; }
+  .year { text-align: center; font-style: italic; color: var(--ink-2); margin: 2.6em 0 1.6em; }
+  button { font: 600 14px system-ui, sans-serif; padding: 8px 14px; border-radius: 10px; border: 2px solid var(--ink); background: var(--paper); color: var(--ink); cursor: pointer; }
+  .empty { color: var(--ink-2); font-style: italic; }
+  @media print { body { background: #fff; color: #000; font-size: 11.5pt; } main { padding: 0; max-width: none; } button { display: none; } h2 { border-top-color: #bbb; } }
+</style>
+</head>
+<body>
+<main id="book"><p class="empty">Opening the chronicle…</p></main>
+<script type="module" src="/static/js/book.js"></script>
+</body>
+</html>

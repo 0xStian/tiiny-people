@@ -1,0 +1,92 @@
+/* The welcome page and the world maker: what there is before a town, and beside one. */
+.lobby { position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; align-items: center; overflow-y: auto; padding: 28px 16px 40px; }
+.lobby > canvas.back { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -2; }
+.lobby::before { content: ""; position: fixed; inset: 0; z-index: -1; background: radial-gradient(ellipse at 50% 30%, rgba(20, 30, 38, .35), rgba(20, 30, 38, .82)); }
+.lobby.over::before { background: rgba(20, 30, 38, .8); }
+.lobby .x { position: fixed; right: 16px; top: 16px; }
+.wordmark { display: flex; align-items: center; gap: 14px; margin-top: 4vh; color: #fff8e6; text-shadow: 0 4px 0 rgba(20, 14, 8, .55); }
+.wordmark h1 { font-size: clamp(44px, 9vw, 84px); font-weight: 900; letter-spacing: -.02em; line-height: 1; }
+.wordmark svg { width: clamp(52px, 10vw, 92px); height: auto; filter: drop-shadow(0 4px 0 rgba(20, 14, 8, .5)); }
+.tagline { color: #f1e6cc; font-size: 17px; font-weight: 700; margin: 10px 0 26px; text-align: center; text-shadow: 0 2px 0 rgba(20, 14, 8, .5); }
+.lobby .acts { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; margin-bottom: 26px; }
+.btn.big { height: 52px; padding: 0 22px; font-size: 17px; border-radius: 16px; box-shadow: 0 5px 0 var(--edge); }
+.btn.big:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--edge); }
+.worlds { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 420px)); justify-content: center; gap: 14px; width: min(1300px, 100%); }
+.world { display: grid; grid-template-columns: 152px 1fr; gap: 14px; padding: 14px; align-items: start; }
+.world canvas { border-radius: 8px; image-rendering: pixelated; }
+.world h3 { font-size: 18px; font-weight: 800; line-height: 1.15; overflow-wrap: anywhere; }
+.world .facts { font-size: 13px; font-weight: 600; color: var(--ink-2); margin: 3px 0 8px; }
+.world .row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.world .running { display: inline-flex; align-items: center; gap: 6px; font-weight: 800; color: var(--leaf-ink); font-size: 13px; }
+.world .running i { width: 9px; height: 9px; border-radius: 50%; background: var(--leaf); animation: beat .9s ease-in-out infinite; }
+.lobby .foot { margin-top: 26px; color: #d9cfb8; font-size: 13px; text-align: center; max-width: 720px; }
+.lobby .foot code { background: rgba(255, 255, 255, .12); padding: 1px 6px; border-radius: 6px; }
+.lobby .foot.madeby { margin-top: 8px; font-size: 12px; opacity: .85; }
+.lobby .foot .home { color: inherit; font-weight: 600; }
+.lobby .note { width: min(560px, 100%); padding: 12px 14px; margin-bottom: 16px; font-weight: 600; }
+
+/* the Tiiny: its chip on the welcome page, and the card that gets it ready */
+.tiinychip { position: fixed; left: 16px; top: 16px; height: 40px; }
+.tiinychip i { width: 10px; height: 10px; border-radius: 50%; background: var(--warn); }
+.tiinychip.ok i { background: var(--leaf); }
+.lobby.front { z-index: 40; justify-content: center; }
+.setup { width: min(560px, 100%); max-height: calc(100vh - 56px); display: flex; flex-direction: column; overflow: hidden; }
+.setup .card-body { overflow-y: auto; }
+.setup .state { display: flex; gap: 12px; align-items: flex-start; padding: 10px 12px; border-radius: 12px; background: var(--paper-2); margin-bottom: 4px; }
+.setup .state .token { flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: var(--sun); border: 2px solid var(--edge); color: var(--edge); }
+.setup .state.good .token { background: var(--leaf); color: #fff; }
+.setup h3 { font-size: 12px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-2); margin: 16px 0 6px; }
+.setup .state h3 { margin: 0; font-size: 15px; letter-spacing: 0; text-transform: none; color: var(--ink); }
+.setup .with { display: flex; gap: 6px; flex-wrap: wrap; margin: 6px 0; }
+.setup input { flex: 1; min-width: 150px; height: 34px; border: 2px solid var(--edge); border-radius: 10px; background: var(--paper); padding: 0 10px; font-weight: 700; }
+.setup code, .lobby code { background: var(--paper-3); padding: 1px 6px; border-radius: 6px; font-size: 12.5px; }
+.setup .hint { color: var(--serious); font-weight: 700; }
+
+/* the world maker: choices on the left, the world they make on the right */
+.maker { position: fixed; inset: 0; z-index: 30; display: grid; grid-template-columns: minmax(340px, 430px) 1fr; background: var(--night); }
+.maker .side { display: flex; flex-direction: column; min-height: 0; border-radius: 0; border-width: 0 2px 0 0; box-shadow: none; }
+.maker .side header { display: flex; align-items: center; gap: 10px; padding: 14px 16px 12px; border-bottom: 2px solid var(--line); }
+.maker .side header h2 { font-size: 20px; font-weight: 800; flex: 1; }
+.maker .body { flex: 1; overflow-y: auto; padding: 4px 16px 18px; }
+.maker .body h3 { font-size: 12px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-2); margin: 18px 0 8px; }
+.maker .foot { display: flex; gap: 10px; padding: 12px 16px; border-top: 2px solid var(--line); }
+.maker .foot .go { flex: 1; justify-content: center; }
+.maker .view { position: relative; min-width: 0; min-height: 0; }
+.maker .view canvas { width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+.maker .view .facts { position: absolute; left: 14px; right: 14px; bottom: 14px; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; pointer-events: none; }
+.maker .view .facts > * { pointer-events: auto; padding: 7px 12px; font-size: 13px; font-weight: 700; }
+.maker .view .warn { border-color: var(--warn); background: var(--paper); }
+.field { display: grid; grid-template-columns: 96px 1fr; gap: 10px; align-items: center; margin: 8px 0; font-weight: 700; }
+.field small { grid-column: 2; margin-top: -6px; font-weight: 600; color: var(--ink-3); font-size: 12px; line-height: 1.3; }
+.field input[type=text], .field input[type=number], .maker textarea { height: 36px; border: 2px solid var(--edge); border-radius: 10px; background: var(--paper); padding: 0 10px; font-weight: 700; width: 100%; min-width: 0; }
+.maker textarea { height: 62px; padding: 8px 10px; resize: none; font-weight: 600; }
+.field input[type=range] { width: 100%; accent-color: var(--leaf); }
+.field .with { display: flex; gap: 6px; }
+.opts { display: flex; flex-wrap: wrap; gap: 6px; }
+.opts .btn { height: 32px; padding: 0 11px; font-size: 13px; box-shadow: 0 2px 0 var(--edge); border-radius: 10px; }
+.founders { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.founder { display: grid; grid-template-columns: 46px 1fr; gap: 8px; padding: 8px; border-radius: 14px; border: 2px solid var(--line); align-items: center; }
+.founder input { width: 100%; min-width: 0; border: 0; border-bottom: 2px dashed var(--line); background: none; font-weight: 800; font-size: 15px; padding: 0 0 1px; }
+.founder input:focus { outline: none; border-bottom-color: var(--leaf); }
+.founder small { display: block; color: var(--ink-2); font-size: 12px; font-weight: 600; line-height: 1.25; }
+.founder .acts { grid-column: 1 / -1; display: flex; gap: 6px; min-width: 0; }
+.founder .acts .btn { flex: 1 1 0; min-width: 0; justify-content: center; padding-left: 6px; padding-right: 6px; white-space: nowrap; overflow: hidden; }
+.founder .acts .sex { flex: 0 0 46px; }
+.founder .face { cursor: default; }
+@media (max-width: 760px) {
+  .maker { grid-template-columns: 1fr; grid-template-rows: 38vh 1fr; }
+  .maker .view { order: -1; }
+  .maker .side { border-width: 2px 0 0; }
+  .world { grid-template-columns: 1fr; }
+  .founders { grid-template-columns: 1fr; }
+}
+
+/* choosing a model for a job, and getting one from the Tiiny's store */
+.setup .models { margin: -2px 0 10px 18px; padding: 4px 0 4px 12px; border-left: 2px solid rgba(120,100,70,.25); display: grid; gap: 6px; }
+.setup .model { display: flex; gap: 10px; align-items: center; justify-content: space-between; }
+.setup .model.ours b { text-decoration: underline; text-decoration-color: rgba(120,100,70,.5); text-underline-offset: 3px; }
+.setup .model .about { margin-left: 6px; padding: 1px 7px; border-radius: 9px; font-size: 11px; font-weight: 700; background: rgba(120,100,70,.14); white-space: nowrap; }
+.setup .fetching { min-width: 110px; text-align: right; }
+.setup .fetching .meter { height: 7px; border-radius: 4px; background: rgba(120,100,70,.2); overflow: hidden; }
+.setup .fetching .meter b { display: block; height: 100%; background: var(--go, #3f9a57); border-radius: 4px; transition: width .5s; }
+.setup .house { align-items: center; }

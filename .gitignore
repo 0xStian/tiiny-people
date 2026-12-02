@@ -1,0 +1,14 @@
+# Python
+__pycache__/
+*.py[cod]
+
+# Yours alone: a folder for your own things, and worlds you saved beside the program
+debug/
+*.terrarium
+*.tiinypeople
+
+# Editors and systems
+.DS_Store
+.idea/
+.vscode/
+*.swp

@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Tiiny People</title>
+<link rel="stylesheet" href="/static/css/app.css">
+<link rel="stylesheet" href="/static/css/lobby.css">
+</head>
+<body>
+<canvas id="world" aria-label="The town, seen from an angle"></canvas>
+<div id="hud" hidden>
+  <div id="badge" class="panel badge"></div>
+  <nav id="dock" class="dock" aria-label="Panels"></nav>
+  <div id="roster" class="roster" aria-label="The inhabitants"></div>
+  <div id="notices" class="notices" aria-live="polite"></div>
+  <div id="wait" class="panel waiting" role="status" hidden></div>
+  <div id="cards"></div>
+  <div id="caption" class="panel caption" role="status" aria-live="polite" hidden></div>
+  <footer id="ribbon" class="panel ribbon"></footer>
+</div>
+<div id="front"></div>
+<div id="boot" class="boot"><p>Tiiny People</p></div>
+<script type="module" src="/static/js/main.js"></script>
+</body>
+</html>

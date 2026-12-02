@@ -1,0 +1,85 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: Python ${{ matrix.python }}
+    # (Ubuntu 24.04 is the newest of GitHub's machines that still offers Python 3.8)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.8", "3.9", "3.10", "3.11", "3.12", "3.13", "3.14", "3.15"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Compile
+        run: python -m compileall -q tiiny_people.py town tests
+      - name: The unit tests (they use a stand-in Tiiny; nothing is installed)
+        run: python -m unittest
+      - name: A town of two days without a Tiiny
+        run: python tiiny_people.py --world "CI Town" --seed 7 --days 2 --minds stand-in --data "$RUNNER_TEMP/worlds"
+      - name: The page answers, and only to its own computer and its own page
+        run: |
+          python tiiny_people.py --no-browser --port 8765 --data "$RUNNER_TEMP/worlds" > page.log 2>&1 &
+          for i in $(seq 1 40); do curl -sf http://127.0.0.1:8765/api/app > /dev/null && break; sleep 0.5; done
+          curl -sf http://127.0.0.1:8765/ | grep -q "<title>Tiiny People</title>"
+          curl -sf -o /dev/null http://127.0.0.1:8765/static/js/main.js
+          curl -sf -o /dev/null http://127.0.0.1:8765/static/css/app.css
+          # a request that names another computer, a request from another site's page, a change that is no JSON: all refused
+          test "$(curl -s -o /dev/null -w '%{http_code}' -H 'Host: example.com' http://127.0.0.1:8765/api/app)" = 403
+          test "$(curl -s -o /dev/null -w '%{http_code}' -H 'Sec-Fetch-Site: cross-site' http://127.0.0.1:8765/api/app)" = 403
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: text/plain' -d '{}' http://127.0.0.1:8765/api/worlds/close)" = 403
+          # and no other site may show the page in a frame
+          curl -sI http://127.0.0.1:8765/ | grep -qi "^x-frame-options: DENY"
+
+  page:
+    name: The page's scripts, the checks, the documents
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.x"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "lts/*"
+      - name: Every script of the page parses
+        run: |
+          for f in $(find static/js -name '*.js'); do
+            cp "$f" "$RUNNER_TEMP/x.mjs"
+            node --check "$RUNNER_TEMP/x.mjs" || { echo "does not parse: $f"; exit 1; }
+          done
+      - name: Every check script compiles
+        run: python -m compileall -q checks
+      - name: Every link and picture in the documents is there
+        run: python checks/links.py
+
+  # Tiiny People was built and tried on Linux. These two say whether its unit tests pass elsewhere; they block nothing.
+  elsewhere:
+    name: ${{ matrix.os }} (to learn from)
+    runs-on: ${{ matrix.os }}
+    continue-on-error: true
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.x"
+      - name: The unit tests
+        run: python -m unittest

@@ -1,0 +1,112 @@
+"""The welcome page and the world maker in a browser: no world at first, then one is made, played, left, downloaded,
+brought back in, removed. Stand-in minds; the stand-in Tiiny is there but not needed."""
+import json, os, subprocess, sys, time, urllib.request, shutil
+ROOT = os.environ.get("TIINY_PEOPLE_ROOT", os.path.dirname(os.path.dirname(os.path.abspath(__file__))))       # (a copy of the program can be checked instead of the one in the folder)
+sys.path.insert(0, ROOT)
+sys.dont_write_bytecode = True
+from tests.fake_tiiny import FakeTiiny
+from playwright.sync_api import sync_playwright
+out = sys.argv[1]; PORT = 18802
+fake = FakeTiiny(running=())
+cfg = fake.config(out)
+shutil.rmtree(f"{out}/lw", ignore_errors=True)
+srv = subprocess.Popen([sys.executable, "-B", f"{ROOT}/tiiny_people.py", "--port", str(PORT), "--data", f"{out}/lw", "--tiiny-config", cfg],
+                       stdout=open(f"{out}/lobby-server.log", "w"), stderr=subprocess.STDOUT)
+get = lambda p: json.load(urllib.request.urlopen(f"http://127.0.0.1:{PORT}{p}", timeout=8))
+checks, errs = [], []
+def check(name, ok, extra=""):
+    checks.append(bool(ok)); print(("PASS " if ok else "FAIL ") + name + (f" | {extra}" if extra and not ok else ""), flush=True)
+try:
+    for _ in range(80):
+        try: get("/api/app"); break
+        except Exception: time.sleep(0.25)
+    with sync_playwright() as pw:
+        b = pw.chromium.launch(executable_path=os.environ.get("TIINY_PEOPLE_BROWSER") or None)
+        ctx = b.new_context(viewport={"width": 1440, "height": 900}, device_scale_factor=1, accept_downloads=True)
+        pg = ctx.new_page()
+        pg.on("pageerror", lambda e: errs.append("pageerror: " + str(e)))
+        pg.on("console", lambda m: errs.append("console: " + m.text) if m.type == "error" else None)
+        pg.goto(f"http://127.0.0.1:{PORT}/"); pg.wait_for_timeout(2500)
+        txt = lambda sel: pg.inner_text(sel)
+        check("without a world the page welcomes: the name, a land behind it, a way to make a world", "Tiiny People" in txt(".lobby") and pg.locator(".lobby canvas.back").count() == 1
+              and pg.is_hidden("#hud") and "A new world" in txt(".lobby") and pg.locator(".world").count() == 0, txt(".lobby")[:200])
+        pg.screenshot(path=f"{out}/l-welcome.png")
+        pg.click("text=A new world"); pg.wait_for_timeout(1500)
+        check("the world maker shows the land and ten founders", pg.locator(".maker .founder").count() == 10 and "trees" in txt(".maker") and pg.evaluate("document.querySelector('.maker .view canvas').width > 300"))
+        pg.screenshot(path=f"{out}/l-maker.png")
+        seed_before = pg.input_value(".maker input[type=number]")
+        first = pg.input_value(".maker .founder input >> nth=0"); second_before = pg.input_value(".maker .founder input >> nth=1")
+        pg.click(".maker .opts .btn:has-text('Island')"); pg.wait_for_timeout(900)
+        pg.fill(".maker input[type=text] >> nth=0", "Mossy Hollow")
+        pg.locator(".maker input[type=range]").nth(3).fill("6"); pg.wait_for_timeout(900)
+        check("fewer founders at once", pg.locator(".maker .founder").count() == 6)
+        sexes = pg.locator(".maker .founder .btn.sex").all_inner_texts()
+        check("half the founders are she and half he", sorted(sexes) == ["He"] * 3 + ["She"] * 3, str(sexes))
+        about = pg.locator(".maker .founder").nth(0).inner_text()
+        pg.locator(".maker .founder .btn.sex").nth(0).click(); pg.wait_for_timeout(900)
+        now = pg.locator(".maker .founder .btn.sex").all_inner_texts(); about2 = pg.locator(".maker .founder").nth(0).inner_text()
+        check("a press makes a she a he (or the other way round), and nobody else changes", now[0] != sexes[0] and now[1:] == sexes[1:] and pg.input_value(".maker .founder input >> nth=0") == first, f"{sexes} -> {now}")
+        turned = now[0].lower()
+        pg.locator(".maker .founder .btn:not(.sex)").nth(1).click(); pg.wait_for_timeout(900)
+        second = pg.input_value(".maker .founder input >> nth=1")
+        pg.fill(".maker .founder input >> nth=2", "Olanu"); pg.keyboard.press("Tab"); pg.wait_for_timeout(900)
+        names = [pg.input_value(f".maker .founder input >> nth={i}") for i in range(6)]
+        check("another land and fewer founders leave them who they are; one rolled again is someone else; a renamed one keeps its name", names[0] == first and names[1] != second_before and names[2] == "Olanu", f"{first} {second_before} -> {names}")
+        pg.click(".maker .opts .btn:has-text('Short')"); pg.click(".maker .opts .btn:has-text('Autumn')"); pg.click(".maker .opts .btn:has-text('No Tiiny')")
+        check("the maker offers the wolves of the land, and says what they do", "Wolves" in txt(".maker") and pg.locator(".maker .opts .btn:has-text('Shy')").count() == 1 and "nobody dies of a wolf alone" in txt(".maker"), txt(".maker")[-900:])
+        pg.click(".maker .opts .btn:has-text('Bold')")
+        pg.fill(".maker textarea", "We greet the sun every morning.")
+        pg.wait_for_timeout(700)
+        check("the maker says what short lives mean in your own time", "grown up after about" in txt(".maker") and "hours" in txt(".maker"), txt(".maker")[-700:-300])
+        pg.screenshot(path=f"{out}/l-maker2.png")
+        pg.click("text=Create this world"); pg.wait_for_timeout(4000)
+        app = get("/api/app"); w = get("/api/world"); fr = get("/api/frame"); tw = get("/api/town")
+        check("Create makes that very world and goes into it", app["world"] == "mossy-hollow" and w["name"] == "Mossy Hollow" and len(fr["bots"]) == 6 and tw["customs"] == ["We greet the sun every morning."]
+              and fr["clock"]["season"] == "autumn" and w["minds"] == "stand-in" and w["rows"][0] == "~" * 64 and [x["name"] for x in fr["bots"]][2] == "Olanu" and pg.is_visible("#hud")
+              and fr["bots"][0]["sex"] == turned and sorted(x["sex"] for x in fr["bots"][1:]) == sorted(x.lower() for x in sexes[1:]),
+              f"{app} {w['name']} {len(fr['bots'])} {tw['customs']} {fr['clock']['season']}")
+        check("the world has the wolves that were chosen, and wild sheep on its land", w.get("wolves") == "bold" and sum(1 for q in get("/api/frame").get("beasts") or [] if q["kind"] == "sheep") >= 3, f"{w.get('wolves')} {get('/api/frame').get('beasts')}")
+        check("the town's own name in the badge, and a Worlds button in the dock", "Mossy Hollow" in txt("#badge") and pg.locator("#dock [data-card=worlds]").count() == 1)
+        pg.click("#dock [data-card=story]"); pg.wait_for_timeout(1500)
+        check("the story's day carries the season the world began in", "autumn" in pg.inner_text(".card.right .dayhead"), pg.inner_text(".card.right .dayhead"))
+        pg.keyboard.press("Escape")
+        pg.wait_for_timeout(2500); pg.screenshot(path=f"{out}/l-game.png")
+        pg.click("#dock [data-card=worlds]"); pg.wait_for_timeout(1500)
+        check("Worlds shows the worlds over the running town, this one marked as running", "running now" in txt(".lobby") and "Back to Mossy Hollow" in txt(".lobby") and pg.locator(".world canvas").count() == 1)
+        pg.screenshot(path=f"{out}/l-over.png")
+        with pg.expect_download() as dl:
+            pg.click(".world a:has-text('Download')")
+        path = f"{out}/lw-download.terrarium"; dl.value.save_as(path)       # (kept under the old ending here: a world saved before 6.0 is brought in below, as one)
+        check("Download gives the whole world as one file", dl.value.suggested_filename == "mossy-hollow-day1.tiinypeople" and open(path, "rb").read(15) == b"SQLite format 3", dl.value.suggested_filename)
+        pg.set_input_files(".lobby input[type=file]", path); pg.wait_for_timeout(2500)
+        check("Bring in a world takes that file in as a second world, under the name it has inside", pg.locator(".world").count() == 2 and sorted(x["id"] for x in get("/api/worlds")["worlds"]) == ["mossy-hollow", "mossy-hollow-2"], str(sorted(x["id"] for x in get("/api/worlds")["worlds"])))
+        junk = f"{out}/junk.terrarium"; open(junk, "wb").write(b"not a world")
+        before = len(errs)
+        pg.set_input_files(".lobby input[type=file]", junk); pg.wait_for_timeout(1500)
+        del errs[before:]            # the browser notes the refusal (a 400) in its console: that one is meant
+        check("a file that is no world is refused in plain words", "isn't a Tiiny People world" in txt(".lobby") and pg.locator(".world").count() == 2, txt(".lobby .note") if pg.locator(".lobby .note").count() else "")
+        pg.locator(".world", has_text="Open").locator("text=Remove").click(); pg.wait_for_timeout(500)
+        pg.click("text=Yes, remove it"); pg.wait_for_timeout(1500)
+        check("Remove asks first, then moves the file to the trash", pg.locator(".world").count() == 1 and len(os.listdir(f"{out}/lw/trash")) == 1)
+        pg.click("text=Stop it"); pg.wait_for_timeout(3000)
+        check("Stop it leaves the town and comes back to the welcome page, where one can go on with it", get("/api/app")["world"] is None and "Go on with Mossy Hollow" in txt(".lobby") and pg.is_hidden("#hud"), txt(".lobby")[:200])
+        pg.screenshot(path=f"{out}/l-welcome2.png")
+        pg.click("text=Go on with Mossy Hollow"); pg.wait_for_timeout(3500)
+        check("and going on with it opens it where it was", get("/api/app")["world"] == "mossy-hollow" and pg.is_visible("#hud") and get("/api/world")["last"] > w["last"])
+        ph = b.new_context(viewport={"width": 390, "height": 844}).new_page()
+        ph.on("pageerror", lambda e: errs.append("phone: " + str(e)))
+        ph.goto(f"http://127.0.0.1:{PORT}/"); ph.wait_for_timeout(2000)
+        ph.click("#dock [data-card=worlds]"); ph.wait_for_timeout(1200); ph.click("text=A new world"); ph.wait_for_timeout(1800)
+        check("phone: the maker fits, the land above the choices", ph.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1") and ph.locator(".maker .founder").count() == 10)
+        ph.screenshot(path=f"{out}/l-phone-maker.png")
+        check("no page errors", not errs, str(errs[:4]))
+        b.close()
+finally:
+    srv.terminate()
+    try: srv.wait(25)
+    except Exception: srv.kill()
+    time.sleep(0.3)
+    log = open(f"{out}/lobby-server.log").read()
+    check("nothing went wrong in the program", "Traceback" not in log, log[-400:])
+    fake.close()
+print(f"{sum(checks)}/{len(checks)} passed")

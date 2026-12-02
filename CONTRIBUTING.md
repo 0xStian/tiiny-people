@@ -1,0 +1,63 @@
+# Contributing
+
+Thank you for looking in. Bug reports, ideas and changes are all welcome.
+
+- **A bug or an idea:** open an [issue](https://github.com/0xStian/tiiny-people/issues). For a bug, say which version
+  it is (bottom of **Settings**), who thinks for the town, and what the program printed.
+- **A security problem:** privately, please. [SECURITY.md](SECURITY.md) says how.
+- **A change:** a pull request. Small ones are easiest to look at. For something large, open an issue first so we can
+  talk about it before you build it.
+
+## Running it from the source
+
+There is nothing to install and nothing to build:
+
+```
+python3 tiiny_people.py
+```
+
+Without a Tiiny, choose **No Tiiny** in the world maker (it is chosen for you when no Tiiny is set up), or start with
+`--minds stand-in`. Stand-in minds decide by rules and chance: the town builds and grows, and nobody talks.
+
+## The tests
+
+```
+python3 -m unittest
+```
+
+About 480 tests, five to six minutes. They use a stand-in Tiiny (`tests/fake_tiiny.py`) and never reach a real
+device. They have to pass on Python 3.8 and on the newest Python; GitHub runs them on every version in between for
+every push.
+
+`checks/` holds what the unit tests cannot see: the page in a real browser, older worlds, the balance of the world's
+rules, and the scripts that measured things on a real Tiiny. [checks/README.md](checks/README.md) says what each one
+is and what it needs. A change to the page should come with a run of the browser check that covers it.
+
+## How it is built, and what to keep
+
+- **The standard library only.** No package is installed, on purpose: it has to run wherever Python does.
+- **No build step.** The page is plain JavaScript modules and one stylesheet, served as they are.
+- **The world is deterministic.** `town/engine.py` asks no model and no clock: the same commands give the same world,
+  which is what lets every past moment be shown again. Whoever decides (a model, the stand-in, a person) only picks
+  from what the world offers.
+- **Numbers live in `town/rules.json`,** not in the code.
+- **Older worlds keep opening.** A world carries the rules it was made with. When a change adds something to the
+  world, raise `ENGINE` in `town/engine.py`, name what was added in `record.ADDED`, and gate it with
+  `engine.since(...)`, so an older world gets it from the moment it is opened and its past still plays as it was.
+  `checks/oldworlds.py` runs worlds of every earlier version through this.
+- **What a model is asked is measured, not guessed.** The wording of the prompts was tried on a device; what was
+  found is in [docs/DEVICE_NOTES.md](docs/DEVICE_NOTES.md). A change to a prompt wants a probe like the ones in
+  `checks/`, and a line in those notes.
+- **A real Tiiny is somebody's device.** A script that uses one sends only the name "Tiiny People", unloads what it
+  loaded, deletes nothing, and never sends a password.
+- **Plain words on the page.** Short sentences, no jargon, and the page says what it is doing and why it waits.
+- **No personal data:** no device name, address, key or serial number in code, tests, documents or pictures. The
+  Tiiny tab is only ever pictured with the stand-in Tiiny.
+
+## Where things are
+
+The guide ends with a table of the files: [docs/GUIDE.md](docs/GUIDE.md#what-is-where).
+
+## Licence
+
+By contributing you agree that your contribution is published under the project's [MIT licence](LICENSE).

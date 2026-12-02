@@ -1,0 +1,905 @@
+# Tiiny People: the guide
+
+Everything that is on the page and in the world. What Tiiny People is, and what a town looks like as it grows, is on
+the [front page](../README.md).
+
+A small town that runs by itself. Its inhabitants are small creatures, each a she or a he, whose every choice is made
+by the AI models on a [Tiiny](https://tiiny.ai/) device: they gather and build, make tools and clothes, wear trails
+into the land and pave them, bridge the water, raise houses of their own and a wall round it all; they make friends,
+quarrel and make up, come together round a fire in the evening to vote on their customs, raise children and grow
+old, through rain, storms and winters. They herd wild sheep home, bargain with a trader who comes by every few
+days, take a stranger in or send her on, and on winter nights wolves come out of the dark. They walk off to look
+around, and find places nobody knew of: a hot spring, old standing stones, a crag to look out from. A camp becomes
+a village, a village a town, a town a city. Everything that happens is recorded, so you can go back to any moment
+and watch it again.
+
+![An evening assembly: twelve stand round the fire, a leaf or a cross over each head, and a banner says “The town takes it up, 9 to 3”](images/assembly.png)
+
+*Quietcombe, a town that ran on a Tiiny for 87 of its days, on the evening of day 33. The bell has rung, all twelve
+have come to the fire, and they have voted on what Dobfi proposed: a leaf for yes, a cross for no, the count in the
+banner. Every proposal, answer, vote and choice here is the models' own. (Unless it says otherwise, the pictures in
+this guide show Quietcombe, played back from its record. The world maker and the Tiiny tab were taken with a
+stand-in for the Tiiny, so that no real device's name shows.)*
+
+## What you need
+
+- **A Tiiny** on your network, with three models on it (and a fourth if you want voices):
+
+  | For | Kind of model | The one Tiiny People was built with | NPU share |
+  |---|---|---|---|
+  | every choice | a decision model ("Text Classification") | `PelaAI/KnowLine-4B-Gen5.5` | 17% |
+  | plans, talk, thoughts, names | a chat model ("Text Generation") | `Qwen/Qwen3-8B` | 28% |
+  | remembering | an embedding model | `Qwen/Qwen3-Embedding-0.6B` | 1% |
+  | voices, if you want them | a voice model ("Text-to-Speech") | `Supertone/supertonic-3` | 0% |
+
+  Any model of the right kind works. Tiiny People finds them by itself; a model that is missing can be downloaded to the
+  Tiiny from the welcome page, and you can choose another one for each job there (see [The Tiiny](#the-tiiny)).
+- **Python 3.8 or newer.** Nothing else is installed: Tiiny People uses the standard library only.
+- It was built and tried on Linux. On macOS and Windows it is untried.
+
+Without a Tiiny you can still try it: a world can run on simple stand-in minds (rules and chance).
+
+## Start it
+
+```
+python3 tiiny_people.py
+```
+
+Your browser opens the welcome page (or open the address it prints, `http://127.0.0.1:8780/`).
+
+1. **Tiiny** (top left) gets your device ready: it searches the network, you log in once with the Tiiny's password,
+   and it shows which model does each job. A missing one has **Get it** beside it. If the `tiiny` tool on this
+   computer is already logged in and the models are there, there is nothing to do.
+2. **A new world** opens the world maker: choose the land, the founders and how the world goes, and watch the world
+   your choices make before you create it.
+3. The town starts. It loads its models by itself, which takes about 20 seconds.
+
+| Option | What it does |
+|---|---|
+| `--world NAME` | Goes straight into that world (and makes it, with the usual choices, if it isn't there) |
+| `--days 30` | With `--world`: no page; runs 30 world days as fast as the minds answer and says how the town did |
+| `--pace 0.5` | Seconds per world minute for this run, instead of the world's own speed |
+| `--minds stand-in` | For this run no Tiiny is asked. `--minds decisions`: a silent town (only the decision model). `--minds tiiny`: full minds |
+| `--port 8780`, `--data DIR` | Where the page is served, and the folder the worlds are kept in |
+| `--no-browser` | Doesn't open a browser |
+
+Stop it with Ctrl+C. The town gives its models back to the Tiiny and goes on from where it was next time.
+
+## The world maker
+
+![The world maker: choices on the left, the world they make on the right](images/maker.png)
+
+- **The land:** valley, lakeside, deep forest, highlands or island; more or less water, forest and rock; three sizes.
+  A seed makes the land: the same seed and choices always give the same world. Below the picture it says how much
+  wood, stone and food lies within a creature's reach (and reeds, clay and ore, for what the town will make later),
+  whether there is water worth a bridge and how many wild sheep graze on its far meadows, and warns when that is
+  too little to build a town on. A land with nothing beyond its water gets a small island in the water nearest the
+  middle, where that is wide enough, with ore in its rock and reeds along its shore.
+- **The founders:** four to sixteen, half of them she and half he. Each has a face, a name and a nature. Roll one
+  again, give one a name, or press **She** / **He** to make her a he or him a she.
+- **How the world goes:** its speed, how long lives are (with short lives, generations change within days of your
+  time), how long a season is and which one it begins in, how much the land gives, the weather (none, gentle,
+  usual or harsh), and its wolves: none, shy (a small pack, on some winter nights) or bold (a bigger one, on most).
+- **A custom to found it on:** one sentence every inhabitant knows from the first day.
+- **Who thinks for it:** *full minds* (the Tiiny chooses, plans, talks and remembers: three models), a *silent town*
+  (the Tiiny only chooses: one model, and nobody plans or speaks), or *no Tiiny* (simple rules and chance). This
+  can be changed later for a town that is there, under **Settings**. On a computer where no Tiiny has been set up,
+  *no Tiiny* is chosen to begin with, and the maker says so: a world with full minds would stand and wait for a
+  Tiiny that is not there.
+
+## Watching a town
+
+- **The town** fills the window. Drag to look around, scroll or pinch to zoom. Click an inhabitant to follow her or
+  him, a building to read about it.
+- **At the top** are the town's badge (its name, what it has grown into, the day, the season, the weather, how many
+  live there and how much stands) and the row of buttons. In a narrow window the buttons move closer together, then
+  drop their words (point at one to read what it is), and at last the badge drops the weather and the counts.
+- **Watch** (the first button at the top) turns the town into a show: the page steps aside, and a director takes
+  the camera. It looks at what is worth seeing, in this order: wolves, the town gathered round its fire, a birth or
+  a death, a guest, a quarrel or a making-up, a talk, something built; and when nothing happens it walks beside one
+  of them for a while, each in turn. It stays until a scene is over (a talk is shown from its first word or not at
+  all, and never left in its middle for something smaller), and one line under the picture says what you are
+  looking at. While you watch this way the town chooses its own speed. A touch gives the camera back, with the
+  speed it had. **Follow the action** under **Settings** is the same director with the page left as it is.
+- **The faces on the left** are everyone who lives there. The ring says how they are, the small sign what they do.
+- **Signs over heads:** point at an inhabitant and the page says what the sign means.
+
+  | Sign | Meaning |
+  |---|---|
+  | zzz | asleep |
+  | three dots | thinking of what to say |
+  | a note | humming a tune, or whistling, as some do when they are uneasy (with the speaker on you hear the tune: everyone has their own) |
+  | a heart | full of warmth |
+  | a small cloud | upset |
+  | a light bulb | has a new plan (the small form of the thought bubble: point at it to read the plan) |
+  | a small thought cloud | has something in mind (point at it to read it) |
+  | a thought cloud with moving dots | the Tiiny is writing her or his thought right now |
+  | an exclamation mark | has met someone |
+  | a green leaf, a red cross | at the assembly: voted for the custom, or against it |
+
+- **Thoughts over heads.** What an inhabitant has in mind shows in a thought bubble over the head, the moment it is
+  had: a cloud with a dashed edge, small bubbles leading down to the head, slanted words. It is never spoken aloud,
+  and never mistaken for speech, which has a pointed tail.
+
+  | In the bubble | When |
+  |---|---|
+  | a plan (a small sun) | when it is written: in the morning, and after something has been finished |
+  | an evening thought (a small moon) | in the evening, also over a sleeper |
+  | what she or he makes of a neighbour (a dot in that neighbour's colour; a heart for fond, a cloud for cross) | when that view is formed in the evening, and again on the way to that neighbour, so you see what is brought to the talk |
+  | a grudge ("Sore at Yorka: she had words with Yorka", in upright letters: Tiiny People's words, not the inhabitant's) | on the way to someone she or he is sore at |
+  | a passing thought | for the inhabitant you follow: see below |
+
+  After the last line of a talk, **what came of it** shows between the two for a few seconds, as a dark ribbon with a
+  heart, a cloud, a bolt or an arrow for how it left them. To keep the picture readable, speech comes first (a
+  thought waits until its owner has spoken), at most three thought bubbles show at once (two on a phone; the others
+  keep a small sign), each stays for as long as it takes to read, and from far above there are only signs. Under
+  **Settings** you choose whose thoughts show: everyone's, only those of whoever you follow, or nobody's. The past
+  shows the thoughts of its day.
+- **Passing thoughts.** While you follow an inhabitant (the card is open) in a town with full minds, the chat model
+  writes what goes through her or his mind whenever something new is begun, and now and then in between: "The water sings.", "Iniwen said I was lazy.", "The wind smells like snow." Each is one short request of
+  about a second, twelve seconds apart at the least, and none is written once the chat model has used six tenths
+  of its hourly budget. They are kept (the Diary has them under "In passing", and the past shows them), but they
+  drive nothing: the model that chooses never reads them. They can be switched off under **Settings**.
+
+- **Seasons and weather** are drawn and, with the speaker on, heard: flowers in spring, turning and falling leaves
+  in autumn, snow on the ground, the roofs and the bare trees in winter; rain with rings on the water, storms with
+  lightning and bending trees, snowfall, fog, the shadows of clouds. The badge at the top names the sky.
+- **Nights.** A home's window is lit for as long as someone who lives there is up. When the last of them is asleep
+  it goes dark and a "zz" rises from the roof: whoever sleeps at home is indoors and is not drawn (point at the
+  house to read who sleeps inside). Whoever has no bed lies by the fire. Windows, lanterns and fires throw warm
+  light on the ground.
+- **The moon** goes round in eight nights. The dial in the badge shows it (point at it for its name), a night with
+  a full moon is lighter than one without, and the full moon lies on the water. On a night with a full moon, and
+  on one with none, the inhabitants are told so when they choose what to do.
+- **Homes gather things.** A home that has stood for a day gets a woodpile (a bigger one towards winter), later
+  flower boxes while things are in flower and a bench by the door; pumpkins lie before some in autumn, and where a
+  child lives a snowman stands in the snow. Whoever the town knows for a trade has it at the door: nets and a fish
+  for the fisher, an anvil for the smith, a basket of yarn for the weaver, a sheaf, a chopping block, a dressed
+  stone, a sawhorse, a shepherd's crook. Which home gets what follows from the home itself, so it is the same every
+  time you look.
+
+  ![A town at night under a full moon: lamps along the paved streets, the fire in the middle, fireflies at the water's edge](images/moon.png)
+
+  *Quietcombe on a summer night with a full moon (day 39, eleven at night). Everyone sleeps indoors; the lamps along
+  the streets and the fire burn on.*
+- **What they carry** is on their backs: logs, stone, a basket of food, reeds, clay, ore, wool, cloth, bricks, iron.
+- **Small life.** Two children with nothing to do chase each other round, and one alone skips about. A feast is
+  danced in a ring round its fire. Of an evening, whoever idles by the fire sits down and looks into it. A fish
+  rises on the water, butterflies cross the meadow on a spring or summer day, and on summer nights fireflies glow
+  where the trees begin. All of this, and what gathers round the homes, is on the page only: it changes nothing in
+  the world and is not kept with it.
+- **From far above the land is a map.** Zoom all the way out: the land pales, the town's name stands over it with
+  what it has grown to, and the names the town gave its places stand round it, each with a thin line to its place.
+
+  ![The whole land from far above, the town's name over it and the names of its houses, bridges and places round it](images/map.png)
+
+  *Quietcombe on its last recorded morning, day 87. The names are its inhabitants' own.*
+- **The land has secrets.** Out on every land lie places nobody knows of, up to five of them: a hot spring, a ring
+  of old standing stones, a giant tree, a bee tree, a lookout crag. Whoever comes within two tiles of one finds it. A
+  notice says who, what and where; the finder gives it a name; from then on it stands in the picture and on the map,
+  and a click on it opens its card. Of a place nobody has found, the page is told nothing.
+- **Looking around has a point.** Whoever walks off to look around goes to the nearest part of the land in which
+  nobody has looked yet (the land is counted in parts of eight tiles by eight), and whoever has looked around there
+  has seen what lies in it. Each takes such a long walk once in two days at the most; in between, a walk is a short
+  one, as it always was. The **Town** card says how much of the land is known, and on the map the rest lies under a
+  haze.
+
+  ![A land from far above on a town's third morning: its name, the names of its first buildings, and out on the land the four places its people have found, each with the name its finder gave it; the land nobody has looked at lies paler](images/land.png)
+
+  *Quietcombe, two days old: "The Honeybark" is a bee tree, "The Ring of Echoes" a ring of old stones, "The Hot
+  Place" a hot spring, "The Tree of Quiet Steps" a giant tree. On a Tiiny the first places are found within a day or
+  two, by people out gathering; with the stand-in minds it takes a week or more.*
+- **What each place is good for:**
+
+  | Place | What it gives |
+  |---|---|
+  | The hot spring | A bath of forty minutes: it rests, ends being cold or wet through, and keeps the cold off for five hours after |
+  | The old standing stones | Loose stones to carry home, two at a time, until they are gone; and something to wonder about in talk |
+  | The giant tree | A place to sit a while: whoever has sat there is glad of it for half a day |
+  | The bee tree | Honey: three food at a time, and it comes back within a day (not in winter) |
+  | The lookout crag | From up there one sees the land for twelve tiles around: those parts count as looked at, and what lies in them is found. On a winter's afternoon one sees the pack that will come at nightfall |
+
+  Nobody goes out to the same place twice within two days, except to the spring when cold or wet.
+- **A pack seen coming.** Whether wolves come is settled at noon, so that they can be seen from the crag in the
+  afternoon. Then the town knows what the night will bring: from two hours before nightfall someone can go to the
+  tower and stand ready, and when the pack comes it turns back at once, and nobody is woken.
+- **Outposts.** Once it is a town it can build out where the land gives most: a jetty with a boat where fish stand,
+  a woodcutter's lodge among the trees, a quarry among the boulders, each nine steps or more from the town's
+  middle. Within five tiles of one, a stroke of that work brings one more, and a walk brings home twice the load.
+  The wall is not drawn round them, and the trails to them wear in by themselves.
+- **Whoever is far out does not hear the bell** (beyond thirty-two tiles from where the town gathers), and is not
+  called back from a long walk.
+- **Gravestones** stand at the edge of the town once someone has died. Point at one for the name, click it for the
+  life it stands for.
+- **Animals.** Wild sheep graze in small flocks on the far meadows; in a pen you see how many the town keeps, which
+  are freshly shorn and which are lambs. Wolves come out of the dark at the edge of the land, and their eyes shine
+  at night. Birds cross the picture in small flocks (in autumn in a wedge), and now and then a deer grazes where
+  meadow meets forest, far from everyone, and is off into the trees when someone comes near. Birds and deer are on
+  the page only: nobody in the town knows of them, and they are not kept with the world.
+- **Whoever comes from elsewhere** (the trader, a stranger) is drawn like an inhabitant, with packs on the back or
+  a bundle on a stick, and wears a tag with what she or he is. Click one for a card: what the trader took and left
+  and what news it carries, where a stranger comes from and what trade it knows.
+- **An inhabitant's card** shows who she or he is, how she or he feels and why, what is being done and what is in
+  mind. Behind the tabs: nature, manner of speaking and dream, the diary (plans and evening thoughts in the
+  inhabitant's own words), the talks (what each was about and what came of it), the friends and what is thought of
+  each neighbour, how the last choice was made (the odds the decision model gave, and what the model was told), and
+  the life so far as the chronicler tells it. Under **About** you also find her or his things (tools with how much
+  use is left in them, clothes in their colours), what practice has made of her or him, the mate, the house, and
+  how far the dream of a lifetime has come true. The card scrolls as one piece, and its tabs stay at the top:
+  press a tab, and what it holds gets the card's whole height (a slim line above the tabs says whose card it is).
+  The button with the two arrows makes the card wider, and the page remembers that.
+- **Story** tells the town's days: the chronicle of each day, then talks, quarrels and reconciliations, buildings (who
+  laid them out, who brought what), births, deaths (with what the last days were) and assemblies (who came and who
+  stayed away, what was proposed and called out, who voted for it and who against). **The land & guests** shows
+  what came from outside and what was found out there: wolves, sheep, the trader's visits, strangers, places found,
+  a pack seen from the crag. Each has **go to this moment**: the past from just before it, with the camera on
+  whoever it is about, played as it happened.
+  - **The town so far** is the whole past as a film (also behind **Film** at the top, beside **Watch**, and on
+    the Town card): the camera stands still over everything that stands at the end, and the days go by, a picture
+    for every world hour (the copies the world keeps of itself, so it starts at once): buildings appear, trails
+    wear in, seasons pass. A week takes seven seconds to half a minute, as you choose. **Save as video** plays it
+    from the beginning and saves it as a file (where the browser can record a picture; where it cannot, the
+    button says so). **Save as GIF** makes a small moving picture that plays anywhere: one picture for every
+    world day, at noon, 640 pixels wide, a few hundred kilobytes for a week (it is made in the browser, by a
+    file of this program's own). **Save this picture** saves what you see. All of them hold the town alone, with
+    the day written on it. A picture of any view can be saved under **Settings**, too.
+  - **The chronicle as a book** opens every day's entry on one page that prints well, each with what the day is
+    remembered by.
+- **Town** has two tabs. **Town** shows what the place is (a camp, a village, a town, a city) and what it still
+  needs to become more, who lives where and in whose house, what is put by, what stands, how far the wall is, the
+  customs (with what each of those that count changes, and since when), who stands with whom (circles of friends,
+  and who is at odds), the trades and who is known for each, what has been made so far, and how the town grew.
+- **Progress**, its other tab, is what the town has reached, as a tree. The badge in the corner says the stage
+  ("town"); press that word and the tab opens.
+
+  ![The Progress tab beside a town: camp, village and town reached on days 1, 2 and 27, the city next with what it asks for, and under it the tree of what the town has reached](images/progress.png)
+  - **The stages** stand on one line: camp, village, town, city, each with the day it was reached. Under it, what
+    the next one asks for, in numbers: "18 inhabitants: 12 of 18", "22 things built: 22 of 22", a smithy, a closed
+    wall round it.
+  - **The tree** has seven branches: homes (a shelter, a house of one's own, a brick house with a chimney, two
+    floors and a garden), food (what the land gives, fields, the store, a pen and its sheep, lambs, the jetty,
+    honey), making (the workshop and its stone tools; the weaver's hut, cloth, clothes; the kiln, bricks; the
+    smithy, iron, iron tools), the town's works (well, meeting place, monument, paved ways, bridges, the wall from
+    its marking out to its closing, lodge and quarry), living together (assemblies, customs, feasts, pairs,
+    children, strangers taken in, trade, bynames, dreams come true, the dog), the land (how much of it has been
+    looked at, every place found, wolves turned back), and the trades (whom the town knows as its woodcutter,
+    mason, builder, farmer, fisher, weaver, smith, shepherd).
+  - **Every entry is in one of four states:** reached (with the day, who did it, and how many there are now),
+    under way (with how far it is), possible now, or not yet possible, and then it says what it waits for
+    ("needs a kiln", "needs to be a town"). What unlocks what is read from the world's own rules, so the tree is
+    right for an older world and for one from the world maker.
+  - **look** takes the camera there and opens its card. **The day** beside an entry goes back to that moment and
+    plays it. While you look at the past, the tree is the one of that day ("As it stood on day 3").
+  - A chip for each branch says how much of it is reached ("6/8"); press it to go there. A branch folds away at a
+    press on its name, and stays folded.
+- **Look, and Show me.** Wherever a card or a notice names something that stands somewhere (**look** beside a
+  building or a place on the Town card, **show me** in the story, **Show me** on a notice, a face anywhere), a
+  press takes the camera there within a second, however far off it is, and closer if you were watching from far
+  above. A ring goes out from the thing and an arrow bobs above it for five seconds, so that you need not search
+  the picture for it. While a building's or a place's card is open, a quiet ring stays under it.
+
+  ![“look” beside the quarry in the Progress tab: the camera has gone out to it, a ring lies round it and an arrow bobs above; its card is open on the left, with who laid it out, what was said then, who brought what and who built](images/look.png)
+- **Notices** on the right say what happens as it happens, each with **Show me**.
+- **The ribbon at the bottom** is time. Pause, or let the town run at 2× or 4×, or at its own speed: with **Auto**
+  it goes four times as fast as usual and takes its time (the usual speed) while there is something to hear or to
+  fear: an assembly, a feast or a burial that has opened, wolves close to someone. And it goes no faster than the
+  Tiiny can choose for all of them: a big town eases off until nobody stands waiting for long, and the button says
+  how fast it goes then ("Auto 2.7×"). Drag the ribbon to go back to any
+  moment; **Play** plays the past from there; **Back to now** returns to the living town. Looking at the past
+  never changes the world.
+- **The past plays as it happened.** Its first three speeds are the town's own: 1× is one world minute in two
+  seconds, and at 1×, 2× and 4× every minute is shown and walked through, a talk is said line by line as it was,
+  and with voices and the sound on its lines are spoken again. Three more cover ground: ten minutes, an hour or
+  six hours a second. **Go to this moment**, wherever it stands (a talk on a card, an entry of the story), always
+  plays at 1×. While the past stands still, the arrow keys step a world minute (with Shift an hour), and the space
+  bar plays and stops.
+- **Nights pass quickly.** Once every inhabitant is asleep and nothing stirs (no wolf about, no guest on the road,
+  nothing left for the Tiiny to write), the hours until morning go by in seconds, eight of them in about twenty,
+  whatever the speed; the badge says "the night passes". As soon as someone wakes, the town is back at its pace. On
+  a Tiiny a whole night, from ten to six, took one to one and a half minutes this way: some are up past midnight,
+  and the evening's thoughts are written first. It can be switched off under **Settings**.
+- **How it runs** (under **Settings**) says in numbers what you see: how many pictures a second the page shows,
+  how long one takes to work out, how evenly the town's minutes arrive, and how long whoever has finished something
+  waits for the next choice (in the town's own minutes, with how many choices a minute the Tiiny answers, and how
+  fast Auto runs the town for it). The ground is kept as ready pictures
+  (in patches, drawn again only where a trail wears in, the season moves on, or you come closer), and so is what
+  grows on it, which makes a picture cost a quarter of what it did from far above: 7 ms instead of 30 in a window
+  of 1920 by 1080 (measured in Chromium; a picture has 16.7 ms at sixty a second). Where a browser still cannot
+  hold about 45 pictures a second (a very sharp screen, drawn without a graphics card), the page makes its
+  picture of fewer pixels, a step at a time, and tries the sharper one again now and then; **Always sharp**
+  switches that off.
+- **Worlds** shows your other worlds over the running town, and lets you stop this one.
+- **The speaker** switches on sound: a pop for a notice, a tune when a building is finished, a chime for a birth,
+  rain, wind, thunder, birds in the morning and crickets at night, an axe or a hammer near the middle of the picture,
+  the bell that calls the town together, the murmur of the assembly and its cheer or grumble at the count, the
+  howling of wolves, a sheep's bleat, and the inhabitants' voices if the town has them. The page is silent until
+  you press it. Work stays in the background: of all who swing the same kind of tool only the nearest is heard,
+  one stroke in 0.7 seconds at the most, and from far above hardly at all (the pick is a dull knock of stone);
+  **Sounds of work** under **Settings** switches the tools off altogether.
+- **Voices** (under **Settings**, for a town with full minds): the Tiiny's voice model speaks what the inhabitants
+  say. Each inhabitant has a voice of her or his own, a woman's for a she and a man's for a he, and keeps it: it is
+  stored in the world's file, so it is the same tomorrow, after a restart, and on another computer. How the voice
+  comes about depends on the voice model:
+
+  | Voice model on the Tiiny | Each inhabitant's voice | A line takes |
+  |---|---|---|
+  | one with voices of its own (`Supertone/supertonic-3`) | one of its five women's voices for a she, one of its five men's for a he, played a little faster or slower (and so higher or lower) for each inhabitant: twenty-five different ones of each, a child's higher still, an elder's lower | about 1.5 s |
+  | one that makes a voice from a description, and one that copies a voice (`…-VoiceDesign` and `…-Base`) | made once from a description of the inhabitant (a young woman, an old man, a small girl …); every line is then spoken in that voice | about 6.7 s |
+  | only one that makes a voice from a description | described anew for every line: the voice can change from line to line | about 4.4 s |
+  | any other | one voice for all, played higher or lower for each | |
+
+  On an inhabitant's card, **Hear her voice** (or **his**) plays a sample and **Another voice** gives her or him a
+  different one for good. Voices are only made while a page has its speaker on. A line is spoken before it shows, so words and voice
+  come together, and the two who talk stay together until it has been heard. **Nobody talks over anybody:** one
+  talk is spoken at a time. While its line sounds and the answer is being written, what others say elsewhere in
+  the town shows as words over their heads and gets no voice; whoever you follow is heard before anyone else; and
+  should two lines fall together all the same, the second waits its turn on the page. In the story and in an
+  inhabitant's talks, the small speaker beside a line of the past has the Tiiny speak that line again.
+
+## How an inhabitant thinks
+
+1. **The body** (plain code): an inhabitant gets hungry and tired, walks, finishes what was started. Whoever is
+   starving eats what she or he carries and, carrying nothing, goes for food unasked: to the store if that holds
+   some, otherwise to the nearest food anywhere on the land. Whoever is exhausted falls asleep. Whoever goes to
+   sleep at night sleeps until morning (early risers until dawn, the others up to forty minutes longer), unless
+   hunger wakes them, or the howling of wolves, or rain and cold under an open sky. Every other choice is the
+   model's. (Before, a sleeper was rested after half an hour and asked what to do next all night long: in a town on
+   a Tiiny, a fifth of all choices were "sleep", chosen again, and more than a third of all choices were made at
+   night. Now it is three in a hundred.)
+   **A choice does not hold the town up.** The decision model takes half a second to a second for one, and when
+   the bell rings ten are due in the same minute. The town used to wait for each of them: at four times the usual
+   speed, where a minute lasts half a second, it stood still for a moment at every single choice, and for four to
+   eight seconds at the bell. Now the choices are made beside the world, one after the other as before; a minute
+   never waits longer than it lasts, and whoever is still choosing stands and thinks ("thinking what to do")
+   until the answer is there. Only when someone has waited ten seconds does the town wait too: a Tiiny that is
+   slow slows the town, it does not leave it standing about. (A town run without its page, and every test,
+   waits for each choice as before.)
+   **Two choices are on their way at a time.** The Tiiny answers them one after the other, but a second one that
+   is already there is answered the sooner (twelve choices in 9.7 s instead of 11.3; three at a time are no
+   quicker). And **a choice that was made a moment ago is carried out if it still can be**: the world offers only
+   the nearest few to talk to, that list changes from minute to minute in a town of twenty, and one chosen talk in
+   six used to be refused because the neighbour, a few steps away, was no longer on it.
+   **How long they stand between two tasks depends on how many they are and how fast the town runs.** A Tiiny
+   answers about one choice a second, whatever is asked of it: both questions of a choice in one request take
+   longer than one after the other (3.5 s instead of 1.6), and a shorter text saves a tenth of a second and changes
+   what is chosen. A town of twenty at four times the usual speed asks for one choice a second. Measured on a town
+   of that size, 26 minutes each way:
+
+   | | before 6.1 | 6.1 at a fixed 4× | 6.1 with Auto |
+   |---|---|---|---|
+   | they stand between two tasks (median, their own minutes) | 9 | 10 | 3 |
+   | one in ten stands longer than | 18 | 18 | 11 |
+   | chosen talks the world refuses | 1 in 6 | 1 in 14 | 1 in 22 |
+   | choices carried out in one of their days | 367 | 400 | 478 |
+   | the town's speed between scenes | 4× | 4× | 2.7× (1.3× to 4×) |
+
+   At a fixed speed what 6.1 gained went into more getting done, not into less standing: the Tiiny was busy nine
+   tenths of the time either way. So **Auto runs the town at the pace the Tiiny keeps up with**: the pace at which
+   they wait five of their own minutes for a choice, between the usual speed and four times that. A town of ten
+   goes at 4× (the Tiiny keeps up with ten: they stood three minutes there before); this town of twenty went at 2.7×, and for a minute or two each morning, when all twenty wake and
+   want a choice at once, at 1.3×. A speed you set yourself stays what you set: there the page tells you once that
+   the town asks more than the Tiiny answers, with a button for Auto, and **How it runs** under Settings says it at
+   any time.
+2. **The choices** (the decision model): whenever an inhabitant has nothing to do, the model reads who she or he is,
+   how she or he feels, what the town is like, what was done lately and what is in mind, and gives odds for
+   everything that is possible right now. A careful one takes the likeliest; one that takes chances follows the
+   odds as they are.
+3. **The thoughts** (the chat model): a plan each morning, the talk when two meet, what one makes of the day and of
+   a neighbour in the evening, what is proposed and called out at the assembly, a name for what was built or for a
+   place found out on the land, and, for whoever you follow, what goes through the mind in passing. (A name that
+   carries another thing's word, a pen called "The Old Bridge", one that only says what the thing is, "The New
+   Shelter", "The Hot Spring", one that is a sentence, "The Tree Is Old", and one that something else in the town
+   is called already, is asked for once more, and rather left out than kept.) The embedding model helps to remember what
+   matters to the moment, and notices when a line only sounds new.
+
+The world has the last word: a model only ever picks one of the things that are possible, and nothing a bot says
+reaches beyond the town. Words turn into deeds because the decision model reads them: a bot with "today I fetch stone
+so we can build a store" in mind fetches stone.
+
+- **She and he.** Every inhabitant is a she or a he: half the founders each, a child by chance (leaning a little to
+  whichever the town has fewer of). The town speaks of its own that way everywhere: in what the models are told
+  ("Mina (she), called the Wanderer … She has no bed."), in what they write, on the cards, in the story. The models
+  are told who is which; where one still writes "he" of a she (or the other way round) in a sentence that names
+  her, the word is put right before it is shown. Only things are "it".
+- **Everyone can be told apart.** Names begin and end unlike each other, and each inhabitant has a byname ("the
+  Wanderer"), a quirk, a liking, a manner of speaking ("answers a question with a question") and a dream that
+  nobody else in town has, for as long as there are enough to go round. Some quirks show: one hums while she works,
+  one jumps in puddles after rain.
+- **Building is done together.** One walks to the place and marks it out; others bring the rest of the wood and
+  stone; then whoever chooses to works on it, an hour at a time.
+- **Things to make.** Besides food, wood and stone the land has reeds at the shore, clay in the soil and ore in the
+  rock (scarce). Once the town has a store and a workshop it can build a **weaver's hut**, where reeds become cloth
+  and cloth becomes clothes; with a well, a **kiln**, where clay is fired into bricks; and with bricks a **smithy**,
+  where ore is smelted into iron. Nothing is made that nobody needs: reeds, clay and ore are only fetched while
+  something waits for them, cloth is woven while someone lacks a garment, iron smelted while someone could use a
+  tool of it.
+- **Tools.** Whoever has done a kind of work a dozen times can make a tool for it at the workshop: an axe for wood,
+  a pick for stone, ore and clay, a hammer for building, a hoe for the fields, a rod for fishing. With a tool of
+  stone that work goes a third faster, and it lasts about eighty uses. Whoever does a great deal of it can forge one
+  of iron at the smithy: almost twice as fast as bare hands, for about three hundred uses. Then it breaks, and a new
+  one is wanted. You see what is in a hand: a forked stick, grey stone, bright iron.
+- **Clothes.** A cloak halves what the cold costs and keeps the rain off, a hat keeps the rain off, a scarf keeps
+  out some of the cold. Each has a colour of its own, is made for oneself or for a friend or a child who has none (a
+  gift is remembered), lasts two weeks, and shows on the creature and in its portrait.
+- **Trades.** Every piece of work is practice: after thirty pieces one is practised (a tenth faster), after a hundred
+  skilled (a quarter), after two hundred and fifty a master (two fifths). Whoever has done most of a kind of work is
+  the town's woodcutter, mason, builder, farmer, fisher, weaver or smith, and the models are told so. A child
+  starts with a little of what its parents are best at.
+![A walled town at noon in the autumn rain: brick houses with gardens, paved streets with lamps, a tower at the corner of the wall, a bridge to an island and another beyond it](images/grown.png)
+
+*Quietcombe on day 44. It paved its first stretch of street on day 2, built its first bridge on day 5, raised its
+first house in brick on day 10, marked out the wall on the evening of day 28 and closed it three days later.*
+
+- **A camp, a village, a town, a city.** A place is what it has grown into, and never less again. A *village* has
+  four inhabitants, five things built, and among them a shelter, a store and a field. A *town* has twelve
+  inhabitants, twelve things built, a workshop, a well, a meeting place and a weaver's hut. A *city* has eighteen,
+  twenty-two things built, a smithy and a closed wall. The models are told what the place is and what it still
+  needs, so a plan can be about that; the story marks the day.
+- **Trails and paths.** Where they walk the ground wears: after a dozen steps on a tile a trail shows, and it makes
+  forest as quick to cross as meadow and rock quicker than it was. A trail nobody walks grows over within days. A
+  village can pave what is trodden deepest, a stone a tile: on a paved path everyone walks at full pace whatever
+  lies under it. A village paves its busiest way (two dozen tiles), a town its streets, and a town lights them:
+  lanterns stand along its paved paths at night. **No path runs through a field:** nothing is laid out on a
+  paved stretch, and a field not on a trail while other soil lies close by; where something is founded, the
+  trail under it is gone; nobody paves a tile on which something stands; and stepping onto a field takes as long
+  as stepping onto rock, so that whoever can goes round the crop and the trails bend round it.
+- **Bridges.** A village with a workshop can build a bridge: straight across up to six tiles of water, either to
+  land nobody can reach on foot or where it saves a walk of two dozen steps or more round the water. It is one work
+  from shore to shore (wood and stone for every tile of water); you see the posts go in and the planks being laid.
+  When it stands, the land beyond is theirs: its trees, its stone, its ore.
+- **Houses of their own.** In a village with a shelter, a store and a workshop, a grown inhabitant can build a house
+  (two can be going up at a time): its builder's own, and of whoever its builder has a child with; their
+  children live there too. Working on one's own house is offered with the other things one can do for a home, so
+  that it isn't forgotten over the town's works (in the town above, one house was begun in four days and never
+  finished: only one could be built at a time, and its owner was at the wall). Under a roof of one's own one rests better than in a shelter. A house can be raised
+  twice: with a kiln, to walls of brick and a chimney; in a town, to two floors with a garden. Neighbours can lend a
+  hand, and the town's own works come first: bricks the smithy or a tower still waits for are not for a private
+  wall. A house outlives its builders: it goes to whoever still lives in it, and one that stands empty can be moved
+  into. Shelters stay for whoever has no house, and no more of them are built than those need.
+- **The wall.** A town can mark out a wall: a ring two tiles outside everything that stands (the fields may lie
+  before it), with a tower at every corner, a gate in every side where the most feet go, one more gate wherever land
+  would otherwise be cut off, and nothing where the ring runs through water. It is built part by part, two parts at
+  a time: stretches of up to four tiles (stone), gates (stone and wood), towers (stone and bricks). A part that
+  stands lets nobody through; a gate does, so the trails soon run through the gates. When the last part stands the
+  wall is closed: from then on no storm undoes work on anything that is being built inside it. A wall never cuts
+  ground off: what lies beyond a bridge counts too, and when a bridge is marked out after the wall, the tile of
+  wall where it lands becomes a gate (also in a wall that already stands, and in a world from an earlier version).
+  And nobody is walled in: whoever a finished part would shut in (standing on it, or on the place of the part beside
+  it, with wall and water on every side) steps down to the nearest ground from which the town can be walked to.
+- **Food always has room.** A creature carries food beside the wood and stone, the store's limit counts food only
+  (wood and stone lie in its yard), wood and stone are only fetched while something can be built from them, and a
+  harvest that can't be carried stays on the field. Food is fetched from the store by whoever has hardly any left,
+  and goods are carried there by whoever really has some to bring (in a town on a Tiiny every fourth choice had been
+  a walk to the store and back). When someone dies, the story says what the last days were.
+- **The weather is a force.** It follows from the world's seed and the time, so the past always shows the same sky.
+  Rain makes berries and fields grow faster. Nobody fishes in a storm, a storm undoes some of the work on unfinished
+  buildings, and being out in one tires. A cold night without a roof costs health: a fed creature recovers by day,
+  a hungry one doesn't. The models are told the weather in words, and a creature that is freezing says so.
+- **A talk is a scene.** When two meet, the code chooses what their talk is about from what is really there: news
+  the other hasn't heard, hunger, the cold, a feeling and its cause, the weather, a dream, gossip, what they said
+  last time, a grievance. The chat model writes the whole short talk as a script, each line in its speaker's own
+  manner, and a line that ends it with what came of it. The lines are said one after the other, and what came of
+  the talk is what the two remember. Only what was said is kept: what a creature does ("Wimko hums a tune and walks
+  off") is nobody's line.
+- **Nobody says the same thing over and over.** A line is left out when it repeats what its speaker said before or
+  has just been told, uses a run of four words its speaker has used twice lately or the whole town keeps using,
+  recites its speaker's plan, or means the same as one of its last thirty lines. If nothing of a talk could be
+  said, it is written once more about something else.
+- **Talk has consequences.** After a talk the decision model says how it left the two: closer, as before, or further
+  apart. Kind words make friends. Hard words leave two sore at each other for days, and a quarrel leaves them angry
+  as well. In the evening each forms a view of whoever it dealt with most ("Yorka never lifts a hand at the
+  shelter"); a view that is cross enough rankles too. Whoever is sore says so to the other's face when the two meet
+  again, and how that goes follows from who they are: a generous one says sorry, a stubborn one gives as good as
+  she or he gets. So a grievance is had out, forgiven, or grows into a feud between two who can't stand each other.
+  Whoever is sore at a third speaks ill of that one, and a listener who agrees thinks a little less of the third:
+  that is how a town comes to have camps. The story, the notices and an inhabitant's card tell all of it.
+- **Feelings have causes.** Finishing a building makes proud, a birth joyful, a refusal hurts, a quarrel angers, a
+  death is mourned (and whoever had food while a friend starved is not forgiven quickly). They show on a face, and
+  the models are told.
+- **The assembly.** At five in the afternoon a bell rings: every day once the town has a meeting place, before that
+  every third day, round a campfire in its middle (never in a storm, and not in a town of fewer than three
+  grown-ups). Work stops, and whether to go is everyone's own choice: the decision model is told that the bell has
+  rung, and whoever is starving or worn out sees to that first. Those who go walk there and stand in a ring round
+  the fire; children come along. It opens when half the grown-ups are there and nobody else is on the way, at the
+  latest an hour and a half after the bell. (The bell rings at five because that is when a town is still
+  up: in a town on a Tiiny, half of ten were asleep by seven on each of the first two evenings.)
+  - One of them **proposes a custom** aloud: one of her or his own making, in words the chat model finds (one in
+    the mould of the customs proposed before it, ending in the very words two earlier ones ended in, is asked for
+    once more in other words, and else not proposed that evening), or, on
+    an evening on which the world has some on offer, one that changes something (see **Customs that count**
+    below). Everyone who stood there when it opened **votes** (the decision model, each for herself or himself;
+    whoever comes late has no vote).
+  - Two to four of them **call out** what they make of it. Who speaks, and for or against, follows from the votes;
+    the chat model only finds the words, each in the speaker's own manner. What is said to everyone stands in a
+    bigger, bolder bubble and, with voices on, is spoken.
+  - Then **the count**: a green leaf or a red cross over every head, the result over the fire, a cheer or a
+    grumble, and they go home. A custom that is kept becomes part of what everyone knows; one that is voted down
+    leaves its proposer sore at whoever said no.
+  - Who came knows the others a little better. **Who stayed away is noticed:** the story names them, and the next
+    day whoever was there asks why.
+
+  - **A newborn is shown to the town** at the first assembly after its birth: a parent holds the child up and says
+    its name, and everyone who stands there knows the child a little from then on.
+  - **Two who are sore at each other may be called to have it out before everyone:** when a grudge between two who
+    stand there is more than a day old (and not on two evenings running), that is the evening's matter instead of a
+    custom. Who they are, and some chance, decides whether one says sorry and it is made up or each keeps to their
+    view; the chat model writes what they say, loudly, and the town hears it.
+
+  A town without full minds gathers all the same and keeps company; on an evening on which the world has customs
+  on offer, one of them proposes one and the others answer by who they are.
+- **Customs that count.** A custom of the town's own making is words: everyone knows it, and the models read it.
+  The world also has a catalogue of customs that change how a town lives or how it looks, each with what a town
+  needs before it fits. On about every second evening up to three of those that fit are on offer. Whoever proposes
+  is asked which of them, or one of her or his own making instead (one question to the decision model, which
+  follows her or his nature); the chat model finds the proposer's words for it, which stand if they say it (else
+  the catalogue's plain sentence does); and whoever votes or calls out is told what it would change. A town keeps
+  five of them at the most.
+
+  | A custom | What it changes | On offer once |
+  |---|---|---|
+  | a day of rest | every fifth day nobody builds, fetches wood or stone, or makes things, and company counts double (food and the fields are seen to) | it is a village |
+  | work laid down at dark | from eight in the evening until morning no work is on offer, and everyone rests a little better | a shelter stands |
+  | a watch by turns | on winter evenings it is someone's turn to stand at the tower: a pack that comes turns back at once, and the town sleeps on | a tower stands, in a land with wolves |
+  | a tree for a tree | near the town a felled tree is planted anew, and comes back twice as fast | a workshop stands |
+  | a feast at every full moon | every eighth evening the bell rings for a feast, while the store holds enough | the store is full |
+  | strangers are welcome | a stranger who asks to stay is more likely taken in: whoever answers is told the town's custom | it is a village |
+  | enough as we are | the other way round: a stranger is more likely sent on (taking up one of the two ends the other) | it is a village |
+  | doors of one colour | every door and shutter is painted in the proposer's favourite colour | three homes stand |
+  | a lantern at every door | lit at night | three homes stand |
+  | flowers at every window | from spring to autumn | two homes stand |
+  | a flag | flies over the meeting place and on every tower, in the proposer's colour | a meeting place stands |
+
+  A custom the town has kept for five days can be **put to the vote again** by someone who likes it little:
+  everyone is asked whether to keep it, and with more against it than for it, it ends. The Town card lists every
+  custom with what it changes and since when; the story and the notice say what a vote changed; on a day of rest a
+  notice says so in the morning. What the customs change in the picture (doors, lanterns, flowers, the flag) is
+  drawn by the page from what the town keeps, and is in the film of the town's past from the day it was taken up.
+
+  ![A town gathered round its fire in a summer storm; beside it the Town card lists four customs, each with who proposed it, what it changes and since when](images/customs.png)
+
+  *Quietcombe on the evening of day 70. The Town card lists the customs the town keeps: who proposed each, what it
+  changes, and since when. Since the day before there are flowers at its windows, too.*
+- **Feasts.** On the third day of autumn the town keeps the harvest feast, on the fourth day of winter the feast of
+  the long night, on the first day of spring the thaw feast, and on the evening after it has become a village, a
+  town or a city, a feast for that. The bell rings as for an assembly, but nothing is voted on: whoever comes eats
+  from the store (two each, also whoever comes late), one of them says a few words to everyone, they sing, each a
+  tune of its own, under lanterns strung round the fire, and are merry for the rest of the day. Half of the grudges
+  between two who are both there are let go.
+- **The graveyard.** Whoever dies gets a stone with flowers in the graveyard, a quiet place at the edge of the town
+  that is chosen when it is first needed (the dead of earlier days get their stones then, too). At ten the next
+  morning the bell tolls, low and slow: whoever knew the dead (had talked with them more than once, was fond of
+  them, or is kin) is called, stands at the grave, and the one who was closest says a few words of farewell.
+  Whoever took leave is a little lighter for it. Click a stone to read the life it stands for.
+- **Children.** A she and a he who are close, with a bed and food for one more, can raise a child. The choice says
+  so ("raise a child together with Olo, whom she is close to: the town has a bed and food for one more"), and the
+  one who is asked reads who asks and that there is room. In a town the question is put every four days at the
+  most, whatever the answer was: a town is not asked for a child every hour, and not full of people who were
+  turned down that day. (Before 6.1 the choice read "raise a child together with Olo" and got odds of 0.017 at the
+  median on a Tiiny: never the 0.04 from which a choice is drawn. A town of twenty had three births in 87 days.)
+- **Pairs.** A she and a he who raise a child are a pair from then on, and the models are told so ("Olo, her
+  mate"). They raise their further children with each other, and they live under one roof: in the house of
+  whichever has one (the finer, if both have; the other then stands empty for whoever has none), or side by side in
+  the shelter. When one dies the other is alone, and may one day be a pair with someone else.
+- **Dreams can come true.** Each inhabitant longs for one thing all its life, and each of the twenty dreams hangs on
+  something the world can see: a house of one's own within three tiles of water (whoever longs for that marks its
+  house out there), a child that grows up, having stood on the far shore, sixty visits from neighbours, one friend
+  who is as fond as one is oneself, ten days without a cross word, a custom of one's own taken up, the biggest fish
+  anyone has caught, everyone with a bed on the first day of winter, growing old with three friends. The card
+  shows how far it is. When it comes true the town is told, the story and the ribbon mark it, and that one is
+  happy through and through for three days.
+![An autumn evening: the town stands round the fire, and a stranger among them has asked whether she may stay; sheep in the pen, a dog at its owner's heels](images/stranger.png)
+![A winter night in the snow: three wolves come out of the dark towards the town, whose windows and lamps are lit](images/night.png)
+
+*Quietcombe. On day 18 Bruren, a stranger who came at two in the afternoon, has asked the assembly whether she may
+stay. Four called out what they made of it, and the count was six to four for her. Ten days later, at ten at night,
+three wolves came out of the dark; of the wall only the first part stood, and four of the town ran from them. Since
+day 33 the town keeps watch at its tower on winter nights, and wolves that came after that turned back.*
+
+- **Sheep and a pen.** A new land has a flock or two of wild sheep, three or four each, on meadows a dozen to
+  thirty steps from its middle. A town with a weaver's hut can build a pen (10 wood, room for six). Then someone can
+  go out to a flock and herd it home: the sheep come along at the herder's heels, as many as the pen takes with two
+  places left free. Sheep in a pen are shorn every third day, a piece of wool each, and two pieces of wool become
+  cloth at the weaver's in half the time reeds take. On the first day of spring there are lambs: one for every two
+  sheep, as far as the pen has room (the two free places are theirs). Once every pen is full, a town of seventeen
+  or more can build another. Whoever herds and shears most becomes the town's shepherd.
+- **Wolves.** In a world with wolves, a pack may come at dusk on a winter night, from the edge of the land: (a season lasts seven days, so in a world that begins in spring the first winter is days 22 to 28; the Town
+  card says when winter begins, and a notice says so on its first morning) two or
+  three on about four nights of ten where they are shy, three or four on three nights of four where they are bold.
+  Their howling wakes the town, and everyone chooses anew. They go for whoever is alone outdoors (no roof, nobody
+  within two steps, further than four steps from the fire), for sheep, and for the food in a store. A bite costs
+  strength, but never the last of it: nobody dies of a wolf alone. A sheep is enough for the whole pack; from a
+  store each wolf takes four pieces of food. Whoever sees one within six steps runs for home. What keeps them off:
+  a roof, company, the fire of the meeting place, and a closed wall, behind which sheep and store are safe. And once
+  a tower of the wall stands, someone can go and keep watch at it: wolves turn back from a town that is watched. At
+  dawn, or when they have had what they came for, they go back where they came from.
+- **The trader.** Once the place is a village with a store, a trader comes every fifth day at nine in the morning,
+  along the same way each time (where a trail wears in), and it is the same trader every time. At the store the
+  trader takes twelve of whatever its yard holds most of beyond what the town keeps, and leaves six of something
+  the town has use for and hasn't got: iron, bricks, cloth, ore, clay or reeds, or food when the store is low. A
+  town with nothing to spare, or lacking nothing, is told the news all the same: the trader carries two pieces of
+  news from other towns on every visit, and whoever comes over to talk hears one. What was heard is something to
+  tell a neighbour for the next two days. After a good three hours the trader goes on (and waits a while longer
+  for whoever is on the way over for a word, two hours at most).
+- **Strangers.** Every ninth day, at two in the afternoon, a stranger comes to a village that has a bed free, with a
+  past of her or his own and a trade she or he is practised in, and waits by the fire. At the next assembly that is
+  the evening's matter: the stranger asks aloud to stay, everyone who stands there answers (the decision model, each
+  for herself or himself, told who asks and what the town has: a bed, and how full the store is), two to four call
+  out what they make of it, and the count is shown over the fire. With more for it than against, the stranger lives
+  in the town from that moment, as one of them. Otherwise, or when no assembly hears the question within two days,
+  the stranger walks on. In a town without full minds those who stand there answer by who they are.
+- **At midnight the day is written into the chronicle,** from what really happened.
+- **Children** are born to a she and a he who are close, where the town has a free bed. They take after their
+  parents, and grow up. The old die.
+
+### Meeting them
+
+![An inhabitant's card with two questions asked and answered; beside it the one who was asked, his dog at his side](images/meet.png)
+
+*Two questions asked on Yormi's card in Quietcombe, and his answers; out on the land Yormi himself, with Tiko, the
+dog that has taken to him. (The words are those of a larger chat model, Qwen3.6-35B-A3B.)*
+
+- **Ask an inhabitant.** An inhabitant's card has a tab **Ask** with a field for a question (and "ask her
+  something" under her name leads there). She or he answers in one or two
+  sentences, in her or his own manner: the chat model writes it from who she is, how her day went and what she
+  remembers that bears on the question (looked up by meaning). With voices on, the answer is spoken. It drives
+  nothing: the town knows nothing of the question, she does not remember having been asked, and it counts against
+  the chat model's share for the hour like a passing thought. What was asked and answered is kept in your browser
+  only. It needs the chat model (a town that only chooses finds no words), and whoever is asleep answers in the
+  morning.
+- **Ask the town.** The **Story** card has a field at its top: "Ask about the town…", with three questions to try
+  ("Who is the newest in town?", "Has anyone come close to death?", "Who builds this town?"). The town's
+  chronicler answers in one to three sentences, from what the town's record holds and from nothing else:
+  - **Facts first.** The program puts the record into plain sentences, without asking any model: the town's own
+    line; who came when (the founders, strangers taken in with the vote and where they came from, strangers sent
+    on, children with their parents); for every inhabitant who she or he is, what she does and has built, where
+    she lives and with whom, and how hard she has had it; the town as a whole by what is asked most (the newest,
+    the nearest anyone came to death, who went hungry, wolves, whom the town knows for which work, who builds,
+    pairs and children, quarrels, customs, what it still lacks); everything in the Progress tree with its day; and
+    the chronicle of every day. A town of twenty on its 87th day: 277 sentences, made in a tenth of a second.
+  - **How hard each has had it** (the lowest health, the worst hunger, hours of going hungry) is read from the
+    world's hourly copies, once (four seconds for two thousand copies) and kept with the world.
+  - **What bears on the question** is picked by its words and by the embedding model (how alike a sentence is to
+    the question): a dozen sentences at the most, and a day that is named ("what happened on day 54?") brings
+    that day.
+  - **The chat model gets only those**, and is told to use no name, number or happening that is not among them,
+    and to say so when the record does not tell. A sentence of its answer that names an inhabitant, or gives a
+    number, that it was not given is left out, and the page says so.
+  - **Under each answer** stands what it was drawn from: days to go to, faces to open, and every sentence the
+    chronicler was told, so that an answer can be checked.
+
+  It drives nothing: no event, nobody in the town hears of it. It counts against the chat model's share for the
+  hour, and questions and answers are kept in your browser only. It needs the chat model.
+  **How far to trust it** (twelve questions about a town of twenty, asked on a Tiiny on 2026-12-01, every answer
+  read against what the chronicler had been given): with Qwen3.6-35B-A3B all twelve answers held, and one
+  sentence was left out for a number nobody had given it. With Qwen3-8B ten held; one gave two of the town's
+  customs to the wrong proposer, and asked for a king it said "the town has no ruler", which the record does not
+  say either way. Neither named anyone it had not been told of. An answer takes four to five seconds on a Tiiny
+  that does nothing else (the first one three more, while the embedding model reads the town's sentences), and
+  five to twenty beside a town of twenty at 4×, where the chat model has the town's talk to write as well.
+  Where a model that keeps closer to the record is on the Tiiny, the field says so and offers it.
+- **Send a dream.** Once a world day, one sentence for one grown inhabitant (under **Ask** on the card). It
+  enters the world as a command like any other, so the past plays the same. It is with the dreamer for a day: the
+  models read "Last night … had a dream that is still with her: …" before every choice and before the next plan,
+  and she remembers it. The story marks it as sent by whoever watches the town.
+- **Bynames from deeds.** What someone has done can become what the town calls her or him: the Sentinel (turned
+  the wolves back from the tower twice), the Finder (found two places out on the land), the Farwalker (the first
+  to cross the water to land nobody had set foot on), the Peacemaker (made up three quarrels), the Lawgiver (two
+  customs of hers or his were taken up), the Open-handed (gave of her or his food six times), the Angler (the
+  biggest fish anyone has seen), the Shepherd (the one the town knows for its sheep). The first to get there is
+  called so from then on, and nobody else; whoever has earned one keeps it. The models are told, and the story and
+  the ribbon mark the day.
+- **Stories by the fire.** From half past seven in the evening, when three or more are still up near the meeting
+  place, the oldest of them tells a day of the town's own past as the chronicle has it: two or three sentences,
+  said to everyone (and spoken, with voices on). Whoever sat there remembers it, a child most of all. Once a day,
+  in a town that has a chronicle.
+- **A dog.** From the trader's second visit on, a dog runs beside the trader while the town has none. It takes to
+  the first grown inhabitant who comes over to talk with the trader, and stays: at the heels by day, asleep at the
+  door while its owner sleeps indoors. Its owner names it. With a dog the sheep are herded and shorn in half the
+  time; a wolf does not take its owner for alone; and when a wolf comes within six steps it barks (once a night):
+  its owner is awake at once, and the wolf stops short. If nobody comes over, the dog goes on with the trader and
+  comes again. When its owner dies it takes to whoever was closest to her or him.
+
+### Being one of them
+
+![An inhabitant led by whoever watches: his card says “hand back”, and a bar above the time ribbon says “You lead Mido: waits for you: what now?” with what he could do; behind it five of the town are building a bridge](images/play.png)
+
+*You lead one of them: the bar says what he is at and, when he has nothing to do, what he could do now.*
+
+You can be one of them. Their choices are made by a model; for one inhabitant at a time they can be yours.
+
+- **Lead one of them.** An inhabitant's card has **lead her** (or **lead him**). From then on the model is not asked
+  for her: a bar above the time ribbon says what she is at and, whenever she has nothing to do, what she could do
+  now. It is the world's own list, the one a model reads, sorted by kind (find food, cut wood, break stone, eat,
+  sleep, company, fields, build, make, work on a site, places, the assembly …); a press chooses.
+- **Or point.** A click in the picture offers what she can do with what you clicked: free ground (**Walk here**,
+  or **Build a … here**: the world says whether something can stand there), a tree, a rock, berries, reeds, a
+  fishing spot (**Cut wood here**, and it is that tree), a neighbour (**Go and talk**, **Give food**), a site or a
+  building, a place out on the land.
+- **The body stays hers.** Hunger, sleep and cold apply as to everyone; a starving body eats by itself.
+- **The town waits a little.** While she stands and waits for your choice the town goes at the usual speed,
+  whatever speed is set; while she is at something, at the speed you set.
+- **When you are away** (the page closed, or nothing chosen for a minute and a half while she stands idle) she goes
+  on by herself, in character; **Take over again** makes her yours once more. **Hand back** ends it.
+- **A talk is yours to say.** When you have walked over to someone, the bar has a field: what you type she says,
+  and the other answers in her or his own manner (the chat model, as that inhabitant; spoken, with voices on).
+  Up to four lines; **End the talk** ends it, and it is weighed like any other talk (it can make friends, and the
+  other remembers it). **Let her find the words** hands the talk to the chat model for both, and so does typing
+  nothing for a while. When someone comes over to you, they speak first.
+- **At the assembly** the town waits a moment for you. Before anyone proposes: a field for **a custom in your
+  own words**, which she then proposes and the others vote on. When someone else proposes, or a stranger asks to
+  stay: **For** or **Against**; if you say nothing, she votes as herself.
+- **Or come as someone new.** The People card has **come as someone new**: a name, she or he, and where you come
+  from. A stranger of your making walks in from the edge of the land, like any stranger, and waits by the fire.
+  When the bell has rung and the town is gathered, the bar asks for your plea, and what you type is what the
+  stranger says. The town answers as it answers any stranger. If it says yes you live there from then on and lead
+  the one you came as; if it says no the stranger walks on, and you can lead one of them or come again.
+- **In the record it is all ordinary.** Your choices and lines are commands like a model's, kept with "you" as
+  who made them, so the past plays the same; the story marks where you took someone by the hand and where you let
+  go. Nothing needs a Tiiny but the words: in a town with stand-in minds you lead, point and build, and nobody
+  answers.
+- **What it is not:** an action game. The world moves in its own minutes; you say what to do and watch it done.
+
+## The Tiiny
+
+![The Tiiny tab: what is loaded, what each model was asked for](images/tiiny.png)
+
+The **Tiiny** tab shows what the device is doing: its NPU as one bar (the town's models, anyone else's, what is
+free), what the minds are at right now, how often each model was asked and for what, the last 24 hours, the device's
+own count of tokens, and the latest requests, each with what the model was told and what it answered. You can choose
+another model for a job there, and set how much the chat model may write in an hour. For the chat model that is
+every model the Tiiny lists as "Text Generation" or as "Image-Text-to-Text": most of its larger models are listed
+the second way (they can look at a picture besides), and until version 5.2 a town could not use them. A town keeps
+the chat model it has. When another one on the Tiiny wrote a town's talk better where the two were compared, the
+tab says so and offers it with one press, and a notice says it once when the town is opened.
+
+**Getting and choosing models:** on the welcome page, **Tiiny** lists the four jobs (decides, writes, remembers,
+speaks) with the model that does each. **Change** opens every model the Tiiny's own store has for that job, with
+its size and its share of the NPU: one that is downloaded can be used at once, one that isn't has **Get it**, which
+has the Tiiny download it and shows how far it is. The models Tiiny People was built with are marked. What you choose
+is kept on this computer and used for new worlds; a running town's models are changed in its **Tiiny** tab.
+(**Get it** was built against a stand-in for the Tiiny: its request is the one Tiiny's own tool sends, but it has
+not yet been tried on a real device.)
+
+The town uses three models, together about half of the Tiiny's NPU (and a small fourth one while voices are on,
+which the town never waits for). It loads them itself when they fit beside what is loaded, and gives them back when
+it stops. It steps aside for everything else: the world stands still, says why,
+and goes on by itself when
+
+- the Tiiny is off, restarting, or locked (**Unlock it** on the card that says so);
+- another app is working on it, and for 20 seconds after;
+- one of its models was unloaded (someone needed the room: it waits two minutes, then loads it again if it fits);
+- you pressed **Let go of the Tiiny**: its models are unloaded at once, until you press **Resume**.
+
+It never unloads a model it didn't load, and not one of its own while another app is working with it: stopping waits
+a few seconds for that app, and otherwise leaves the model loaded and says so. Its requests carry the name
+"Tiiny People", so the Tiiny's own statistics show the town as its own row. (Until version 6.0 the name was
+"Terrarium". A Tiiny keeps its counts under a name for good, so a device that ran a town before then shows both
+rows; the Tiiny tab adds them.)
+
+**Logging in:** the password you type goes from the page to Tiiny People on this computer, and from there to the
+Tiiny's account service. It is kept nowhere. The Tiiny answers with a key, which is saved where the `tiiny` tool
+keeps it (`~/.local/tiiny/config.json`, readable only by you), so both share one login. A Tiiny locks itself after
+three wrong passwords; Tiiny People stops asking after two.
+
+**The key stays with the Tiiny that gave it.** When you choose another address on the welcome page (another Tiiny,
+or the same one after its address has changed), the key this computer has is taken out of that file and is not sent
+to whatever answers at the new address. You log in there with that Tiiny's password. Going back to the first
+address in the same run needs no password again.
+
+## Worlds, backups, moving
+
+Each world is one file in `~/.local/share/tiiny-people/`. On the welcome page and under **Worlds**:
+
+- **Download** gives you the whole world as one `.tiinypeople` file, taken while it runs: a backup, or to open the
+  world on another computer.
+- **Bring in a world** takes such a file in. It is checked first, and never put in the place of a world that is
+  there.
+- **Remove** moves a world's file to the `trash` folder beside the others. Nothing is deleted.
+
+A world's file holds every choice and every word with the moment it took effect, a copy of the whole world once a
+world hour, what the bots remember, how often each model was asked, and the latest 3,000 exchanges with the models,
+word for word. It holds no key and no address of your Tiiny.
+
+**Before you pass a world on,** know what goes with it: everything your town ever said and did, the names of the
+models it used, those latest exchanges with them, and for every hour of your own clock how many requests each
+model got and how many tokens it read and wrote, which also tells when the town was running. Nothing in it says
+who you are or where your Tiiny is. And a world file you are given is someone else's writing: it is checked before
+it is taken in (see [SECURITY.md](../SECURITY.md)), and what its inhabitants say is theirs. Measured with ten inhabitants on a Tiiny: the latest
+exchanges take about 6.5 MB once they are 3,000, and everything else grows by about 0.6 MB per world day, which is
+some 17 MB per real day at the usual speed.
+
+### It was called Terrarium
+
+Until version 6.0 this program was called Terrarium. Nothing of yours is lost with the name:
+
+- **Your worlds:** at its first start the new version renames the folder `~/.local/share/terrarium/` to
+  `~/.local/share/tiiny-people/`, with every world in it, and says so. It waits with that while an older version
+  still has a town open there. A folder you name yourself with `--data` is left as it is.
+- **Saved worlds:** a file that ends in `.terrarium` is brought in like any other.
+- **Starting it:** the program is started with `python3 tiiny_people.py` (the start under the old name went with
+  version 6.5).
+- **A service** you set up before is called `terrarium`. Switch it off (`systemctl --user disable --now terrarium`)
+  and set it up again as below; the new one is called `tiiny-people`.
+- **In your browser:** what the page kept (your settings, what you asked whom) is carried over.
+
+## Around the clock
+
+```
+python3 tiiny_people.py --world NAME --install-service
+```
+
+writes a systemd user service for that world (with any other options you add) and prints the three commands that
+switch it on, keep it running while you are logged out, and stop it. Stopping gives the Tiiny's models back.
+The file it writes passes systemd's own check (`systemd-analyze verify`); running it as a service is untried.
+
+The page is served to this computer only (`127.0.0.1`). To watch from another one, forward the port, for example
+with `ssh -L 8780:127.0.0.1:8780 thatcomputer`. It has no password: whoever can use this computer can open it. What
+it answers to, and what it refuses, is in [SECURITY.md](../SECURITY.md).
+
+## Going back in time
+
+A past moment is rebuilt from the copy before it and the choices made since; no model is asked again, so the same
+past always comes back. Played at one of the town's own speeds it is shown minute by minute; at an hour a second it
+is shown in stills twelve minutes apart, and at six hours a second from the copies the world keeps of itself once
+a world hour. A world made by an older version of Tiiny People opens and goes on under the rules of this one;
+its older past is shown from its hourly copies. A world from before version 3 gets the usual weather from the
+moment it is opened. In a world from before version 4 everyone becomes a she or a he at that moment, for good:
+whoever has been heard in one of the voice model's own voices is what that voice is, and the others become
+whichever the town has fewer of, so that even a town of two can go on. Their one-line portraits are written anew,
+and the bell rings from the next evening on. What such a world said in its past stays as it was said: there they
+are still "it". A world from before version 4.1 gets reeds, clay and ore on its land, where a new world of its seed
+has them and nothing stands, and can build the new workplaces from then on. A world from before version 4.2 wears
+trails from then on, becomes what its size and its buildings make it (a village, a town) within the hour, and can
+build houses, a bridge and a wall; its land stays as it is, so it gets a bridge only where its water already has
+land beyond it or a long way round. In a world from before version 4.3 whoever has a child together is a pair
+from the next midnight on, what dreams hang on is counted from the day it is opened, and the first death lays out
+the graveyard, with a stone for everyone who died before. A world from before version 4.4 gets wild sheep on its
+far meadows, where a new world of its seed has them, and from then on shy wolves in winter, the trader, and
+strangers. (A world made while 4.4 was still being built had those in an unfinished form that the page could not
+show: it opens like any older world, keeps what it has, and has them as they are meant to be from then on.) In a
+world from before version 5.0 whoever goes to sleep at night sleeps until morning from then on. A world from before
+version 5.1 has a moon from the moment it is opened. A world from before version 5.2 gets its places where a new
+world of its seed has them and nothing stands, knows the land round its middle and nothing further, and can build
+outposts from then on; and whatever trail or stones lay under a field or a building in it are taken up once, when
+it is opened (a town of an earlier version could pave straight through a planted field). A world that was run
+while 5.2 was still being built opens like any older one. A world from before version 5.3 keeps the customs it has,
+as words, and can take up customs that count from its next assembly on. A world from before version 5.4 gives
+bynames, may get a dog and can be sent dreams from the moment it is opened. In a world from before version 6.1 a
+choice made a moment ago is carried out if it still can be, and the town is asked for a child every four days at the
+most, from the moment it is opened (its past plays as it was). The Progress tab reads any world: it shows what that
+world's rules know, with the days its record tells of (a world from before the stages has no stage line until it is
+given them). And any world can be asked about: what its record knows is put into sentences as it is. In a world from before version 6.4 an inhabitant can be led from the moment it is opened.
+
+## What is where
+
+| File | What it does |
+|---|---|
+| `tiiny_people.py` | Starts it |
+| `town/engine.py`, `rules.json`, `mapgen.py`, `bots.py` | The world: what exists, what is possible, what a minute changes. No model is asked here |
+| `town/minds.py` | What the decision model is told and how its odds become a choice; the stand-in minds |
+| `town/society.py`, `memory.py` | Plans, talk, evening thoughts, customs, names, portraits, the chronicle; what bots remember |
+| `town/tiiny.py`, `scheduler.py`, `setup.py` | Talking to the Tiiny, sharing it, getting it ready |
+| `town/record.py` | A world's file, and bringing back a past moment |
+| `town/story.py` | The town's story, made from what was recorded |
+| `town/progress.py` | What the town has reached, as a tree: read from its rules, its state and its record |
+| `town/known.py` | What the record knows, as sentences, and which of them bear on a question about the town |
+| `static/js/play.js` | Being one of them: the bar of whoever leads an inhabitant, what a click in the picture offers, a talk typed, a word to the assembly, coming as someone new |
+| `town/host.py` | The worlds on this computer: making, opening, backing up |
+| `static/js/watch.js`, `film.js`, `gif.js`, `book.js` | Watch mode, the film of the town so far (and the GIF it can be saved as), the chronicle as a book |
+| `static/js/cards/` | The cards: an inhabitant, a building, a place out on the land, the town (and its Progress tab), the story, the people, the Tiiny, settings |
+| `town/server.py`, `static/` | The page. `static/sheet.html` shows every building, tree and creature the town is drawn from, in every season; `/?season=winter&sky=snow` shows a town under any sky |
+| `tests/` | The unit tests, and the stand-in Tiiny they use (`fake_tiiny.py`) |
+| `checks/` | What the unit tests cannot see: the page in a real browser, older worlds, the balance of the rules, and the scripts that measured things on a real Tiiny ([what each is](../checks/README.md)) |
+| [`docs/DEVICE_NOTES.md`](DEVICE_NOTES.md) | What is known about the Tiiny that all this relies on, with the measurements |
+
+## Tests
+
+```
+python3 -m unittest
+```
+
+They use a stand-in Tiiny (`tests/fake_tiiny.py`) and never reach a real device. They pass on Python 3.8 and on the
+newest Python, and GitHub runs them on every version in between with every change.
+
+What they cannot see (the page in a real browser, worlds made by older versions, whether twenty towns get through
+their winters, what a real Tiiny answers) is checked by the scripts in [`checks/`](../checks/README.md).
