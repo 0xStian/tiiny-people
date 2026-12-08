@@ -17,7 +17,10 @@ class Base(unittest.TestCase):
         self.host = host.Host(os.path.join(self.dir.name, "worlds"), self.fake.config(self.dir.name), pace=0.01)       # worlds in a hurry, whatever they were made with
         self.addCleanup(self.host.close)
 
-    def until(self, test, what, seconds=8):
+    def until(self, test, what, seconds=30):
+        # (it returns as soon as `test` holds: the limit only matters when something is wrong. A new world of 8.0 runs
+        # its first minutes at about fifty a second here, and GitHub's macOS machines took more than eight seconds
+        # for two hundred of them)
         end = time.time() + seconds
         while time.time() < end:
             if test():
