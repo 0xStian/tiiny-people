@@ -5,6 +5,7 @@ import { $, el, get, post, plural, cap } from './util.js';
 import { icon } from './icons.js';
 import { face } from './faces.js';
 import { drawPreview, looking } from './preview.js';
+import { iso } from './iso.js';
 import { openSetup } from './setup.js';
 
 const A1 = ['River', 'Moss', 'Stone', 'Willow', 'Amber', 'Fern', 'Hazel', 'Pebble', 'Clover', 'Mist', 'Sunny', 'Quiet', 'Berry', 'Reed', 'Lark', 'Honey', 'Maple', 'Otter'];
@@ -19,10 +20,12 @@ export const MINDS = {       // who thinks for a town: a short name, and what th
   decisions: ['Silent town', 'The Tiiny only chooses: one decision model, about a sixth of the NPU. Nobody plans, speaks or writes a diary. The town works, but it is silent.'],
   'stand-in': ['No Tiiny', 'No model is asked: simple rules and chance decide, and nobody speaks. For trying things out without a Tiiny.'],
 };
+const CLIMATES = [['', 'Surprise me', 'The seed chooses one of the five'], ['birch', 'Birch vale', 'Light birch woods, fresh green meadows'], ['pine', 'Pine highland', 'Dark pines, grey rock, cool colours'],
+  ['oak', 'Oak lowland', 'Round oaks, warm soil, red roofs'], ['marsh', 'Reedy marsh', 'Willows, reeds and clay; fish, few rocks'], ['coast', 'Rocky coast', 'Pines and rock by the sea; slate roofs']];
 const span = hours => hours < 1.5 ? `${Math.round(hours * 60)} minutes` : hours < 36 ? `${Math.round(hours)} hours` : `${Math.round(hours / 24)} days`;
 
 export function openMaker() {
-  const spec = {name: newName(), seed: newSeed(), map: {size: 64, ...LANDS[0][1]}, bots: 10, founders: [], pace: 2, season_days: 7, season: 'spring', life: 'normal', land: 'normal', weather: 'usual', wolves: 'shy', custom: '', minds: 'tiiny'};
+  const spec = {name: newName(), seed: newSeed(), map: {size: 64, ...LANDS[0][1]}, bots: 10, founders: [], pace: 2, season_days: 7, season: 'spring', life: 'normal', land: 'normal', weather: 'usual', wolves: 'shy', hard: 'none', custom: '', minds: 'tiiny'};
   const root = el('div', 'maker'), body = el('div', 'body'), cv = el('canvas'), facts = el('div', 'facts');
   const cam = {x: 32, y: 32, z: 1.1};
   let look = null, timer = null, n = 0;
@@ -30,9 +33,16 @@ export function openMaker() {
   const refresh = (now = false) => { clearTimeout(timer); timer = setTimeout(async () => {
     const mine = ++n, got = await get('/api/preview?spec=' + encodeURIComponent(JSON.stringify(spec)));
     if (mine !== n || !root.isConnected) return;
-    const moved = !look || look.world.size[0] !== got.world.size[0];
+    const mid = l => l.sites && l.sites.length ? [l.sites.reduce((s, q) => s + q.pos[0], 0) / l.sites.length, l.sites.reduce((s, q) => s + q.pos[1], 0) / l.sites.length] : l.world.center;
+    const moved = !look || look.world.size[0] !== got.world.size[0] || String(mid(look)) !== String(mid(got));      // (a new land of 8.0: the view goes to where its founders may settle)
     look = got;
-    if (moved) { cam.x = got.world.center[0]; cam.y = got.world.center[1]; }
+    if (moved) {
+      [cam.x, cam.y] = mid(got);
+      if (got.sites && got.sites.length > 1) {           // all of the places in the picture, and a little round them
+        const pts = got.sites.map(q => iso(q.pos[0], q.pos[1])), wide = Math.max(...pts.map(p => p[0])) - Math.min(...pts.map(p => p[0])), high = Math.max(...pts.map(p => p[1])) - Math.min(...pts.map(p => p[1]));
+        cam.z = Math.max(0.35, Math.min(1.1, (cv.clientWidth || 800) * 0.75 / (wide + 120), (cv.clientHeight || 600) * 0.6 / (high + 120)));
+      }
+    }
     draw(); founders(); land(); lives();
   }, now ? 0 : 220); };
 
@@ -64,10 +74,14 @@ export function openMaker() {
     const over = look.bridge;             // what a bridge could one day reach
     const bridge = !over ? 'No water here is worth a bridge.' : over.to === 'island' ? `A bridge of ${over.span} ${over.span === 1 ? 'tile' : 'tiles'} could reach land beyond the water.` : `A bridge of ${over.span} ${over.span === 1 ? 'tile' : 'tiles'} could save a walk of ${over.saves} steps round the water.`;
     const sheep = look.sheep ? `${look.sheep} wild sheep graze on its far meadows.` : 'It has no meadow far enough out for wild sheep.';
-    facts.replaceChildren(el('div', 'panel', `Within a creature’s reach of the middle: wood in ${near.wood || 0} places, stone in ${near.stone || 0}, food in ${near.food || 0}; reeds in ${near.reeds || 0}, clay in ${near.clay || 0}, ore in ${near.ore || 0}. ${bridge} ${sheep}`),
+    const sites = look.sites || [], clim = look.climate;
+    const where = sites.length ? el('div', 'panel', `${clim ? cap(clim.name) + '. ' : ''}The founders come into the land from ${look.from}, and on the first morning they choose where to settle: `
+      + sites.map((s, i) => `${i + 1}. ${s.why}`).join('; ') + '. The stakes in the picture mark the places.') : null;
+    facts.replaceChildren(...(where ? [where] : []), el('div', 'panel', `Within a creature’s reach of ${sites.length ? 'the first of those places' : 'the middle'}: wood in ${near.wood || 0} places, stone in ${near.stone || 0}, food in ${near.food || 0}; reeds in ${near.reeds || 0}, clay in ${near.clay || 0}, ore in ${near.ore || 0}. ${bridge} ${sheep}`),
       ...look.warnings.map(w => el('div', 'panel warn', icon('info', 15), ' ', w)));
   }
-  body.append(el('h3', '', 'The land'), lands, field('Water', sliders.water), field('Forest', sliders.forest), field('Rock', sliders.rock),
+  const climates = choice(CLIMATES.map(([v, label, title]) => [v, label, title]), () => spec.map.climate || '', v => { if (v) spec.map.climate = v; else delete spec.map.climate; });
+  body.append(el('h3', '', 'The land'), lands, field('Climate', climates, 'Its trees, colours and roofs, and how much of each thing the land holds.'), field('Water', sliders.water), field('Forest', sliders.forest), field('Rock', sliders.rock),
     field('Size', choice([[48, 'Small'], [64, 'Medium'], [80, 'Large']], () => spec.map.size, v => { spec.map.size = v; })),
     field('Seed', el('div', 'with', seed, dice('Another land', () => { seed.value = spec.seed = newSeed(); refresh(true); })), 'The same seed and choices always give the same world.'), el('div', 'field', el('span'), landFacts));
 
@@ -104,7 +118,9 @@ export function openMaker() {
     field('The weather', choice([['none', 'None', 'A sky that never changes'], ['gentle', 'Gentle', 'Little rain, mild winters, light storms'], ['usual', 'Usual', 'Rain, storms and cold winters'], ['harsh', 'Harsh', 'More storms, and winters that kill the unprepared']],
       () => spec.weather, v => { spec.weather = v; }), 'Rain helps what grows. A storm undoes work on unfinished buildings and keeps everyone from fishing. A winter night without a roof costs strength.'),
     field('Wolves', choice([['none', 'None', 'No wolf ever comes'], ['shy', 'Shy', 'A small pack, on some winter nights'], ['bold', 'Bold', 'A bigger pack, on most winter nights']],
-      () => spec.wolves, v => { spec.wolves = v; }), 'They come out of the dark for sheep, for a store that no closed wall guards, and for whoever is alone outdoors. They steal and wound; nobody dies of a wolf alone. A roof, company, the fire, a closed wall and a watch at a tower keep them off.'));
+      () => spec.wolves, v => { spec.wolves = v; }), 'They come out of the dark for sheep, for a store that no closed wall guards, and for whoever is alone outdoors. They steal and wound; nobody dies of a wolf alone. A roof, company, the fire, a closed wall and a watch at a tower keep them off.'),
+    field('Hard times', choice([['none', 'None', 'No fevers, no calamities'], ['some', 'Some', 'Now and then a fever, and in about every second season a calamity'], ['many', 'Many', 'Fevers more often, and a calamity in nearly every season']],
+      () => spec.hard, v => { spec.hard = v; }), 'A fever comes from cold nights, hunger and age, and is caught from one another: rest, company and a remedy from a healer’s hut see it through; the old and the hungry can die of it. A flood, a fire, a drought or a blizzard is announced by an omen a day ahead. Can be changed later in Settings.'));
 
   /* a custom to found the town on */
   const custom = el('textarea'); custom.maxLength = 160; custom.placeholder = 'We … (leave empty for a town without customs)'; custom.setAttribute('aria-label', 'A founding custom'); custom.oninput = () => { spec.custom = custom.value; };

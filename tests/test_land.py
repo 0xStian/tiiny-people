@@ -84,6 +84,8 @@ class Places(unittest.TestCase):
                 engine._memo.clear()
                 rules = host.rules_for({"bots": 10, "map": land})
                 s = engine.new_world(seed, rules)
+                if s.get("arriving"):           # (a world of 8.0: the places are put out once its founders have settled)
+                    engine.command(s, rules, {"settle": 0, "votes": {}})
                 self.assertGreaterEqual(len(s["marks"]), 4, (name, seed, [m["kind"] for m in s["marks"].values()]))
                 reach = engine._land(s, rules)[2]
                 self.assertTrue(all(reach[m["pos"][1] * s["size"][0] + m["pos"][0]] > 0 for m in s["marks"].values()), (name, seed))

@@ -1,13 +1,13 @@
 /* An inhabitant's card: who it is, how it is, what it is doing and has in mind; and behind tabs its nature, its
    diary, its talks, its friends, how it chose, and its life. */
 import { hear, voice } from '../sound.js';
-import { A, el, bus, get, post, kept, when, dayOf, doing, pretty, kindWord, aKind, intentText, KIND, KIND_ICON, plural, cap, list, pro, madeWord, TRADE, HOUSE, onlooker } from '../util.js';
+import { A, el, bus, get, post, kept, when, dayOf, doing, pretty, kindWord, aKind, intentText, KIND, KIND_ICON, plural, cap, list, pro, madeWord, TRADE, HOUSE, onlooker, GUEST } from '../util.js';
 import { icon } from '../icons.js';
 import { MOOD_TONE, MOOD_WORD } from '../creature.js';
 import { face, chip, botOf } from '../faces.js';
 import { openCard, closeCard, cardOn, tabs, gauge, fitCards } from './base.js';
 import { leading, stop as stopLeading } from '../play.js';
-import { cam, lookAt } from '../world.js';
+import { cam, lookAt, PLACE, PLACE_A } from '../world.js';
 
 let me = null;        // the card that is open: {id, card, data, tab, head, pane, face, sig, loaded, scroll, stick, slim, meet}
 const TABS = [['about', 'About'], ['ask', 'Ask'], ['diary', 'Diary'], ['talks', 'Talks'], ['friends', 'Friends'], ['mind', 'Mind'], ['life', 'Life']];
@@ -156,9 +156,10 @@ function gone(g) {
 
 /* Someone who came through and is no longer here: the trader between two visits, a stranger who walked on. */
 function away(a) {
-  const w = pro(a.sex), trader = a.guest === 'trader';
+  const w = pro(a.sex), trader = a.guest === 'trader', passed = {bard: 'a wandering bard, gone on', peddler: 'a peddler, gone on', traveller: 'a traveller, gone on'}[a.guest];
   me.stick.hidden = true;
-  me.head.replaceChildren(el('div', 'who', el('div', '', el('h2', '', a.name), el('p', 'sub', trader ? 'a trader, on the road' : 'a stranger who walked on')), me.card.x));
+  me.head.replaceChildren(el('div', 'who', el('div', '', el('h2', '', a.name), el('p', 'sub', trader ? 'a trader, on the road' : passed || 'a stranger who walked on')), me.card.x));
+  if (passed) { me.pane.replaceChildren(el('p', 'bio', `${a.name} came through the town, and went on on ${when(a.left)}.`)); return; }
   me.pane.replaceChildren(el('p', 'bio', trader ? `${a.name} goes from town to town with ${w.his} packs, and comes by here every few days. ${w.He} was last here on ${when(a.left)}` + (a.visits > 1 ? `, for the ${a.visits}${['th', 'st', 'nd', 'rd'][a.visits % 10 < 4 && Math.floor(a.visits / 10) % 10 !== 1 ? a.visits % 10 : 0]} time.` : '.')
     : `${a.name} came to the town as a stranger and asked whether ${w.he} might stay. ${w.He} walked on on ${when(a.left)}.`));
 }
@@ -169,7 +170,7 @@ function head() {
   me.face.className = `face big ${MOOD_TONE[d.mood] || ''}`;
   const tone = MOOD_TONE[d.mood] || 'good', [what, ic] = doing(b);
   const w = pro(d.sex);
-  const sub = d.guest ? `${d.sex ? d.sex + ', ' : ''}${d.guest === 'trader' ? 'a trader who is passing through' : 'a stranger who asks to stay'}`
+  const sub = d.guest ? `${d.sex ? d.sex + ', ' : ''}${GUEST[d.guest] || 'from elsewhere'}`
     : `${d.sex ? d.sex + ', ' : ''}${d.stage}, ${plural(d.days, 'day')} old` + (d.parents.length ? `, child of ${list(d.parents.map(p => p.name))}` : '') + (d.came != null ? `, came as a stranger on day ${dayOf(d.came) + 1}` : '');
   const mood = el('span', `mood tone-${tone}`, icon(tone === 'good' ? 'heart' : 'info', 16), MOOD_WORD[d.mood] || d.mood);
   if (d.feel) mood.title = `${w.He} ${d.feel}.`;
@@ -195,12 +196,19 @@ function head() {
     if (d.swap) kids.push(el('div', 'carry', el('span', 'muted', 'Took from the store'), ...Object.entries(d.swap.took).map(([r, n]) => el('span', 'chip', icon(r, 15), `${n} ${r}`)),
       el('span', 'muted', 'and left'), ...Object.entries(d.swap.gave).map(([r, n]) => el('span', 'chip', icon(r, 15), `${n} ${r}`))));
     if (d.news) kids.push(el('div', 'plan', el('small', '', 'has news from elsewhere, for whoever comes to talk'), cap(d.news) + '.'));
-  } else if (d.guest) kids.push(el('p', 'bio', (d.past ? d.past + ' ' : '') + `${w.He} waits by the fire: when the bell rings, ${w.he} will ask the assembly whether ${w.he} may stay.`));
+  } else if (d.guest === 'bard') kids.push(el('p', 'bio', (d.past ? d.past + ' ' : '') + `Tonight ${w.he} sings of the town’s past by the fire, and in the morning ${w.he} goes on.`));
+  else if (d.guest === 'peddler') kids.push(el('p', 'bio', (d.past ? d.past + ' ' : '') + `${w.He} has set up by the store with wares the town has never had.`));
+  else if (d.guest === 'traveller') kids.push(el('p', 'bio', `${w.He} has come with a family of travellers, who ask the assembly whether they may stay.`));
+  else if (d.guest) kids.push(el('p', 'bio', (d.past ? d.past + ' ' : '') + `${w.He} waits by the fire: when the bell rings, ${w.he} will ask the assembly whether ${w.he} may stay.`));
   else if (d.came != null && d.past && !d.bio) kids.push(el('p', 'bio', `${w.He} came to the town as a stranger and was taken in. ${d.past}`));
   if (d.heard) kids.push(el('div', 'plan', el('small', '', `heard from ${d.heard[2]}, the trader`), cap(d.heard[0]) + '.'));
   if (d.vision) kids.push(el('div', 'plan', el('small', '', 'a dream that is still with ' + w.him), d.vision));
+  if (d.office) kids.push(el('p', 'dream office', icon('crown', 15), ` The town’s ${d.office.name}, chosen on ${when(d.office.t).split(',')[0]} for a season. ${d.office.does}`));
+  if (d.believes) kids.push(el('p', 'dream believes', icon('star', 15), ' ' + {sure: `Is certain that ${d.watcher || 'someone'} watches over the town, and answers.`, yes: `Believes that ${d.watcher || 'someone'} watches over the town.`,
+    wonders: 'Wonders whether someone watches over the town.', no: 'Thinks nobody watches over the town: rain is only rain.'}[d.believes]));
   if (d.dog) kids.push(el('p', 'dream', icon('heart', 15), d.dog.name ? ` Has a dog, ${d.dog.name}, that follows ${w.him} everywhere.` : ` A dog has taken to ${w.him}, and follows ${w.him} everywhere.`));
   if (d.dream && !d.guest) kids.push(el('p', 'dream', icon('star', 15), ` Longs ${d.dream}.`));
+  if (d.ambition) kids.push(el('p', 'dream ambition', icon('flag', 15), ` Has set ${w.his} heart on this: to ${d.ambition.text}.`));      // (lives of their own)
   let lead = null;                          // be this one: its choices are yours from then on (play.js), until you hand it back
   if (A.live && !d.guest && d.stage !== 'child' && A.W.play && !onlooker()) {
     const mine = leading() === d.id;
@@ -256,7 +264,7 @@ async function pane(fresh) {
     }
     data = mine.loaded[tab].data;
   }
-  const sig = tab + JSON.stringify(tab === 'about' ? [d.nature, d.quirk, d.likes, d.parents, d.children, d.home, d.saga] : tab === 'friends' ? d.bonds : tab === 'ask' ? d.id : data);
+  const sig = tab + JSON.stringify(tab === 'about' ? [d.nature, d.quirk, d.likes, d.parents, d.children, d.home, d.saga, d.ill, d.trade, d.promised, d.pair] : tab === 'friends' ? d.bonds : tab === 'ask' ? d.id : data);
   if (sig === mine.sig && !fresh) return;
   mine.sig = sig;
   mine.pane.replaceChildren(...PANES[tab](d, data));
@@ -266,6 +274,13 @@ const PANES = {
   ask() { return [me.meet]; },       // (built once, in meet(): what is being typed stays)
   about(d) {
     const out = [], w = pro(d.sex);
+    if (d.ill) {                           // a fever: how far it has gone, who has sat with her or him, whether a remedy was given
+      const fill = el('b'); fill.style.width = `${Math.round((1 - d.ill.left) * 100)}%`; fill.style.background = 'var(--leaf)';
+      out.push(el('h3', '', 'A fever'), el('p', '', icon('fever', 15), ` Since ${when(d.ill.t)}` + (d.ill.other ? `, caught from ${pretty(d.ill.other)}` : d.ill.why === 'cold' ? ', after a cold night' : d.ill.why === 'hunger' ? ': hunger had weakened ' + w.him : d.ill.why === 'age' ? ': age weakens ' + w.him : '')
+        + `. It passes with rest, best in a bed under a roof, and sooner with someone by ${w.his} side.` + (d.ill.remedy ? ' A remedy has halved what was left of it.' : '')),
+        el('div', 'need', icon('health', 18), el('div', 'meter', fill), el('span', '', `${Math.round((1 - d.ill.left) * 100)}% of the way through`)));
+      if ((d.ill.by || []).length) out.push(el('div', 'chips', el('span', 'muted', 'Sat with ' + w.him + ':'), ...d.ill.by.map(p => chip(p.id, p.name))));
+    }
     if (d.saga && d.saga.text) out.push(el('h3', '', `${w.His} story so far`), el('p', 'saga', d.saga.text), el('p', 'tiny', `As the chronicler told it on ${when(d.saga.t)}.`));
     out.push(el('h3', '', 'Nature'));
     for (const [, v, low, high] of d.nature) {
@@ -310,13 +325,27 @@ const PANES = {
       out.push(el('h3', '', d.came_true != null ? `${w.His} dream has come true` : `What ${w.he} longs for`), el('p', '', icon('star', 15), ` ${cap(d.dream)}.`),
         el('div', 'need', icon(d.came_true != null ? 'check' : 'star', 18), el('div', 'meter', fill), el('span', '', d.came_true != null ? `it came true on ${when(d.came_true)}` : words)));
     }
+    if (d.ambition || (d.ambitions_done || []).length) {          // (lives of their own) what she or he has set her or his heart on, and what came of the ones before
+      out.push(el('h3', '', `What ${w.he} has set ${w.his} heart on`));
+      if (d.ambition) {
+        const [share, words] = d.ambition.far || [0, ''], fill = el('b'); fill.style.width = `${Math.round(share * 100)}%`; fill.style.background = 'var(--sun)';
+        out.push(el('p', '', icon('flag', 15), ` To ${d.ambition.text}, since ${when(d.ambition.t).split(',')[0]}.`));
+        if (d.ambition.words) out.push(el('p', 'quote', `“${d.ambition.words}”`));
+        out.push(el('div', 'need', icon('flag', 18), el('div', 'meter', fill), el('span', '', words || '')));
+      } else out.push(el('p', 'muted', `Nothing just now: ${w.he} will set ${w.his} heart on something new before long.`));
+      for (const x of (d.ambitions_done || []).slice().reverse()) out.push(el('p', 'muted', icon('check', 14), ` To ${x.text}: done on ${when(x.t).split(',')[0]}` + (x.name ? ` (${x.name})` : '') + '.'));
+    }
     out.push(el('h3', '', 'Family'));
     const fam = el('div', 'chips');
+    if (d.promised) fam.append(el('span', 'muted', 'To be wed to'), chip(d.promised.id, d.promised.name), el('span', 'muted', 'when the bell next rings ·'));
     if (d.pair) fam.append(el('span', 'muted', 'A pair with'), chip(d.pair.id, d.pair.name), el('span', 'muted', '·'));
     if (d.parents.length) fam.append(el('span', 'muted', 'Child of'), ...d.parents.map(p => chip(p.id, p.name)));
     if (d.children.length) fam.append(el('span', 'muted', d.parents.length ? '· parent of' : 'Parent of'), ...d.children.map(p => chip(p.id, p.name)));
     if (!fam.children.length) fam.append(el('span', 'muted', 'One of the town’s founders, with no children yet.'));
-    out.push(fam, el('h3', '', 'Home'));
+    out.push(fam);
+    if (d.trade) out.push(el('p', 'tiny', icon('sprout', 14), ` Took up the trade of a ${d.trade.name} on coming of age.`));
+    const fams = el('button', 'link', 'the families of the town'); fams.type = 'button'; fams.onclick = () => bus.emit('families');
+    out.push(el('p', 'tiny', 'All of them, generation by generation: ', fams, '.'), el('h3', '', 'Home'));
     if (d.home) {
       const show = el('button', 'link', 'show'); show.type = 'button'; show.onclick = () => bus.emit('pick', {building: d.home.id});
       const others = (d.home.owners || []).filter(o => o.id !== d.id).map(o => o.name);
@@ -395,8 +424,16 @@ const PANES = {
       catch: () => `caught the biggest fish anyone had seen: ${e.size} cm`,
       raised: () => `saw ${pro(d.sex).his} house raised by a step: ${HOUSE[e.level] || 'a finer house'}`, moved: () => 'moved into a house that stood empty', heir: () => 'came into a house',
       wall: () => e.what === 'closed' ? 'set the last stone of the town’s wall' : 'marked out a wall round the town',
-      named: () => `called the ${e.mark ? ({spring: 'hot spring', stones: 'old standing stones', greattree: 'giant tree', beetree: 'bee tree', crag: 'crag'}[e.what] || 'place') + ' out on the land' : kindWord(e.what)} “${e.name}”`,
-      discovered: () => `found ${{spring: 'a hot spring', stones: 'a ring of old standing stones', greattree: 'a giant tree', beetree: 'a bee tree', crag: 'a lookout crag'}[e.what] || 'a place'} out on the land${e.way ? ', to the ' + e.way : ''}`, child: () => `had a child, ${e.name}, with ${list(e.with.map(pretty))}`, custom: () => e.kept ? `proposed a custom the town took up: “${e.text}”` : `proposed a custom the town turned down: “${e.text}”`,
+      named: () => `called the ${e.mark ? (PLACE[e.what] || 'place') + ' out on the land' : kindWord(e.what)} “${e.name}”`,
+      discovered: () => `found ${PLACE_A[e.what] || 'a place'} out on the land${e.way ? ', to the ' + e.way : ''}`, child: () => `had a child, ${e.name}, with ${list(e.with.map(pretty))}`, custom: () => e.kept ? `proposed a custom the town took up: “${e.text}”` : `proposed a custom the town turned down: “${e.text}”`,
+      granted: () => `asked whoever watches over the town for ${e.what}, and it came`,
+      elected: () => `was chosen as the town’s ${e.name}, ${e.yes} to ${e.no} over ${pretty(e.other)}`, stood: () => `stood to be the town’s ${e.name}, and the town chose ${pretty(e.other)}`,
+      work: () => `laid the last stone of ${e.a}`,
+      ill: () => 'fell ill with a fever' + (e.other ? `, caught from ${pretty(e.other)}` : ''), recovered: () => `got over a fever, after ${e.days} days`, tended: () => `sat with ${pretty(e.other)} through a fever`,
+      wed: () => e.feast ? `was wed to ${pretty(e.other)} before the whole town` : `came to share a roof with ${pretty(e.other)}`,
+      of_age: () => `came of age and took up the trade of a ${e.name}` + (e.tool ? `, and was given ${e.tier === 'iron' ? 'an iron' : 'a stone'} ${e.tool} for it` : ''),
+      taught: () => `showed ${pretty(e.other)} how the work of a ${TRADE[e.work] || e.work} is done`, learnt: () => `was shown by ${pretty(e.other)} how the work of a ${TRADE[e.work] || e.work} is done, and is ${e.level} at it now`,
+      doused: () => e.burnt ? 'fought a fire that burnt a house to the ground' : 'helped put out a fire', fire: () => e.burnt ? `lost ${pro(d.sex).his} home to a fire` : `saw ${pro(d.sex).his} home catch fire, and put out`,
       declined: () => `asked ${pretty(e.other)} to raise a child, and was turned down`, said_no: () => `said no when ${pretty(e.other)} asked to raise a child`,
       made: () => `made ${e.first ? 'the town’s first ' + madeWord(e.what, e.tier).replace(/^an? /, '') : madeWord(e.what, e.tier)}` + (e.for ? ` for ${pretty(e.for)}` : ''),
       given: () => `was given a ${e.what} that ${pretty(e.other)} had made`, skilled: () => `became a ${e.level === 'master' ? 'master' : 'skilled'} ${TRADE[e.work] || e.work}`,
@@ -406,7 +443,8 @@ const PANES = {
       joined: () => `came to the town as a stranger, asked the assembly to stay, and was taken in (${e.yes} for it, ${e.no} against)`}[e.k] || (() => `: ${e.k}`))();
     const ic = {born: 'sprout', site: 'flag', built: 'hammer', named: 'star', discovered: 'compass', child: 'sprout', custom: 'scroll', declined: 'heart', said_no: 'heart', quarrel: 'bolt', made_up: 'heart', words: 'cloud', aired: 'next',
       made: 'hammer', given: 'cloak', skilled: 'crown', raised: 'home', moved: 'home', heir: 'home', wall: 'wall', dream: 'star', pair: 'heart', catch: 'star',
-      bitten: 'wolf', herded: 'sheep', watch: 'eye', joined: 'walk'};
+      bitten: 'wolf', herded: 'sheep', watch: 'eye', joined: 'walk', granted: 'star', elected: 'crown', stood: 'crown', work: 'star',
+      ill: 'fever', recovered: 'health', tended: 'heart', wed: 'rings', of_age: 'sprout', taught: 'book', learnt: 'book', doused: 'drop', fire: 'flame'};
     if (!data.events.length) out.push(el('p', 'muted', d.parents.length || d.guest || d.came != null ? 'Nothing of note yet.' : `${d.name} was there when the town began. Nothing else of note yet.`));
     for (const e of data.events) out.push(el('div', 'entry', el('div', 'meta', icon(ic[e.k], 14), cap(when(e.t)), seekLink(e.t)), el('p', '', `${d.name} ${text(e)}.`)));
     return out;

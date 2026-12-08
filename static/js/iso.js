@@ -19,8 +19,10 @@ export function line(g, pts, stroke, width = 1) {
   for (let i = 2; i < pts.length; i += 2) g.lineTo(pts[i], pts[i + 1]);
   g.strokeStyle = stroke; g.lineWidth = width; g.lineCap = 'round'; g.lineJoin = 'round'; g.stroke();
 }
-export function shade(hex, by) {      // a colour made lighter (by > 0) or darker (by < 0)
-  const n = parseInt(hex.slice(1), 16), f = c => Math.max(0, Math.min(255, Math.round(c + (by > 0 ? (255 - c) * by : c * by))));
+export function shade(hex, by) {      // a colour made lighter (by > 0) or darker (by < 0): '#rrggbb', or 'rgb(r,g,b)' (a colour shaded already)
+  const f = c => Math.max(0, Math.min(255, Math.round(c + (by > 0 ? (255 - c) * by : c * by))));
+  if (hex[0] !== '#') { const [r, g, b] = (hex.match(/\d+(\.\d+)?/g) || [0, 0, 0]).map(Number); return `rgb(${f(r)},${f(g)},${f(b)})`; }
+  const n = parseInt(hex.slice(1), 16);
   return `rgb(${f(n >> 16)},${f((n >> 8) & 255)},${f(n & 255)})`;
 }
 
@@ -60,6 +62,23 @@ export function kit(g, sx, sy) {
         quad([P(-A, B * low, h - drop + rise * (1 - low)), P(A, B * low, h - drop + rise * (1 - low)), P(A, 0, h + rise + 1), P(-A, 0, h + rise + 1)], `rgba(243,246,250,${al})`);
         line(g, [...P(-A, 0, h + rise + 1), ...P(A, 0, h + rise + 1)], `rgba(255,255,255,${al})`, 2);
       }
+    },
+    /* The same roof turned (8.4): its ridge runs along y, so the gable end is on the left wall and the big slope faces right. */
+    gableY(a, b, h, rise, c, over = 0.05, part = 1, snow = 0) {
+      const A = a + over, B = b + over, drop = rise * over / a, v1 = -B + 2 * B * part;
+      quad([P(-A, -B, h - drop), P(-A, v1, h - drop), P(0, v1, h + rise), P(0, -B, h + rise)], shade(c, -0.3));      // the far slope
+      if (part >= 1) quad([P(-a, b, h), P(a, b, h), P(0, b, h + rise)], shade(c, -0.42));                           // under the roof at the gable end
+      quad([P(A, -B, h - drop), P(A, v1, h - drop), P(0, v1, h + rise), P(0, -B, h + rise)], shade(c, -0.08));      // the slope that faces us
+      line(g, [...P(0, -B, h + rise), ...P(0, v1, h + rise)], shade(c, -0.35), 1.5);
+      if (snow > 0.15 && part >= 1) {
+        const al = Math.min(0.94, snow * 1.1), low = 0.86;
+        quad([P(A * low, -B, h - drop + rise * (1 - low)), P(A * low, B, h - drop + rise * (1 - low)), P(0, B, h + rise + 1), P(0, -B, h + rise + 1)], `rgba(243,246,250,${al})`);
+        line(g, [...P(0, -B, h + rise + 1), ...P(0, B, h + rise + 1)], `rgba(255,255,255,${al})`, 2);
+      }
+    },
+    raftersY(a, b, h, rise, c) {
+      for (let i = 0; i <= 4; i++) { const v = -b + 2 * b * i / 4; line(g, [...P(a, v, h), ...P(0, v, h + rise), ...P(-a, v, h)], c, 1.6); }
+      line(g, [...P(0, -b, h + rise), ...P(0, b, h + rise)], c, 2);
     },
     /* The bare timbers of that roof, before it is covered. */
     rafters(a, b, h, rise, c) {

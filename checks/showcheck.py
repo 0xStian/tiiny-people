@@ -19,7 +19,7 @@ shutil.rmtree(data, ignore_errors=True); os.makedirs(data, exist_ok=True)
 
 def prepare():
     """Lanternfield on the afternoon of its third day: a village of ten with beds for all, a full store and a meeting place."""
-    rules = host.rules_for({"bots": 10, "season": "summer", "weather": "none", "wolves": "none"})
+    rules = host.rules_for({"classic": True, "bots": 10, "season": "summer", "weather": "none", "wolves": "none"})
     rec, state = record.Record.create(os.path.join(data, "lanternfield.db"), 5, rules, "Lanternfield")
     t = state["tick"] = 2 * rules["day"] + 15 * 60 + 30
     state["age"] = 1

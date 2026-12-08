@@ -117,6 +117,26 @@ export function openSettings() {
   const keen = toggle('sharp', 'Always sharp', 'never make the picture of fewer pixels, even where the browser cannot keep up');
   keen.querySelector('button').addEventListener('click', () => { sharp.auto = !prefs.sharp; if (prefs.sharp) sharp.at = 0; });
   card.body.append(el('h3', '', 'How it runs'), runLine, keen);
+  if (full && A.S.tiiny.painter) {         // a painting at the end of each season (on the Tiiny's picture model), or only when asked for
+    const mark = b => { b.className = 'btn' + (A.S.paint ? ' on' : ''); b.replaceChildren(icon(A.S.paint ? 'check' : 'close', 15), A.S.paint ? 'On' : 'Off'); };
+    const b = el('button', 'btn'); b.type = 'button'; b.id = 'paintings'; mark(b); b.disabled = onlooker();
+    b.onclick = async () => { b.disabled = true; const r = await post('/api/settings', {paint: !A.S.paint}).catch(() => ({error: 'The town could not be reached.'})); if (!r.error) A.S.paint = r.paint; b.disabled = false; mark(b); };
+    card.body.append(el('h3', '', 'Paintings'), el('div', 'house', el('div', 'what', 'Each season', el('small', '', `one of them paints the town when a season ends, with ${A.S.tiiny.painter.split('/').pop()}`)), b),
+      el('p', 'tiny', 'The town stands still for the twenty seconds or so a painting takes, and the picture model is given back afterwards. A painting can also be asked for on the Ours tab of the town’s card.'));
+  }
+  if (A.W.hard != null) {                  // hard times: fevers and calamities, for this town, from now on
+    const row = el('div', 'sortby hardness'), say = el('p', 'tiny');
+    const words = {none: 'None: no fevers, no calamities.', some: 'Some: now and then a fever, and in about every second season a flood, a fire, a drought or a blizzard, announced a day ahead.',
+      many: 'Many: fevers more often, and a calamity in nearly every season.'};
+    const show = () => { for (const b of row.querySelectorAll('button')) b.className = 'btn small' + (b.dataset.hard === (A.W.hard || 'none') ? ' on' : ''); say.textContent = words[A.W.hard || 'none'] + (A.W.hard && A.W.hard !== 'none' ? ' Whoever falls ill is seen through with rest, company and a remedy; the old and the hungry can die of a fever.' : ''); };
+    for (const [key, label] of [['none', 'None'], ['some', 'Some'], ['many', 'Many']]) {
+      const b = el('button', 'btn small', label); b.type = 'button'; b.dataset.hard = key; b.disabled = onlooker() || !A.live;
+      b.onclick = async () => { b.disabled = true; const r = await post('/api/hard', {hard: key}).catch(() => ({error: 'The town could not be reached.'})); b.disabled = false; if (!r.error) { A.W.hard = r.hard; show(); } else say.textContent = r.error; };
+      row.append(b);
+    }
+    show();
+    card.body.append(el('h3', '', 'Hard times'), row, say, el('p', 'tiny', onlooker() ? 'Changed on the computer that runs the town.' : 'For this town, from now on. What has begun runs its course.'));
+  }
   card.body.append(
     el('h3', '', 'This world'), el('p', 'muted', `“${A.W.name}”, grown from seed ${A.W.seed}. Its file is ${A.W.file_mb} MB.`),
     el('h3', '', 'Looking around'), el('p', 'muted', 'Drag to move, scroll or pinch to zoom. Click an inhabitant to follow her or him, a building to read about it. Drag the ribbon at the bottom to go back in time.'),

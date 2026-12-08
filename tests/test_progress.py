@@ -39,7 +39,7 @@ class Stages(unittest.TestCase):
         s, rules = world(7)
         d = tree(s, rules)
         self.assertEqual([(x["name"], x["state"], x.get("now", False), x.get("t")) for x in d["stages"]],
-                         [("camp", "done", True, 360), ("village", "next", False, None), ("town", "later", False, None), ("city", "later", False, None)])
+                         [("camp", "done", True, 360), ("village", "next", False, None), ("town", "later", False, None), ("city", "later", False, None), ("great city", "later", False, None)])
         self.assertEqual(d["stages"][1]["asks"], ["4 inhabitants", "5 things built", "a shelter", "a store", "a field"])
         self.assertEqual(d["stages"][3]["asks"], ["18 inhabitants", "22 things built", "a smithy", "a closed wall round it"])
         self.assertEqual(d["next"], {"name": "village", "a": "a village", "people": [10, 4], "stands": [0, 5],
@@ -61,7 +61,11 @@ class Stages(unittest.TestCase):
         self.assertEqual((n["trade:wood"]["state"], n["trade:wood"]["text"]), ("open", "nobody is practised at it yet"))
         self.assertEqual((n["trade:smith"]["state"], n["trade:smith"]["needs"], n["trade:weave"]["needs"]), ("locked", ["a smithy"], ["a weaver's hut"]))
         self.assertEqual((d["done"], d["of"]), (sum(1 for x in n.values() if x["state"] == "done"), len(n)))
-        self.assertEqual([b["key"] for b in d["branches"]], ["homes", "food", "making", "works", "together", "land", "trades"])
+        self.assertEqual([b["key"] for b in d["branches"]], ["homes", "food", "making", "works", "together", "sky", "kin", "ours", "land", "trades"])      # (and "hard" where times are hard)
+        # whoever watches: nothing has been done to the town yet, so nobody believes, asks or builds a shrine
+        self.assertEqual([(n[k]["state"], n[k].get("needs", [])) for k in ("deeds", "believers", "wishes", "granted", "shrine", "name")],
+                         [("open", []), ("locked", ["something nobody can explain"]), ("locked", ["someone to believe"]), ("locked", ["a wish spoken aloud"]),
+                          ("locked", ["to be a village", "half of the town to believe"]), ("locked", ["half of the town to believe"])])
 
     def test_the_stage_it_is_at_and_what_the_next_one_still_asks_for(self):
         s, rules = world(7)
@@ -70,16 +74,29 @@ class Stages(unittest.TestCase):
             stands(s, kind, (3 * i - 6, 4))
         d = tree(s, rules, [{"t": 2000, "k": "age", "age": 1, "name": "village", "people": 10, "stands": 5}])
         self.assertEqual([(x["name"], x["state"], x.get("now", False), x.get("t")) for x in d["stages"]],
-                         [("camp", "done", False, 360), ("village", "done", True, 2000), ("town", "next", False, None), ("city", "later", False, None)])
+                         [("camp", "done", False, 360), ("village", "done", True, 2000), ("town", "next", False, None), ("city", "later", False, None), ("great city", "later", False, None)])
         self.assertEqual((d["next"]["name"], d["next"]["people"], d["next"]["stands"]), ("town", [10, 12], [5, 12]))
         self.assertEqual(d["next"]["has"], [{"name": "a workshop", "done": True}, {"name": "a well", "done": True}, {"name": "a meeting place", "done": False}, {"name": "a weaver's hut", "done": False}])
         n = nodes(d)
         self.assertEqual((n["house"]["state"], n["weaver"]["state"], n["paved"]["state"], n["kiln"]["state"]), ("open", "open", "open", "open"))
         self.assertEqual(n["smithy"]["needs"], ["a kiln"])
-        # a city: nothing comes after it
+        # a city: after it comes the great city (7.1), which asks for more of everything, a great work and a speaker
         s["age"], s["tick"] = 3, 70 * DAY
-        d = tree(s, rules, [{"t": 2000, "k": "age", "age": 1, "name": "village"}, {"t": 30000, "k": "age", "age": 2, "name": "town"}, {"t": 99000, "k": "age", "age": 3, "name": "city"}])
-        self.assertEqual(([x["state"] for x in d["stages"]], d["stages"][3]["now"], d["stages"][3]["t"], d["next"]), (["done"] * 4, True, 99000, None))
+        ages = [{"t": 2000, "k": "age", "age": 1, "name": "village"}, {"t": 30000, "k": "age", "age": 2, "name": "town"}, {"t": 99000, "k": "age", "age": 3, "name": "city"}]
+        d = tree(s, rules, ages)
+        self.assertEqual(([x["state"] for x in d["stages"]], d["stages"][3]["now"], d["stages"][3]["t"]), (["done"] * 4 + ["next"], True, 99000))
+        self.assertEqual((d["stages"][4]["asks"], d["next"]["name"], d["next"]["has"]), (["24 inhabitants", "30 things built", "a great work", "a speaker"], "great city",
+                                                                                         [{"name": "a great work", "done": False}, {"name": "a speaker", "done": False}]))
+        s["offices"] = {"speaker": {"bot": "b2", "t": 0, "until": 10 ** 9}}
+        self.assertEqual(tree(s, rules, ages)["next"]["has"], [{"name": "a great work", "done": False}, {"name": "a speaker", "done": True}])
+        # a great city: nothing comes after it; and in a world that knows no such stage, nothing comes after a city
+        s["age"] = 4
+        d = tree(s, rules, ages + [{"t": 100000, "k": "age", "age": 4, "name": "great city"}])
+        self.assertEqual(([x["state"] for x in d["stages"]], d["stages"][4]["now"], d["next"]), (["done"] * 5, True, None))
+        s["age"] = 3
+        del rules["greater"]
+        d = tree(s, rules, ages)
+        self.assertEqual(([x["state"] for x in d["stages"]], d["next"]), (["done"] * 4, None))
 
 
 class Branches(unittest.TestCase):
@@ -249,7 +266,7 @@ class OlderWorlds(unittest.TestCase):
         """A world from before houses, ages, things made and the places out on the land: no stage line, no branch
         for what it does not have; and a world that was given them later has them from that moment on."""
         s, rules = world(7)
-        for key in ("ages", "houses", "wall", "bridges", "make", "tiers", "clothes", "skills", "marks", "outposts", "flocks", "wolves", "laws", "titles", "dog", "dreams", "feasts", "strangers", "trader", "pairs"):
+        for key in ("ages", "houses", "wall", "bridges", "make", "tiers", "clothes", "skills", "marks", "outposts", "flocks", "wolves", "laws", "titles", "dog", "dreams", "feasts", "strangers", "trader", "pairs", "watcher", "works", "greater", "offices", "kin", "hard", "ills", "calamities", "culture"):
             rules.pop(key, None)
         rules["trails"] = None
         s.pop("marks", None)
@@ -265,7 +282,7 @@ class OlderWorlds(unittest.TestCase):
         self.assertEqual((d["stages"], "house" in nodes(d), "bynames" in nodes(d)), ([], False, True))
         s["tick"] = 4 * DAY
         d = tree(s, rules)
-        self.assertEqual((len(d["stages"]), "house" in nodes(d)), (4, True))
+        self.assertEqual((len(d["stages"]), "house" in nodes(d)), (5, True))
 
 
 class Recorded(unittest.TestCase):

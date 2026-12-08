@@ -24,7 +24,7 @@ if busy or pending:
     sys.exit("the Tiiny is in use: not now")
 data = f"{out}/tw"
 shutil.rmtree(data, ignore_errors=True); os.makedirs(data)
-rules = host.rules_for({"bots": 10, "season": "autumn"})
+rules = host.rules_for({"classic": True, "bots": 10, "season": "autumn"})
 rules["feasts"]["peace"] = 0.0                                  # (the grudge is to come before the assembly, not to be let go at the feast)
 rec, state = record.Record.create(f"{data}/harvest.db", 21, rules, "Harvest")
 day, cx, cy = rules["day"], *state["center"]

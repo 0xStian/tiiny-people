@@ -10,6 +10,7 @@ that name. The device keeps its counts under a name for good, so what it counted
 from __future__ import annotations
 
 import base64
+import binascii
 import http.client
 import json
 import os
@@ -32,6 +33,21 @@ class Unavailable(Exception):
     def __init__(self, text, kind="error"):
         super().__init__(text)
         self.kind = kind
+
+
+def picture_of(data: bytes) -> bytes:
+    """The picture in what a picture model sent: the bytes themselves (PNG, JPEG, WebP), or base64 in JSON
+    ({"data": [{"b64_json": …}]} and the like); b"" when there is none."""
+    if data[:8] == b"\x89PNG\r\n\x1a\n" or data[:3] == b"\xff\xd8\xff" or (data[:4] == b"RIFF" and data[8:12] == b"WEBP"):
+        return data
+    try:
+        j = json.loads(data)
+        item = (j.get("data") or [{}])[0] if isinstance(j.get("data"), list) else j
+        b = item.get("b64_json") or item.get("image") or item.get("b64") or ""
+        pic = base64.b64decode(str(b).split(",", 1)[-1]) if b else b""
+    except (ValueError, AttributeError, TypeError, binascii.Error):
+        return b""
+    return pic if pic[:8] == b"\x89PNG\r\n\x1a\n" or pic[:3] == b"\xff\xd8\xff" or pic[:4] == b"RIFF" else b""
 
 
 class Device:
@@ -267,6 +283,22 @@ class Device:
         self.ok("POST", f"/api/v1/models/{urllib.parse.quote(model, safe='/')}/stop", timeout=60)
 
     # -- asking ------------------------------------------------------------------------------------------------------
+    def paint(self, model, prompt: str, width: int, height: int, timeout=300) -> bytes:
+        """A picture made by a picture model (a "Text-to-Image" one), as the bytes the Tiiny sends (a PNG). Raises
+        Unavailable when no picture comes back. (Measured on a Tiiny with Z-Image-Turbo: 576x384 in about 8 s, a
+        PNG of about 500 KB; from 640x432 up, 43 s and more.)"""
+        status, data = self.call("POST", "/v1/image/generate", {"model": model, "prompt": prompt, "width": int(width), "height": int(height), "app_id": APP}, timeout, raw=True)
+        if not 200 <= status < 300:
+            try:
+                answer = json.loads(data)
+            except ValueError:
+                answer = None
+            self._refused(status, answer)
+        pic = picture_of(data)
+        if not pic:
+            raise Unavailable("The Tiiny's picture model sent no picture.")
+        return pic
+
     def decide(self, model, state: str, questions: dict, timeout=60) -> dict:
         """Ask a decision model. `questions` is {id: {"type": "choice", "instructions", "criteria": {label: text}}} or
         {id: {"type": "noul", "instructions"}} (yes or no). Returns {id: {label: probability}}; a yes/no question gives

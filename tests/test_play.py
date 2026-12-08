@@ -142,7 +142,7 @@ class OlderWorlds(unittest.TestCase):
         self.assertEqual(cmd(s, rules, bot=a, intent="go", spot=list(s["bots"][a]["pos"]))[0]["k"], "refused")
         s["tick"] += 100
         self.assertEqual(cmd(s, rules, play=a)[0]["what"], "begun")
-        self.assertEqual((engine.ENGINE, record.ADDED[24], rules["play"]["go"]), (24, ("play",), 10))
+        self.assertEqual((engine.ENGINE >= 24, record.ADDED[24], rules["play"]["go"]), (True, ("play",), 10))
 
     def test_the_past_plays_the_same(self):
         """Taking, pointing and handing back are commands like a model's: played again from the same start they give the same world."""

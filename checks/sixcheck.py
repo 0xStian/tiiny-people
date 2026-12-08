@@ -17,7 +17,7 @@ out = sys.argv[1]; PORT = 18830
 os.makedirs(out, exist_ok=True)
 data = f"{out}/hearthside"
 shutil.rmtree(data, ignore_errors=True); os.makedirs(data, exist_ok=True)
-rules = host.rules_for({"bots": 10, "season": "summer", "weather": "none", "wolves": "none"})
+rules = host.rules_for({"classic": True, "bots": 10, "season": "summer", "weather": "none", "wolves": "none"})
 rec, s = record.Record.create(os.path.join(data, "town.db"), 7, rules, "Hearthside")
 rec.set_setting("minds", "tiiny"); rec.set_setting("pace", 0.25); rec.set_setting("quick", False); rec.set_setting("voices", True)
 N = {k: b["name"] for k, b in s["bots"].items()}

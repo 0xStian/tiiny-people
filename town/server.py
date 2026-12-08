@@ -48,9 +48,12 @@ UNHURRIED, BRISK = 2.0, 0.5 # the two paces of a town that chooses its own speed
 WAIT, LOOK = 5.0, 15.0
 GONE, IDLE = 20.0, 90.0      # seconds: the page of whoever leads an inhabitant has not asked for so long (it is closed); they have chosen nothing for so long while it stands idle
 BUDGETS = (5000, 200000)    # the least and the most tokens an hour a viewer may let the chat model write for the town
-NEWS = ("born", "died", "site", "built", "say", "day", "custom", "named", "abandoned", "plan", "chronicle", "greet", "declined", "storm", "bond", "sky", "note", "bell", "assembly", "dispersed", "made", "gave", "broke", "skilled", "wornout", "age", "paved",
+NEWS = ("ambition", "founded", "tale", "born", "died", "site", "built", "say", "day", "custom", "named", "abandoned", "plan", "chronicle", "greet", "declined", "storm", "bond", "sky", "note", "bell", "assembly", "dispersed", "made", "gave", "broke", "skilled", "wornout", "age", "paved",
         "raising", "raised", "moved", "heir", "wall", "dream", "pair", "catch", "feast", "funeral",
-        "wolves", "bitten", "raid", "taken", "herded", "lambs", "guest", "trade", "joined", "turned", "discovered", "sighted", "titled", "dog", "vision")      # what the page hears of as it happens
+        "wolves", "bitten", "raid", "taken", "herded", "lambs", "guest", "trade", "joined", "turned", "discovered", "sighted", "relic", "titled", "dog", "vision",
+        "deed", "wish", "granted", "unanswered", "elected", "work",
+        "ill", "recovered", "tended", "omen", "calamity", "over", "burnt", "doused", "mended", "wed", "promised", "of_age", "taught", "founders", "hard",
+        "verse", "painted", "year_named")      # what the page hears of as it happens
 try:
     VERSION = json.loads((STATIC / "version.json").read_text())["version"]      # read once: the page compares it with the file as it is now
 except (OSError, ValueError, KeyError):
@@ -139,6 +142,7 @@ def frame(state, rules, nodes=False, mind=None) -> dict:
     hues = {k: b["hue"] for k, b in state["bots"].items()}
     hues.update({k: g.get("hue", 0) for k, g in state["gone"].items()})
     known = {who: work for work, who in engine.trades(state, rules).items()}      # whom the town knows for which work (its home shows it)
+    held = {v["bot"]: k for k, v in (state.get("offices") or {}).items() if engine.holder(state, rules, k)} if engine.offices(state, rules) else {}      # who holds which office
     def seen(b):                       # an inhabitant, or a guest, as the page draws it
         task, said = b["task"], b["said"]
         to = task["path"][-1] if task and task["path"] else task.get("site") if task and task["kind"] == "found" else None
@@ -159,14 +163,32 @@ def frame(state, rules, nodes=False, mind=None) -> dict:
             one["trade"] = known[b["id"]]
         if task and task["kind"] == "explore" and task.get("spot"):       # off to where nobody has looked around yet
             one["far"] = True
+        if task and task["kind"] == "lost":                              # (something happens every day) a child lost in the forest, or found and on its way home
+            one["lost"] = "home" if task.get("home") else "astray"
         if b.get("tools"):             # its tools, by what they are made of: the page draws the one for what it is doing
             one["tools"] = {k: v[0] for k, v in b["tools"].items()}
         if b.get("wear"):              # what it wears, each in its colour
             one["wear"] = engine.wears(b)
         if b.get("pair") in state["bots"]:
             one["pair"] = b["pair"]
+        if b.get("ambition") and engine.lives.part(state, rules):       # (lives of their own) what it has set its heart on, and how far that has come
+            share, where = engine.lives.progress(state, rules, b)
+            one["ambition"] = {"kind": b["ambition"]["kind"], "text": b["ambition"]["text"], "p": round(share, 2), "where": where, "t": b["ambition"]["t"],
+                               **({"words": b["ambition"]["words"]} if b["ambition"].get("words") else {}), **({"work": b["ambition"]["work"]} if b["ambition"].get("work") else {})}
+        if b.get("ambitions_done"):
+            one["done"] = [{"kind": d["kind"], "text": d["text"], "t": d["t"], **({"work": d["work"]} if d.get("work") else {})} for d in b["ambitions_done"][-6:]]
         if b.get("came_true") is not None:
             one["came_true"] = b["came_true"]
+        if task and task["kind"] == "wish" and not task["path"]:       # it stands and asks whoever watches for something
+            one["asks"] = task["arg"]
+        if b["id"] in held:            # the town chose it for an office: its name shows it
+            one["office"] = held[b["id"]]
+        if b.get("ill"):               # a fever: the page draws it pale, under a blanket when it lies down
+            one["ill"] = round(max(0.0, b["ill"]["left"]) / max(1, (rules.get("ills") or {}).get("course", 1)), 2)
+        if task and task["kind"] == "tend":
+            one["tends"] = task["arg"]
+        if task and task["kind"] == "douse":
+            one["douses"] = task["arg"]
         if task and task["kind"] == "make":
             one["at"] = task.get("at")
         if task and task["kind"] == "herd":
@@ -186,10 +208,27 @@ def frame(state, rules, nodes=False, mind=None) -> dict:
                           "grow": round(min(1.0, b.get("grown", 0) / rules["buildings"]["field"]["grow"]), 2) if b["kind"] == "field" and b.get("planted") is not None else 0,
                           "need": engine.lacking(b) if not b["done"] else None, "by": b.get("by"), "hue": hues.get(b.get("by"), 40), "since": b.get("since", 0),
                           **({"stands": b.get("touched", b.get("since", 0))} if b["done"] else {}),         # since when it stands: the last hand was laid on it then
-                          "goods": b.get("goods"), "crop": b.get("crop", 0)} for b in (state["buildings"][k] for k in sorted(state["buildings"]))]}
+                          "goods": b.get("goods"), "crop": b.get("crop", 0),
+                          **({"fire": round(max(0.0, b["fire"]["heat"]) / 100, 2), "burnt": round(b["fire"]["burnt"] / 100, 2)} if b.get("fire") else {}),
+                          **({"scorched": b["scorched"]} if b.get("scorched") is not None else {}),
+                          **({"mice": b["mice"]} if b.get("mice") else {}),
+                          **({"mend": {"p": round(min(1.0, b["up"]["progress"] / b["up"]["work"]), 2), "need": engine.lacking(b)}} if (b.get("up") or {}).get("mend") else {})}
+                         for b in (state["buildings"][k] for k in sorted(state["buildings"]))]}
+    if state.get("land"):              # a world of 8.0: its middle is where the founders chose (until they have, where they stand), and while they
+        out["center"] = state["center"]        # stand at the edge of the land, the places they may choose
+        if state.get("arriving"):
+            a = state["arriving"]
+            out["arriving"] = {"from": a["from"], "sites": [{"n": i + 1, "x": q["pos"][0], "y": q["pos"][1], "why": q["why"]} for i, q in enumerate(a["sites"])]}
     for b, shown in zip((state["buildings"][k] for k in sorted(state["buildings"])), out["buildings"]):
         if b["kind"] == "bridge":      # from its foot across the water: the tiles it spans, and what it takes in all
             shown.update(span=b.get("span") or [], cost={r: n * len(b.get("span") or [1]) for r, n in (rules.get("bridges") or rules["buildings"]["bridge"])["cost"].items()})
+        elif (rules["buildings"].get(b["kind"]) or {}).get("great"):       # a great work: how many of its stages stand, and whether the next one is rising
+            shown.update(level=b.get("level", 1) if b["done"] else 0, of=len((rules.get("works") or {}).get("stages") or [1]))
+            if b.get("up"):
+                shown["up"] = {"level": b["up"]["level"], "p": round(min(1.0, b["up"]["progress"] / b["up"]["work"]), 2), "need": engine.lacking(b), "hue": hues.get(b["up"].get("by"), 40)}
+        elif engine.lives.own_work(rules, b["kind"]):      # (lives of their own) somebody's work: whose it is (whoever made it, gone or not), and for whom a cairn stands
+            shown.update(owners=list(b.get("owners") or ()), maker=engine.lives.name_of(state, rules, b).rpartition("'s ")[0] if b["kind"] != "cairn" else "",
+                         **({"for": (state["gone"].get(b["for"]) or state["bots"].get(b["for"]) or {}).get("name", "")} if b.get("for") else {}))
         elif b["kind"] == "house":     # whose it is, how fine it is, and whether it is being raised
             shown.update(level=b.get("level", 1), owners=[o for o in b.get("owners") or () if o in state["bots"]])
             if b.get("up"):
@@ -217,6 +256,9 @@ def frame(state, rules, nodes=False, mind=None) -> dict:
             out["beasts"].append(one)
         if engine.wolves_about(state):
             out["wolves"] = True
+    told = engine.tales.frame(state, rules)
+    if told:                           # (something happens every day) what is going on, where; what the town keeps of it (a star-stone by the fire)
+        out["tales"] = told
     wall = state.get("wall")
     if wall:                           # the parts of the wall that are being built just now, and how far each is (the wall itself comes with the land)
         out["walling"] = [[i, round(min(1.0, q["progress"] / q["work"]), 2), {r: n for r, n in q["need"].items() if n > 0}] for i, q in enumerate(wall["parts"]) if q.get("begun") and not q["done"]]
@@ -224,23 +266,30 @@ def frame(state, rules, nodes=False, mind=None) -> dict:
         out["came"] = came
     if engine.since(rules, "visions", t) and state.get("visioned") == t // rules["day"]:
         out["dreamt"] = True               # a dream has been sent today: the next one tomorrow
+    watch = engine.shown(state, rules)
+    if watch:                          # whoever watches: the deeds left today, the gift by the fire, the sign in the sky, the wishes that wait
+        out["watch"] = watch
     quiet = engine.no_work(state, rules)
     if quiet:                          # a custom has laid the work down: "rest" (the day of rest), "dark" (after dark)
         out["quiet"] = quiet
     look = {c["key"]: c["colour"] or 1 for c in engine.kept_customs(state, rules) if c["look"]}
     if look:                           # what the town has agreed on about its looks: doors of one colour, a lantern at every door, flowers at every window, a flag
         out["laws"] = look
+    c = engine.calamity(state, rules)
+    if c:                              # what the sky said is coming (from the omen on), or what is upon the town: a flood over the shore, a drought, a blizzard
+        out["calamity"] = dict({"kind": c["kind"], "warn": c["warn"], "at": c["at"], "until": c["until"], "upon": c["at"] <= t < c["until"]}, **({"building": c["building"]} if c.get("building") else {}))
     meet = state.get("assembly")
     if meet:                           # the town is called together: where, whether it has begun, and how the count went
         out["meet"] = dict({"t": meet["t"], "x": meet["pos"][0], "y": meet["pos"][1], "site": meet["site"], "open": meet["open"], "votes": meet.get("votes") or {}},
                            **({"custom": meet["custom"]} if meet.get("custom") else {}), **({"kind": meet["kind"], "name": meet.get("name") or ", ".join(meet.get("names") or [])} if meet.get("kind") else {}),
-                           **({"dispute": meet["dispute"]} if meet.get("dispute") else {}))
+                           **({"dispute": meet["dispute"]} if meet.get("dispute") else {}), **({"wedding": meet["wedding"]} if meet.get("wedding") else {}))
     if nodes:
-        out["nodes"] = [[int(k.split(",")[0]), int(k.split(",")[1]), n["kind"], n["stock"]] for k, n in state["nodes"].items()]
+        out["nodes"] = [[int(k.split(",")[0]), int(k.split(",")[1]), n["kind"], n["stock"]] + (["fallen"] if n.get("fallen") else ["blight"] if n.get("blight") else []) for k, n in state["nodes"].items()]      # (a tree the storm felled, a bush with the blight on it)
         out["ways"] = engine.worn(state, rules)       # trails worn into the land, and paved paths: [x, y, 1 | 2 | 3]
         out["graves"] = [[g["pos"][0], g["pos"][1], g["id"], g["name"], g.get("hue", 0)] for g in state.get("graves") or []]      # a stone for each of the dead
         if engine.since(rules, "marks", t):        # the places out on the land that someone has found (of the others the page is told nothing)
-            out["places"] = [{"id": m["id"], "kind": m["kind"], "x": m["pos"][0], "y": m["pos"][1], "name": m.get("name", ""), "by": m["found"]["by"], "t": m["found"]["t"]} for m in engine.found_places(state)]
+            out["places"] = [dict({"id": m["id"], "kind": m["kind"], "x": m["pos"][0], "y": m["pos"][1], "name": m.get("name", ""), "by": m["found"]["by"], "t": m["found"]["t"]},
+                                  **({"face": m["face"]} if m.get("face") else {})) for m in engine.found_places(state)]      # (a waterfall, a cave's mouth, a pond: which side it faces)
             seen = state.get("seen") or {}
             out["seen"] = [[bx, by] for bx, by, _ in engine._blocks(state, rules) if f"{bx},{by}" in seen]
         if wall:                       # the town's wall as it is planned: every part with its tiles, and which of them stand
@@ -269,6 +318,10 @@ def bot_card(state, rules, bid) -> dict:
             "sex": b.get("sex", ""), "about": botlib.describe(b), "bio": b.get("bio", ""), "quirk": botlib.quirk(b), "likes": b.get("likes", ""),
             "speech": botlib.speech(b), "dream": botlib.dream(b), "pair": who([b["pair"]])[0] if b.get("pair") in state["bots"] else None,
             "dream_far": list(engine.dream_of(state, rules, b)) if engine.since(rules, "dreams", t) and not b.get("guest") else None, "came_true": b.get("came_true"),
+            **({"ambition": dict({k: b["ambition"][k] for k in ("kind", "text", "t", "words", "work") if b["ambition"].get(k) is not None},
+                                 far=list(engine.lives.progress(state, rules, b)))} if b.get("ambition") and engine.lives.part(state, rules) else {}),
+            **({"ambitions_done": [{"kind": x["kind"], "text": x["text"], "t": x["t"], **({"work": x["work"], "name": (state["buildings"].get(x["work"]) or {}).get("name", "")} if x.get("work") else {})}
+                                   for x in b["ambitions_done"]]} if b.get("ambitions_done") else {}),
             # someone from elsewhere: what it is to the town, what it brought; and for one who was taken in, when it came and where from
             "guest": b.get("guest", ""), "visits": b.get("visits", 0), "swap": b.get("swap"), "news": engine.news_of(b) if b.get("guest") == "trader" else "",
             "came": b.get("came"), "past": engine.past_of(state, rules, b) if b.get("past") else "", "heard": b.get("heard") if b.get("heard") and t - b["heard"][1] < 2 * rules["day"] else None,
@@ -287,6 +340,13 @@ def bot_card(state, rules, bid) -> dict:
             "task": b["task"] and {"kind": b["task"]["kind"], "arg": b["task"]["arg"], "moving": bool(b["task"]["path"])},
             "dog": (lambda q: {"id": q["id"], "name": q.get("name", "")} if q else None)(engine.dog_of(state, b) if engine.since(rules, "dog", t) else None),
             "title": b.get("title", ""), "vision": b["vision"][0] if b.get("vision") else "",
+            "believes": engine.believes(state, rules, b) if not b.get("guest") and botlib.stage(b, t, rules) != "child" else "", "belief": round(engine.belief(b), 2),
+            "watcher": engine.watcher_name(state),
+            "office": (lambda key: dict(rules["offices"]["kinds"][key], key=key, t=state["offices"][key]["t"], until=state["offices"][key]["until"]) if key else None)(engine.office_of(state, rules, bid)),
+            "ill": {"t": b["ill"]["t"], "why": b["ill"]["why"], "left": round(max(0.0, b["ill"]["left"]) / max(1, rules["ills"]["course"]), 2), "remedy": bool(b["ill"].get("remedy")),
+                    "other": b["ill"].get("from", ""), "by": who([k for k in b["ill"].get("by", []) if k in state["bots"]])} if b.get("ill") and rules.get("ills") else None,
+            "well": b.get("well"), "trade": {"work": b["trade"], "name": rules["skills"]["trades"].get(b["trade"], b["trade"])} if b.get("trade") else None,
+            "promised": (lambda w: who([w["b"] if w["a"] == bid else w["a"]])[0] if w and bid in (w["a"], w["b"]) else None)(engine.wedding_due(state, rules)),
             "goal": b.get("goal", ""), "parents": who(b["parents"]), "children": who(kids), "hue": b["hue"], "shape": b["shape"], "look": b.get("look"),
             "bonds": sorted(({"id": o, "name": names.get(o, o), "k": v["k"], "l": v["l"], "word": engine.knows(b, o), "here": o in state["bots"], "sore": engine.sore(b, o)}
                              for o, v in b["bonds"].items() if v["k"] >= 0.05 or engine.sore(b, o)), key=lambda x: (-x["l"], x["id"]))[:14]}
@@ -532,6 +592,44 @@ class Handler(BaseHTTPRequestHandler):
                 live.extra.append({"bot": bid, "vision": text})
             live.wake.set()
             return self.send_json({"ok": True})
+        if path in ("/api/deed", "/api/grant"):      # whoever watches does something to the town (rain, a clear sky, a gift by the fire, a sign), or answers a wish
+            with live.lock:                          # with the deed it asked for: one a world day; it enters the world as a command like any other
+                s = live.state
+                if path == "/api/grant":
+                    wish = next((x for x in engine.wishes(s, live.rules) if x["id"] == str(body.get("wish") or "")), None)
+                    if not wish:
+                        return self.send_json({"error": "That wish waits no longer."}, 404)
+                    deed, what = engine.GRANTS[wish["kind"]]
+                    cmd = {"grant": wish["id"]}
+                else:
+                    deed, what = str(body.get("deed") or ""), str(body.get("what") or "")
+                    cmd = dict({"deed": deed}, **({"what": what} if what else {}))
+                why = engine.deed_fits(s, live.rules, deed, what) or ("You have done your deed for today." if sum(1 for c in live.extra if "deed" in c or "grant" in c) >= engine.deeds_left(s, live.rules) else "")
+                if why:
+                    return self.send_json({"error": why}, 409)
+                live.extra.append(cmd)
+            live.wake.set()
+            return self.send_json({"ok": True})
+        if path == "/api/hard":                      # hard times switched on (some or many) or off, for this town, from now on (Settings)
+            want = str(body.get("hard") or "")
+            with live.lock:
+                s = live.state
+                if not engine.since(live.rules, "hard", s["tick"]) or want not in ("none", *live.rules["hard"]):
+                    return self.send_json({"error": "This world knows no hard times."}, 409)
+                if want == (s.get("hard") or "none"):
+                    return self.send_json({"ok": True, "hard": want})
+                live.extra.append({"hard": want})
+            live.wake.set()
+            return self.send_json({"ok": True, "hard": want})
+        if path == "/api/paint":                     # one of them paints the town now (on the Tiiny's picture model: the town stands still for the few seconds it takes)
+            if not live.thoughts:
+                return self.send_json({"error": "Paintings are made on the Tiiny: this town runs without its chat model."}, 409)
+            with live.lock:
+                why = live.thoughts.paint_now(live.state, live.rules)
+            if why:
+                return self.send_json({"error": why}, 409)
+            live.wake.set()
+            return self.send_json({"ok": True})
         if path == "/api/voice/new" and live.thoughts:      # another voice for an inhabitant than the one it has
             bid = str(body.get("bot") or "")
             if bid not in live.state["bots"]:
@@ -560,6 +658,9 @@ class Handler(BaseHTTPRequestHandler):
                 said["voices"] = body["voices"]
                 said["unloaded"] = live.sched.voices(body["voices"])
                 live.record.set_setting("voices", body["voices"])
+            if isinstance(body.get("paint"), bool):       # a painting at the end of each season, or only when asked for
+                live.record.set_setting("paint", body["paint"])
+                said["paint"] = body["paint"]
             if isinstance(body.get("budget"), int) and not isinstance(body.get("budget"), bool):
                 live.sched.budget = said["budget"] = max(BUDGETS[0], min(BUDGETS[1], body["budget"]))
                 live.record.set_setting("budget", said["budget"])
@@ -684,6 +785,8 @@ class Handler(BaseHTTPRequestHandler):
                                        "last": s["tick"], "day": day, "night": r["night"], "seasons": r["seasons"], "season_days": r["season_days"],
                                        "first_season": r.get("first_season", 0), "play": bool(engine.since(r, "play", s["tick"])), "carry": r["carry"], "carry_food": r.get("carry_food", 8), "life": r["life"], "buildings": r["buildings"],
                                        "weather": (r.get("weather") or {}).get("kind", "none"), "wolves": (r.get("wolves") or {}).get("kind", "none"), "block": (r.get("marks") or {}).get("block", 8), "older": bool(getattr(live, "changed_engine", False)), "older_from": getattr(live, "came_from", None),
+                                       "hard": s.get("hard") or "none" if engine.since(r, "hard", s["tick"]) else None,
+                                       "look": engine.look_of(s, r), "founded": s.get("founded"),
                                        **live.status()})
             if url.path == "/api/frame":
                 then = self.at(q)
@@ -730,8 +833,14 @@ class Handler(BaseHTTPRequestHandler):
                 start = int(q["from"]) if q.get("from", "").isdigit() else end - end % day
                 now = int(q["now"]) if q.get("now", "").isdigit() else live.state["tick"]
                 return self.send_json({"from": start, "to": end, "cards": story.cards(live.record, start, end, thoughts=q.get("thoughts") == "1", upto=min(now, live.state["tick"]))})
-            if url.path == "/api/book":
-                return self.send_json(dict(story.book(live.record, live.rules, engine.names(live.state), live.state["tick"]), name=live.state["name"], seed=live.state["seed"]))
+            if url.path == "/api/book":      # (with what the town has made its own: the names of its years, its song, its stone)
+                ours = story.culture(live.record, live.state, live.rules)
+                return self.send_json(dict(story.book(live.record, live.rules, engine.names(live.state), live.state["tick"]), name=live.state["name"], seed=live.state["seed"],
+                                           years={str(y["n"]): y["name"] for y in ours.get("years") or []}, song=ours.get("song") or [], stone=ours.get("stone") or [], day=live.rules["day"]))
+            if url.path == "/api/away":      # (8.3) what happened while whoever looks was away: the headlines, weightiest first, and the chronicle of those days
+                end = self.upto(q)
+                start = max(live.record.first_tick(), int(q["from"])) if q.get("from", "").isdigit() else max(0, end - day)
+                return self.send_json(story.away(live.record, live.state, live.rules, start, end))
             if url.path == "/api/pins":
                 return self.send_json({"pins": story.pins(live.record, live.record.first_tick(), live.state["tick"])})
             if url.path == "/api/place":         # one of the land's places, as the town knows it
@@ -766,6 +875,26 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json({"days": live.record.days(day, int(q["t"]) if q.get("t", "").isdigit() else None)})
             if url.path == "/api/town":      # what the town has agreed on and put by, now or then
                 return self.send_json(story.town(live.record, self.at(q), live.rules))
+            if url.path == "/api/families":  # everyone who has lived here, by generation, with whom each was a pair and whose child each is: now or then
+                return self.send_json(story.families(live.record, self.at(q), live.rules))
+            if url.path == "/api/culture":   # what the town has made its own: its song, its stone, its years, its feasts, its paintings; now or then
+                out = story.culture(live.record, self.at(q), live.rules)
+                if live.thoughts:
+                    st = live.thoughts.status()
+                    out.update(painter=live.thoughts.paints(), painting=st["painting"], paint_why=st["paint_why"])
+                return self.send_json(dict(out, seasons=bool(live.record.setting("paint", True)), writes=bool(live.thoughts)))
+            if url.path == "/api/picture":   # one of the town's paintings, by its number
+                data = live.record.picture(int(q["n"])) if q.get("n", "").isdigit() else b""
+                if not data:
+                    return self.send_json({"error": "There is no such painting."}, 404)
+                self.send_response(200)
+                self.send_header("Content-Type", "image/jpeg" if data[:3] == b"\xff\xd8\xff" else "image/webp" if data[:4] == b"RIFF" else "image/png")
+                self.send_header("Content-Length", str(len(data)))
+                self.send_header("Cache-Control", "private, max-age=86400")
+                self.end_headers()
+                return self.wfile.write(data)
+            if url.path == "/api/sky":       # what the town makes of whoever watches it, what it asks for, and what can be done to it from outside: now or then
+                return self.send_json(story.sky(live.record, self.at(q), live.rules))
             if url.path == "/api/options":   # for whoever leads an inhabitant: what it is at, and what it could do now (the world's own list, the one a model reads)
                 with live.lock:
                     s, bid = live.state, q.get("bot") or engine.led(live.state) or (live.state.get("played") or {}).get("bot", "")
@@ -916,7 +1045,7 @@ class Live:
     def status(self) -> dict:
         out = {"paused": self.paused, "why": self.why, "why_kind": self.kind, "minds": "tiiny" if self.sched else "stand-in", "file_mb": round(self.record.size() / 1e6, 1),
                "seconds_per_tick": self.tempo, "pace": self.pace, "auto": self.auto, "brisk": self.brisk, "quick": self.quick, "passing": self.passing,
-               "hold": self.hold, "voices": bool(self.sched and "voice" in self.sched.roles), "mode": getattr(self, "mode", "decisions" if self.sched and not self.thoughts else "tiiny" if self.sched else "stand-in")}
+               "hold": self.hold, "voices": bool(self.sched and "voice" in self.sched.roles), "paint": bool(self.record.setting("paint", True)), "mode": getattr(self, "mode", "decisions" if self.sched and not self.thoughts else "tiiny" if self.sched else "stand-in")}
         if self.sched:
             out["tiiny"] = self.sched.status()
         if self.thoughts:

@@ -13,7 +13,7 @@ from town import engine, host, record
 def town(data, wid="wildwood", name="Wildwood", seed=3, minute=520, pace=0.3, save=True):
     """Makes the world's file in `data` and returns what a check needs to know of it: {"rules", "state", "t", "pen",
     "fire", "store", "flock": [x, y], "towers": [[x, y]], "ids"}. `minute`: the time of day it stands at."""
-    rules = host.rules_for({"bots": 10, "season": "winter", "weather": "none", "wolves": "bold"})
+    rules = host.rules_for({"classic": True, "bots": 10, "season": "winter", "weather": "none", "wolves": "bold"})
     rules["wolves"]["chance"]["bold"] = 1.0                        # they come tonight
     rules["trader"]["stay"] = 80                                   # (the trader is gone again before the stranger comes)
     rules["strangers"]["every"] = rules["trader"]["every"]         # and both come on this, the fifth day

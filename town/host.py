@@ -17,7 +17,7 @@ import time
 from pathlib import Path
 
 from . import bots as botlib
-from . import engine, mapgen, minds, record, runner, scheduler, server, society, tiiny
+from . import engine, mapgen, minds, places, record, runner, scheduler, server, society, tiiny
 from . import setup as setups
 
 RULES = json.loads((Path(__file__).resolve().parent / "rules.json").read_text())
@@ -90,6 +90,11 @@ def rules_for(spec: dict) -> dict:
     m = spec.get("map") if isinstance(spec.get("map"), dict) else {}
     r["map"] = {"size": _part(m.get("size"), 32, 96, 64), "water": _part(m.get("water"), 0.0, 1.0, 0.5), "forest": _part(m.get("forest"), 0.0, 1.0, 0.5),
                 "rock": _part(m.get("rock"), 0.0, 1.0, 0.5), "shape": m.get("shape") if m.get("shape") in mapgen.SHAPES else "valley"}
+    if r.get("land") and not spec.get("classic"):          # a world made from 8.0 on: land of its own, founders who choose where to settle, a town that grows its own way
+                               # ("classic": a world made the way it was before 8.0, for the checks of what came before; the world maker never asks for it)
+        r["start"]["land"] = True
+        if m.get("climate") in r["land"]["climates"]:
+            r["map"]["climate"] = m["climate"]          # (else the seed chooses one)
     n = r["start"]["bots"] = _part(spec.get("bots"), 2, 16, 10)
     founders = []
     for f in (spec.get("founders") if isinstance(spec.get("founders"), list) else [])[:n]:
@@ -119,6 +124,8 @@ def rules_for(spec: dict) -> dict:
             node["regrow"] = int(node["regrow"] * land["regrow"])
         r["forage"] = round(r["forage"] * land["forage"], 3)
         r["start"]["food_each"] = land["food_each"]
+    if spec.get("hard") in (r.get("hard") or {}):
+        r["start"]["hard"] = spec["hard"]          # hard times: fevers and calamities (see engine.hard); a choice that can be changed later in Settings
     if spec.get("wolves") == "none":
         r.pop("wolves", None)            # a land without wolves
     elif spec.get("wolves") in ("shy", "bold"):
@@ -144,6 +151,9 @@ def preview(spec: dict) -> dict:
     rules, seed = rules_for(spec), seed_of(spec)
     name = engine.clean_name((spec or {}).get("name"), 40) or "A new town"
     state = engine.new_world(seed, rules, name)
+    arriving = state.get("arriving")
+    if arriving and arriving["sites"]:          # (what lies near is what lies near the best of the places they may choose)
+        state = dict(state, center=list(arriving["sites"][0]["pos"]))
     dist, _ = engine.reach(state, rules, state["center"])
     w = state["size"][0]
     near, all_ = {}, {}
@@ -167,12 +177,22 @@ def preview(spec: dict) -> dict:
         warn.append(f"No {' and no '.join(lacks)} within reach of the middle: the town will have to do without, or go far for it.")
     site = engine._bridge_site(state, rules)          # is there water worth a bridge: land beyond it, or a long way round?
     t = state["tick"]
+    climate = (state.get("land") or {}).get("climate")
+    sheep = len(engine._beasts(state, "sheep"))
+    if arriving and arriving["sites"]:          # (in a world of 8.0 the wild sheep are put out when the founders have settled: as many as if they settle at the first place)
+        import copy
+        then = copy.deepcopy(state)
+        engine._found_town(then, rules, {"settle": 0, "votes": {}})
+        sheep = len(engine._beasts(then, "sheep"))
     return {"seed": seed, "bridge": {"to": site["to"], "span": len(site["span"]), "saves": site["saves"], "far": site["far"]} if site else None,
-            "sheep": len(engine._beasts(state, "sheep")),       # the wild sheep on its far meadows
+            "climate": dict(rules["land"]["climates"][climate], key=climate) if climate else None,
+            "sites": [{"pos": s["pos"], "why": s["why"]} for s in (arriving or {}).get("sites", [])], "arrival": (arriving or {}).get("at"), "from": (arriving or {}).get("from"),
+            "sheep": sheep,       # the wild sheep on its far meadows
             "world": {"name": name, "seed": seed, "size": state["size"], "rows": state["rows"], "center": state["center"], "first": t, "last": t, "day": rules["day"],
                       "night": rules["night"], "seasons": rules["seasons"], "season_days": rules["season_days"], "first_season": rules.get("first_season", 0),
                       "carry": rules["carry"], "life": rules["life"], "weather": (rules.get("weather") or {}).get("kind", "none"), "wolves": (rules.get("wolves") or {}).get("kind", "none"),
-                      "buildings": rules["buildings"], "seconds_per_tick": 2.0, "paused": False, "why": "", "why_kind": "", "minds": "stand-in", "hold": False, "file_mb": 0},
+                      "buildings": rules["buildings"], "seconds_per_tick": 2.0, "paused": False, "why": "", "why_kind": "", "minds": "stand-in", "hold": False, "file_mb": 0,
+                      "look": engine.look_of(state, rules)},
             "frame": server.frame(state, rules, nodes=True), "counts": all_, "near": near, "warnings": warn,
             "founders": [{"id": b["id"], "name": b["name"], "byname": botlib.byname(b), "sex": b["sex"], "about": botlib.describe(b), "quirk": botlib.quirk(b), "likes": b["likes"], "traits": b["traits"]}
                          for b in (state["bots"][k] for k in sorted(state["bots"], key=lambda k: int(k[1:])))]}
@@ -212,9 +232,12 @@ def new_land(rec, state) -> list:
     a building are taken up ("ways"). Given to the world as a command and kept with it. Returns the kinds that were
     added."""
     rules = rec.rules()
+    if state.get("arriving"):          # (a world of 8.0 whose founders have not chosen where to settle: what lies out on the land comes with the founding)
+        return []
     kinds = [k for k in engine._later(rules) if k not in state.get("seeded", [])] + (["sheep"] if rules.get("flocks") and "sheep" not in state.get("seeded", []) else []) \
         + (["marks"] if rules.get("marks") and "marks" not in state.get("seeded", []) else []) \
-        + (["ways"] if rules.get("crops") and "ways" not in state.get("seeded", []) else [])
+        + (["ways"] if rules.get("crops") and "ways" not in state.get("seeded", []) else []) \
+        + (["places"] if places.part(state, rules) and "places" not in state.get("seeded", []) else [])
     if kinds:
         cmd = {"seed": kinds}
         engine.command(state, rules, cmd)

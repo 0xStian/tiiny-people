@@ -5,7 +5,7 @@ import { A, el, bus, get, cap, kept } from '../util.js';
 import { icon } from '../icons.js';
 import { chip } from '../faces.js';
 
-const BRANCH = {homes: 'home', food: 'food', making: 'hammer', works: 'flag', together: 'heart', land: 'compass', trades: 'crown'};
+const BRANCH = {homes: 'home', food: 'food', making: 'hammer', works: 'flag', together: 'heart', sky: 'star', hard: 'fever', kin: 'rings', ours: 'picture', land: 'compass', trades: 'crown'};
 const TOKEN = {done: ['check', 'Reached'], doing: ['hammer', 'Under way'], open: ['plus', 'Possible now'], locked: ['lock', 'Not yet possible']};
 const dayOf = t => Math.floor(t / A.W.day) + 1;
 const folded = new Set((() => { try { return JSON.parse(kept.get(':progfold') || '[]'); } catch (e) { return []; } })());      // the branches the viewer has folded away

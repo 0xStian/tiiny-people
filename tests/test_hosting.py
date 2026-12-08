@@ -89,7 +89,7 @@ class Hosted(test_host.Base):
         app = self.call("/api/app")[1]
         self.assertEqual((app["you"], app["open"], app["addresses"], app["world"]), ("guest", False, [], "riverside"))
         # everything that only looks is answered
-        for path in ("/", "/static/js/main.js", "/api/world", "/api/frame", "/api/town", "/api/story", "/api/progress", "/api/tiiny", "/api/worlds", "/api/history", "/api/pins"):
+        for path in ("/", "/static/js/main.js", "/api/world", "/api/frame", "/api/town", "/api/story", "/api/progress", "/api/tiiny", "/api/worlds", "/api/history", "/api/pins", "/api/sky"):
             self.assertEqual(self.call(path)[0], 200, path)
         self.assertEqual(self.call("/api/worlds")[1]["folder"], "")              # (which worlds there are, not where their files lie)
         bid = sorted(live.state["bots"])[0]
@@ -97,7 +97,7 @@ class Hosted(test_host.Base):
         # nothing that changes the town, the worlds or the Tiiny is
         pace = live.pace
         changes = [("/api/pace", {"pace": 1}), ("/api/pace", {"hold": True}), ("/api/answer", {"bot": bid, "question": "How are you?"}), ("/api/answer", {"question": "Who lives here?"}),
-                   ("/api/dream", {"bot": bid, "text": "a boat"}), ("/api/play", {"bot": bid}), ("/api/play", {"come": {}}), ("/api/voice/new", {"bot": bid}),
+                   ("/api/dream", {"bot": bid, "text": "a boat"}), ("/api/deed", {"deed": "sign"}), ("/api/grant", {"wish": "w1"}), ("/api/play", {"bot": bid}), ("/api/play", {"come": {}}), ("/api/voice/new", {"bot": bid}),
                    ("/api/settings", {"budget": 6000}), ("/api/release", {}), ("/api/resume", {}),
                    ("/api/worlds", {"name": "Second", "minds": "stand-in"}), ("/api/worlds/open", {"id": "riverside"}), ("/api/worlds/close", {}),
                    ("/api/worlds/remove", {"id": "riverside"}), ("/api/worlds/minds", {"minds": "stand-in"}),

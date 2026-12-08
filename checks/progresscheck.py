@@ -49,7 +49,7 @@ try:
         check("the corner badge says the stage, and it is a button", stage.count() == 1 and stage.inner_text() == now["name"], stage.inner_text() if stage.count() else "none")
         stage.click(); pg.wait_for_timeout(1500)
         tabs = pg.evaluate("() => [...document.querySelectorAll('.card.right .tab')].map(t => [t.textContent, t.classList.contains('on')])")
-        check("a press on it opens the town's card on its Progress tab", tabs == [["Town", False], ["Progress", True]], tabs)
+        check("a press on it opens the town's card on its Progress tab", tabs[:3] == [["Town", False], ["Progress", True], ["Sky", False]] and all(not on for _, on in tabs[3:]), tabs)
         # ---- the stages on one line
         line = pg.evaluate("() => [...document.querySelectorAll('.card.right .stages li')].map(li => [li.querySelector('b').textContent, li.className.replace(' goes', ''), li.querySelector('small').textContent])")
         day = lambda t: f"day {t // 1440 + 1}"
@@ -74,7 +74,7 @@ try:
         doing = next((n for br in api["branches"] for n in br["nodes"] if n["state"] == "doing" and n.get("p") is not None), None)
         if doing:
             text = pg.inner_text(f".card.right .ptree li[data-key='{doing['key']}'] > .pnode")
-            check("what is under way says how far it is", f"{round(doing['p'] * 100)}%" in text, text.replace("\n", " | ")[:200])
+            check("what is under way says how far it is", f"{int(doing['p'] * 100 + 0.5)}%" in text or f"{round(doing['p'] * 100)}%" in text, text.replace("\n", " | ")[:200])       # (the page rounds a half up, Python to the even)
         pg.screenshot(path=f"{out}/progress-01.png")
         pg.locator(".card.right").screenshot(path=f"{out}/progress-02-card.png")
         # ---- "look": the camera goes there, and its card opens

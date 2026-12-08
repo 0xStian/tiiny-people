@@ -17,14 +17,14 @@ import json
 from . import bots as botlib
 from . import mapgen
 
-ENGINE = 24         # goes up whenever a change here makes the same commands lead to another world (see record.py)
+ENGINE = 32         # goes up whenever a change here makes the same commands lead to another world (see record.py)
 MASK = (1 << 64) - 1
 SIDES = ((1, 0), (-1, 0), (0, 1), (0, -1))
-BUILDABLE = ("shelter", "store", "field", "workshop", "well", "meeting_place", "weaver", "kiln", "smithy", "pen", "monument",      # what a town builds for all (a bridge too, where the land has a place for one)
-             "jetty", "lodge", "quarry")                                                                                                # and, once it is a town, out where the land gives most
+BUILDABLE = ("shelter", "store", "field", "workshop", "well", "meeting_place", "weaver", "kiln", "smithy", "pen", "monument", "shrine",      # what a town builds for all (a bridge too, where the land has a place for one)
+             "jetty", "lodge", "quarry", "lighthouse", "mill", "school", "bathhouse", "healer")                                                                                                # and, once it is a town, out where the land gives most
 OPEN = ("field", "bridge")     # what stands on a tile without being in anyone's way: a field is open ground, a bridge is there to be walked over
-GATHERED = ("food", "wood", "stone", "reeds", "clay", "ore")      # what the land gives
-MATERIALS = ("reeds", "clay", "ore")                               # of those, what is only good for making things
+GATHERED = ("food", "wood", "stone", "reeds", "clay", "ore", "herbs")      # what the land gives
+MATERIALS = ("reeds", "clay", "ore", "herbs")                      # of those, what is only good for making things
 MADE = ("cloth", "bricks", "iron")                                 # what is made of those, to make other things of
 ROOFS = ("shelter", "store", "workshop", "house")       # what keeps the cold and the rain off whoever is inside
 WAIT = 6            # ticks two stay together when they are told to wait for words that are on their way
@@ -59,11 +59,27 @@ class Rng:
 # -- making a world ----------------------------------------------------------------------------------------------------
 def new_world(seed: int, rules: dict, name: str = "New town") -> dict:
     rng = Rng(seed)
-    rows, nodes, center = mapgen.make(rng, rules)
+    founding = rules.get("land") if (rules.get("start") or {}).get("land") else None      # a world made from 8.0 on: land of its own, and founders who choose where to settle
+    if founding:
+        rows, nodes, land = mapgen.make_land(rng, rules)
+        center = list(land["arrival"])               # (the town's middle is where they come in, until they have chosen: see the `settle` command)
+    else:
+        rows, nodes, center = mapgen.make(rng, rules)
     later = _later(rules)
-    mapgen.add(Rng(seed * 2862933555777941757 + 3037000493), rows, nodes, rules, later)
+    wet = None
+    if founding:               # (clay lies by the water: in a land of 8.0 it is dug from wet soil, by the rivers and the shores)
+        river = {tuple(p) for p in land["rivers"]}
+        water = rules["terrain"]["water"]["char"]
+        near = mapgen._sums(len(rows[0]), len(rows), lambda x, y: rows[y][x] == water or (x, y) in river)
+        wet = {"clay": lambda x, y: 1.0 if mapgen._within(near, len(rows[0]), len(rows), x, y, 3) else 0.15}
+    mapgen.add(Rng(seed * 2862933555777941757 + 3037000493), rows, nodes, rules, later, scale=founding["climates"][land["climate"]].get("nodes") if founding else None, where=wet)
     state = {"v": 1, "name": name, "seed": seed, "tick": rules["day"] // 4, "size": [len(rows[0]), len(rows)], "rows": rows,
              "nodes": nodes, "center": center, "bots": {}, "gone": {}, "buildings": {}, "next": 1, "customs": [], "nodes_v": 1, "seeded": later}
+    if founding:
+        state["land"] = {"climate": land["climate"], "height": land["height"], "rivers": land["rivers"]}
+        state["arriving"] = {"sites": land["sites"] or [{"pos": list(land["arrival"]), "why": "where they came into the land", "kind": "open"}],      # (never seen without one: 420 lands of every kind had three)
+                             "at": land["arrival"], "from": land["from"]}
+        come = _arrivals(state, rules, land["arrival"], rules["start"]["bots"])
     taken = set()
     who = Rng(seed * 2654435761 + 97)       # the founders come from numbers of their own: another land, or more of them, and they stay who they are
     for i in range(rules["start"]["bots"]):
@@ -72,6 +88,8 @@ def new_world(seed: int, rules: dict, name: str = "New town") -> dict:
         nm = botlib.new_name(who, taken)
         taken.add(nm)
         pos = [center[0] + who.randint(-3, 3), center[1] + who.randint(-3, 3)]
+        if founding:                               # (they stand together where they came in, on the land)
+            pos = list(come[i % len(come)])
         b = botlib.new_bot(who, bid, nm, pos, state["tick"] - rules["day"] * who.randint(rules["life"]["adult_days"], rules["life"]["adult_days"] * 3),
                            food=rules["start"]["food_each"], others=state["bots"].values(), sex=botlib.SEXES[(i + seed) % 2])      # in turn: a town of four has two of each
         state["bots"][bid] = b
@@ -102,6 +120,13 @@ def new_world(seed: int, rules: dict, name: str = "New town") -> dict:
     custom = " ".join(str(rules["start"].get("custom") or "").split())[:160]
     if custom:
         state["customs"].append(custom)
+    if founding:                                   # what lies out on the land is put down once they have settled (a good way from where they did); until then they wait together
+        for b in state["bots"].values():
+            b["task"] = {"kind": "idle", "arg": "", "path": [], "left": 10 ** 6, "wait": 0, "arriving": True}
+        if rules["start"].get("hard") in (rules.get("hard") or {}):
+            state["hard"] = rules["start"]["hard"]
+            _herbs(state, rules)
+        return state
     if rules.get("islet") and since(rules, "bridges", state["tick"]) and not _bridge_site(state, rules):
         # a land with nothing beyond its water gets a small island in it, within reach of a bridge
         mapgen.islet(Rng(seed * 6364136223846793005 + 1442695040888963407), rows, nodes, rules, center, lambda: bool(_bridge_site(state, rules)))
@@ -113,7 +138,89 @@ def new_world(seed: int, rules: dict, name: str = "New town") -> dict:
         state["seeded"] = state["seeded"] + ["marks"]
     if rules.get("crops"):
         state["seeded"] = state["seeded"] + ["ways"]       # (no way runs under anything here: see the `seed` command)
+    if rules["start"].get("hard") in (rules.get("hard") or {}):       # what its maker chose: hard times, some or many (see hard())
+        state["hard"] = rules["start"]["hard"]
+        _herbs(state, rules)
     return state
+
+
+def look_of(state, rules):
+    """How a world of 8.0 looks on the page, from its climate with a touch of its own seed: a tint for each kind of
+    ground ([hue turn in degrees, saturation times, lightness times]), the colour of its shores, its kinds of tree
+    with their weights, the colours of its roofs and walls. None for a world of before (the page draws it as ever)."""
+    land = state.get("land")
+    if not land or not rules.get("land"):
+        return None
+    clim = rules["land"]["climates"][land["climate"]]
+    look, j = clim["look"], lambda i: _noise(state["seed"], 8301, i)
+    tint = {ch: [round(h + (j(i) - 0.5) * 10, 1), round(s * (0.94 + 0.12 * j(10 + i)), 3), round(l * (0.97 + 0.06 * j(20 + i)), 3)]
+            for i, (ch, (h, s, l)) in enumerate(sorted(look["tint"].items()))}
+    roofs, k = list(look["roof"]), int(j(40) * len(look["roof"]))
+    return {"climate": land["climate"], "name": clim["name"], "tint": tint, "shore": look.get("shore"), "trees": dict(clim["trees"]),
+            "roofs": roofs[k:] + roofs[:k], "walls": list(look["wall"])}
+
+# -- a world made from 8.0 on: the founders arrive, and choose where to settle ---------------------------------------------
+def land_of(state, rules):
+    """The rules part "land" for a world made from 8.0 on (its land, its founding, a town that grows its own way);
+    None for every world from before, which keeps its land, its square and its look."""
+    return rules.get("land") if state.get("land") else None
+
+
+def _arrivals(state, rules, at, n) -> list:
+    """Where the founders stand when they come in: the n walkable tiles nearest the one they come in by."""
+    w, h = state["size"]
+    walk = lambda x, y: 0 <= x < w and 0 <= y < h and state["rows"][y][x] in {rules["terrain"][k]["char"] for k in ("meadow", "soil", "forest")}
+    spots = sorted((abs(x - at[0]) + abs(y - at[1]), y, x) for y in range(max(0, at[1] - 6), min(h, at[1] + 7)) for x in range(max(0, at[0] - 6), min(w, at[0] + 7)) if walk(x, y))
+    return [[x, y] for _, y, x in spots[:max(1, n)]] or [list(at)]
+
+
+SETTLE_LIKES = {"river": {"generous": 0.5, "careful": 0.4, "sociable": 0.3}, "water": {"sociable": 0.4, "generous": 0.4, "curious": 0.2},
+                "forest": {"hardworking": 0.5, "curious": 0.4}, "rock": {"hardworking": 0.5, "stubborn": 0.5},
+                "soil": {"careful": 0.6, "generous": 0.3}, "open": {"sociable": 0.5, "curious": 0.3}}
+
+
+def settle_votes(state, rules) -> dict:
+    """Where each founder wants to settle, by its nature, with a little chance in it (for a town that asks no model):
+    {bot: the place's number}."""
+    arr = state.get("arriving") or {}
+    votes = {}
+    for bid in sorted(state["bots"], key=lambda k: int(k[1:])):
+        bot = state["bots"][bid]
+        like = lambda i, s: sum(w * (bot["traits"].get(t, 0.5) - 0.5) for t, w in sorted(SETTLE_LIKES.get(s["kind"], {}).items())) + 0.25 * _noise(state["seed"], 8101 + i, int(bid[1:]))
+        votes[bid] = max(range(len(arr.get("sites") or [])), key=lambda i: (like(i, arr["sites"][i]), -i))
+    return votes
+
+
+def _found_town(state, rules, cmd):
+    """The founders have chosen where to settle (cmd: {"settle": the place's number, "votes": {bot: number}}): the town's
+    middle is there from now on, what lies out on the land is put down a good way from it, and they all walk there."""
+    arr, t = state.get("arriving"), state["tick"]
+    i = cmd.get("settle")
+    if not arr or not isinstance(i, int) or isinstance(i, bool) or not 0 <= i < len(arr["sites"]):
+        return []
+    site = arr["sites"][i]
+    state["center"] = list(site["pos"])
+    del state["arriving"]
+    state["founded"] = {"t": t, "site": i, "why": site["why"], "kind": site["kind"], "from": arr["from"]}
+    if rules.get("flocks") and "sheep" not in state["seeded"]:
+        _seed_sheep(state, rules, Rng(state["seed"] * 48271 + 11))
+        state["seeded"] = state["seeded"] + ["sheep"]
+    if rules.get("marks") and "marks" not in state["seeded"]:
+        _seed_marks(state, rules, Rng(state["seed"] * 69069 + 5))
+        state["seeded"] = state["seeded"] + ["marks"]
+    places.seed(state, rules)          # (more places, engine 32: the ruins, the waterfall, the cave, the lily pond)
+    if rules.get("crops") and "ways" not in state["seeded"]:
+        state["seeded"] = state["seeded"] + ["ways"]
+    camp = _arrivals(state, rules, state["center"], len(state["bots"]) + 9)[1:]       # (round the place itself, where the fire will burn)
+    for n, bid in enumerate(sorted(state["bots"], key=lambda k: int(k[1:]))):
+        bot = state["bots"][bid]
+        spot = camp[n % len(camp)] if camp else state["center"]
+        _, prev = reach(state, rules, bot["pos"], far=True)
+        bot["task"] = {"kind": "idle", "arg": "", "path": _way(state, prev, spot), "left": 3, "wait": 0}
+    votes = {str(k): int(v) for k, v in sorted((cmd.get("votes") or {}).items()) if k in state["bots"] and isinstance(v, int) and not isinstance(v, bool)}
+    state["nodes_v"] = state.get("nodes_v", 0) + 1
+    return [{"t": t, "k": "founded", "site": i, "pos": list(site["pos"]), "why": site["why"], "from": arr["from"], "votes": votes,
+             "for": sum(1 for v in votes.values() if v == i), "of": len(votes)}]
 
 
 def _later(rules) -> list:
@@ -409,10 +516,295 @@ def weather(state, rules, tick=None) -> dict:
             snow = max(0.0, min(1.0, snow))
         hit = _memo["last_sky"] = (key, {"sky": sky, "wind": wind, "snow": round(snow, 2), "winter": season == "winter"})
     out = dict(hit[1])
+    c = state.get("calamity") if rules.get("calamities") else None
+    if c and c["at"] <= t < c["until"] and c["kind"] == "drought" and out["sky"] != "clear":
+        out["sky"], out["dry"] = "clear", True          # a drought: whatever the air would have brought, nothing falls
+    elif c and c["at"] <= t < c["until"] and c["kind"] == "blizzard":
+        out["sky"], out["wind"], out["snow"], out["blizzard"] = "storm", 1.0, 1.0, True
+    elif state.get("snowed") is not None and 0 <= t - state["snowed"] < 2160:       # (what a blizzard left lies for a day and a half)
+        out["snow"] = max(out["snow"], round(1 - (t - state["snowed"]) / 2160, 2))
+    sent = _sent(state, t)
+    if sent:                       # a sky that whoever watches sent holds for its hours, whatever the air would have brought
+        out["sky"], out["wind"], out["sent"] = ("snow" if sent == "rain" and out["winter"] else sent), min(out["wind"], 0.3), True
     dusk, dawn = rules["night"]
     minute = t % rules["day"]
     out["cold"] = out.pop("winter") and (minute >= dusk or minute < dawn or out["sky"] in ("snow", "storm"))
     return out
+
+
+# -- whoever watches: what is done to the town from outside it, what the town makes of that, and what it asks for -------
+# (Engine 25. A town used to know nothing of whoever watches it. Now that one can do a deed a day: send rain, clear the
+# sky, leave a gift by the fire, show a sign. Whoever sees it comes to believe that someone watches over the town; a
+# believer may ask for something aloud, and be answered or not. A deed enters the world as a command like any other.)
+DEEDS = ("rain", "clear", "gift", "sign")
+FALLS = ("rain", "storm", "snow")
+SEEN = {"rain": "rain came out of a sky that held none", "snow": "snow came out of a sky that held none", "clear": "the sky cleared all at once",
+        "gift": "a crate lay by the fire that nobody had brought", "comet": "a light with a long tail crossed the night sky", "rainbow": "a rainbow stood over the town though no rain had fallen"}
+GRANTS = {"rain": ("rain", ""), "clear": ("clear", ""), "food": ("gift", "food"), "wood": ("gift", "wood"), "stone": ("gift", "stone"), "sign": ("sign", "")}      # the deed that answers each kind of wish
+
+
+def watcher(state, rules):
+    """The rules about whoever watches the town (a world from before has them from the moment it was given them)."""
+    return since(rules, "watcher", state["tick"])
+
+
+def _watch(state) -> dict:
+    """What the world keeps of whoever watches, for whatever is about to change it: the skies that were sent, the gift
+    by the fire, the sign in the sky, the wishes that wait, the name the town gave, how many deeds there were and when."""
+    return state.setdefault("watch", {"deeds": 0, "day": -1, "today": 0, "skies": [], "wishes": [], "next": 1, "name": ""})
+
+
+def watcher_name(state) -> str:
+    """What the town has agreed to call whoever watches over it; "" while it has no name for them."""
+    return (state.get("watch") or {}).get("name", "")
+
+
+def whoever(state) -> str:
+    """How the town speaks of whoever watches over it: by the name it gave, or without one."""
+    return watcher_name(state) or "whoever watches over the town"
+
+
+def _sent(state, t):
+    """The sky that was sent for this moment, or None."""
+    for a, b, sky in reversed((state.get("watch") or {}).get("skies") or ()):
+        if a <= t < b:
+            return sky
+    return None
+
+
+def hearth(state) -> list:
+    """Where the town's fire burns: at its meeting place once that stands, in the middle of the camp before."""
+    place = next((b for b in sorted(state["buildings"].values(), key=lambda b: b["id"]) if b["kind"] == "meeting_place" and b["done"]), None)
+    return list(place["pos"]) if place else list(state["center"])
+
+
+def _beside(state, rules, dist, pos):
+    """A free place next to `pos` that can be walked to (the nearest); None when there is none."""
+    (w, h), water = state["size"], rules["terrain"]["water"]["char"]
+    walls = {(b["pos"][0], b["pos"][1]) for b in state["buildings"].values() if b["kind"] != "field"}
+    spots = [[pos[0] + dx, pos[1] + dy] for dy in (-1, 0, 1) for dx in (-1, 0, 1)
+             if (dx or dy) and 0 <= pos[0] + dx < w and 0 <= pos[1] + dy < h and state["rows"][pos[1] + dy][pos[0] + dx] != water and (pos[0] + dx, pos[1] + dy) not in walls]
+    return _nearest(state, dist, spots)[0]
+
+
+def belief(bot) -> float:
+    """How much this one believes that someone watches over the town: from 0 (rain is only rain) to 1 (certain)."""
+    return float(bot.get("belief", 0.0))
+
+
+def believes(state, rules, bot) -> str:
+    """What this one makes of it, as a word: "" while nothing has happened that asked for an explanation; then "no",
+    "wonders", "yes" or "sure"."""
+    rule = watcher(state, rules)
+    if not rule or not (state.get("watch") or {}).get("deeds"):
+        return ""
+    b, k = belief(bot), rule["belief"]
+    return "sure" if b >= k["sure"] else "yes" if b >= k["from"] else "wonders" if b >= k["wonders"] else "no"
+
+
+def believers(state, rules) -> tuple:
+    """(how many of the grown ones believe that someone watches over the town, how many grown ones there are)."""
+    rule, folk = watcher(state, rules), grown(state, rules)
+    return (sum(1 for b in folk if belief(b) >= rule["belief"]["from"]) if rule else 0), len(folk)
+
+
+def _moved(bot, by: float):
+    """What it believes moves: a little more easily in the curious, less in the stubborn; never below none or past certain."""
+    if by > 0:
+        by *= max(0.4, min(1.6, 1 + 0.5 * (bot["traits"].get("curious", 0.5) - 0.5) - 0.6 * (bot["traits"].get("stubborn", 0.5) - 0.5)))
+    bot["belief"] = round(max(0.0, min(1.0, belief(bot) + by)), 3)
+
+
+def _witness(state, rules, deed, seen_as) -> list:
+    """A deed is seen by whoever is awake (a gift: by whoever is awake near the fire) and heard of by everyone else:
+    what each of the grown ones believes moves by that. `seen_as`: what it looked like (a key of SEEN). Returns who saw it."""
+    rule, t = watcher(state, rules), state["tick"]
+    at, saw = hearth(state), []
+    for bot in grown(state, rules):
+        awake = not (bot["task"] and bot["task"]["kind"] == "rest" and not bot["task"]["path"])
+        seen = awake and (deed != "gift" or abs(bot["pos"][0] - at[0]) + abs(bot["pos"][1] - at[1]) <= rule["near"])
+        _moved(bot, rule["belief"]["sign" if deed == "sign" else "seen"] if seen else rule["belief"]["told"])
+        if seen:
+            saw.append(bot["id"])
+            _feel(bot, "amazed", t, 240, SEEN[seen_as])
+    return saw
+
+
+def deeds_left(state, rules) -> int:
+    """How many deeds whoever watches may still do today."""
+    rule, w = watcher(state, rules), state.get("watch") or {}
+    return max(0, rule["deeds"] - (w.get("today", 0) if w.get("day") == state["tick"] // rules["day"] else 0)) if rule else 0
+
+
+def deed_fits(state, rules, deed, what="") -> str:
+    """Why this deed can't be done just now, in words for whoever watches; "" when it can."""
+    rule = watcher(state, rules)
+    if not rule:
+        return "This world knows no deeds."
+    if deed not in DEEDS or (deed == "gift" and what not in rule["gift"]):
+        return "There is no such deed."
+    if not deeds_left(state, rules):
+        return "You have done your deed for today."
+    sky = weather(state, rules)
+    if deed in ("rain", "clear") and sky.get("none"):
+        return "This world's sky never changes."
+    if deed == "rain" and sky["sky"] in FALLS:
+        return "It is snowing already." if sky["sky"] == "snow" else "It is raining already."
+    if deed == "clear" and sky["sky"] == "clear":
+        return "The sky is clear already."
+    return ""
+
+
+def _deed(state, rules, deed, what, events, wish=None):
+    """The deed is done (deed_fits() has said it can be): the world changes, and whoever sees it is not the same after."""
+    rule, t, w = watcher(state, rules), state["tick"], _watch(state)
+    day = t // rules["day"]
+    ev = {"t": t, "k": "deed", "deed": deed}
+    events.append(ev)
+    if deed in ("rain", "clear"):
+        was = weather(state, rules)["sky"]
+        until = (t // BLOCK + 1 + rule["sky"]) * BLOCK               # (to the end of a stretch of sky: the next one is the world's own again)
+        w["skies"] = [s for s in w["skies"] if s[1] > t - 20 * BLOCK][-12:] + [[t, until, deed]]
+        now = weather(state, rules)["sky"]
+        ev.update(until=until, sky=now)
+        if now != was:
+            events.append({"t": t, "k": "sky", "sky": now, "was": was, "sent": True})
+    elif deed == "gift":
+        at, n = hearth(state), rule["gift"][what]
+        left = n
+        for s in _stores(state):
+            put = min(left, _room(rules, s, what))
+            if put:
+                s["goods"][what] = s["goods"].get(what, 0) + put
+                left -= put
+        for bot in sorted(grown(state, rules), key=lambda b: (abs(b["pos"][0] - at[0]) + abs(b["pos"][1] - at[1]), int(b["id"][1:]))):       # a camp without a store: into the arms of whoever is nearest
+            put = min(left, room(rules, bot, what))
+            if put:
+                bot["pack"][what] = bot["pack"].get(what, 0) + put
+                left -= put
+        w["gift"] = {"t": t, "what": what, "n": n - left, "pos": at, "until": t + rules["day"] // 2}
+        ev.update(what=what, n=n - left, pos=at)
+    else:
+        w["sign"] = {"t": t, "kind": "comet" if clock(state, rules)["night"] else "rainbow", "until": t + rule["sign"]}
+        ev.update(sign=w["sign"]["kind"], until=w["sign"]["until"])
+    w["deeds"], w["today"], w["day"] = w["deeds"] + 1, (w["today"] if w.get("day") == day else 0) + 1, day
+    w["last"] = dict({"t": t, "deed": deed}, **({"what": what, "n": ev["n"]} if deed == "gift" else {"sign": ev["sign"]} if deed == "sign" else {"sky": ev["sky"]}))
+    ev["saw"] = _witness(state, rules, deed, ev.get("sign") or ("snow" if ev.get("sky") == "snow" else deed))
+    if wish:
+        ev["wish"] = wish
+
+
+def _town_wish(state, rules) -> str:
+    """What the town is shortest of that a deed could give: "food", "clear" (the sky has been against it), "rain" (the
+    fields stand dry), "wood" or "stone" (what it is building waits for it); and when it is short of nothing, "sign"."""
+    rule, t = watcher(state, rules), state["tick"]
+    key = ("townwish", state["seed"], t // 20, len(state["bots"]), len(state["buildings"]), (state.get("watch") or {}).get("deeds", 0))
+    hit = _memo.get("townwish")
+    if hit and hit[0] == key:
+        return hit[1]
+    stores, sky, out = _stores(state), weather(state, rules), "sign"
+    food = sum(s["goods"].get("food", 0) for s in stores) + sum(b["pack"].get("food", 0) for b in state["bots"].values())
+    falls = lambda i: weather(state, rules, t - i * BLOCK)["sky"] in FALLS
+    if food < rule["wish"]["food_low"] * len(state["bots"]):
+        out = "food"
+    elif not sky.get("none") and (sky["sky"] == "storm" or (falls(0) and falls(1) and falls(2))):
+        out = "clear"
+    elif not sky.get("none") and clock(state, rules)["season"] != "winter" and not any(falls(i) for i in range(8)) \
+            and any(b["kind"] == "field" and b["done"] and b.get("planted") and not b.get("ready") for b in state["buildings"].values()):
+        out = "rain"
+    else:
+        needs = _town_needs(state, rules)
+        out = next((r for r in ("wood", "stone") if needs.get(r, 0) >= 6 and sum(s["goods"].get(r, 0) for s in stores) < 4), "sign")
+    _memo["townwish"] = (key, out)
+    return out
+
+
+def wish_for(state, rules, bot) -> str:
+    """What this one would ask of whoever watches right now ("" for nothing): only whoever believes asks, not again
+    for a few days, one of the town a day, and nobody in a town that thanks no one but itself."""
+    rule, t = watcher(state, rules), state["tick"]
+    if not rule or belief(bot) < rule["wish"]["from"] or law(state, rules, "ourselves"):
+        return ""
+    w = state.get("watch") or {}
+    if w.get("wished") == t // rules["day"] or t - bot.get("wished", -10 ** 9) < rule["wish"]["again"] * rules["day"] or any(x["bot"] == bot["id"] for x in w.get("wishes") or ()):
+        return ""
+    if any(o["task"] and o["task"]["kind"] == "wish" for o in state["bots"].values() if o is not bot):
+        return ""                  # (someone is on the way to ask already: one speaks for the town)
+    kind = _town_wish(state, rules)
+    if kind == "sign" and t // rules["day"] - w.get("signed", -10 ** 6) < rule["wish"].get("sign_every", 1):
+        return ""                  # (a town that lacks nothing asks for a sign that someone is there: not every day)
+    return kind
+
+
+def wishes(state, rules) -> list:
+    """The wishes that wait for an answer, oldest first: [{"id", "bot", "kind", "what" (in words), "t", "until"}]."""
+    rule = watcher(state, rules)
+    return [dict(x, what=rule["wish"]["kinds"].get(x["kind"], x["kind"])) for x in (state.get("watch") or {}).get("wishes") or ()] if rule else []
+
+
+def _answered(state, rules, wish, events, by="deed"):
+    """What was asked for has come (by a deed, or because the sky brought it by itself: who can tell?)."""
+    rule, t, w = watcher(state, rules)["belief"], state["tick"], _watch(state)
+    w["wishes"] = [x for x in w["wishes"] if x["id"] != wish["id"]]
+    bot = state["bots"].get(wish["bot"])
+    what = watcher(state, rules)["wish"]["kinds"].get(wish["kind"], wish["kind"])
+    if bot:
+        _moved(bot, rule["granted"] if by == "deed" else rule["chance"])
+        _feel(bot, "heard", t, 480, what)
+        _count(state, rules, bot, "granted")
+    for other in grown(state, rules):
+        if other is not bot:
+            _moved(other, rule["heard"] if by == "deed" else rule["chance"] / 3)
+    events.append(dict({"t": t, "k": "granted", "wish": wish["id"], "kind": wish["kind"], "what": what, "by": by, "bot": wish["bot"]}, **({"pos": list(bot["pos"])} if bot else {})))
+
+
+def _wishes(state, rules, events):
+    """Once an hour: has a wish come true by itself (rain fell, the sky cleared)? Has one waited long enough to know
+    that nothing comes? And the gift by the fire and the sign in the sky are gone when their time is over."""
+    rule, t, w = watcher(state, rules), state["tick"], state.get("watch")
+    if not rule or not w:
+        return
+    for key in ("gift", "sign"):
+        if w.get(key) and t >= w[key]["until"]:
+            del w[key]
+    sky = weather(state, rules)
+    for wish in list(w.get("wishes") or ()):
+        came = not sky.get("sent") and t - wish["t"] >= 60 and ((wish["kind"] == "rain" and sky["sky"] in FALLS) or (wish["kind"] == "clear" and sky["sky"] in ("clear", "cloudy")))
+        if came:
+            _answered(state, rules, wish, events, by="chance")
+        elif t >= wish["until"]:
+            w["wishes"] = [x for x in w["wishes"] if x["id"] != wish["id"]]
+            bot = state["bots"].get(wish["bot"])
+            what = rule["wish"]["kinds"].get(wish["kind"], wish["kind"])
+            if bot:
+                _moved(bot, -rule["belief"]["unanswered"])
+                _feel(bot, "unheard", t, 360, what)
+            events.append({"t": t, "k": "unanswered", "wish": wish["id"], "kind": wish["kind"], "what": what, "bot": wish["bot"]})
+
+
+def shown(state, rules) -> dict:
+    """What a picture of this moment needs of all this: the gift that lies by the fire, the sign that stands in the
+    sky, the wishes that wait, the name the town gave, how many deeds are left today; {} in a world without it."""
+    rule, w, t = watcher(state, rules), state.get("watch") or {}, state["tick"]
+    if not rule:
+        return {}
+    out = {"left": deeds_left(state, rules), "name": w.get("name", ""), "wishes": wishes(state, rules)}
+    for key in ("gift", "sign"):
+        if w.get(key) and t < w[key]["until"]:
+            out[key] = w[key]
+    return out
+
+
+def watcher_names(state, rules, bid) -> str:
+    """The name this one would propose for whoever watches, where nobody writes one: one of the rules' own."""
+    names = (rules.get("watcher") or {}).get("names") or ["the Quiet One"]
+    return names[int(_noise(state["seed"], 7213 + int(bid[1:]), state["tick"] // rules["day"]) * len(names)) % len(names)]
+
+
+def whose_name(text) -> str:
+    """A name for whoever watches, as someone gave it: a few words, without what a model likes to put round them."""
+    text = clean_name(text, 60)
+    return text if 3 <= len(text) <= 30 and all(c.isalpha() or c in " -'’" for c in text) else ""
 
 
 # -- what a bot may do right now ---------------------------------------------------------------------------------------
@@ -509,8 +901,10 @@ def _site_for(state, rules, kind, by=None, at=None):
         trail = (since(rules, "trails", state["tick"]) or {}).get("trail")
         if kind == "field" and trail:
             worn = {k for k, wear in (state.get("trails") or {}).items() if wear >= trail}
-    if at is not None and (rules["buildings"][kind].get("outpost") or kind == "bridge"):
+    if at is not None and (rules["buildings"][kind].get("outpost") or kind == "bridge" or rules["buildings"][kind].get("great") in ("shore", "spring")):
         return None
+    if rules["buildings"][kind].get("great") in ("shore", "spring"):
+        return _great_site(state, rules, kind, taken, near)
     if rules["buildings"][kind].get("outpost"):
         return _outpost_site(state, rules, kind, taken, near)
     if kind == "bridge":
@@ -540,6 +934,169 @@ def _site_for(state, rules, kind, by=None, at=None):
         if spare:
             return spare[1]
     return None
+
+
+# -- a town that grows its own way (a world made from 8.0 on) -------------------------------------------------------------
+# Instead of the free tile nearest the middle, a builder is offered two or three places of different character for what
+# it is about to build, each in words ("by the river, beside the store"), scored by what that kind of building likes
+# (rules["land"]["place"]): the middle, water, the river, the wood, the rocks, good soil, clay, reeds, ore, open
+# meadow, a worn path, its own kind, kin (for a house), high ground; with a touch of the seed's own chance. The mind
+# chooses; the command carries the place.
+def _land_sums(state, rules) -> dict:
+    """Summed-area tables of what lies about every tile (mapgen._sums), kept while the land and what lies on it stay."""
+    key = ("sums", state["seed"], hash(tuple(state["rows"])), state.get("nodes_v", 0), len(state["nodes"]))
+    hit = _memo.get("sums")
+    if hit and hit[0] == key:
+        return hit[1]
+    w, h = state["size"]
+    rows, T = state["rows"], {name: t["char"] for name, t in rules["terrain"].items()}
+    river = {tuple(p) for p in (state.get("land") or {}).get("rivers", ())}
+    at = {}
+    for k, n in state["nodes"].items():
+        x, _, y = k.partition(",")
+        at.setdefault(n["kind"], set()).add((int(x), int(y)))
+    tests = {"water": lambda x, y: rows[y][x] == T["water"], "river": lambda x, y: (x, y) in river, "forest": lambda x, y: rows[y][x] == T["forest"],
+             "rock": lambda x, y: rows[y][x] == T["rock"], "soil": lambda x, y: rows[y][x] == T["soil"], "open": lambda x, y: rows[y][x] == T["meadow"]}
+    for kind in ("clay", "reeds", "ore"):
+        tests[kind] = (lambda s: lambda x, y: (x, y) in s)(at.get(kind, set()))
+    out = {k: mapgen._sums(w, h, f) for k, f in tests.items()}
+    _memo["sums"] = (key, out)
+    return out
+
+
+PLACE_LEAN = {"center": {"careful": 0.3, "sociable": 0.3}, "water": {"curious": 0.2, "sociable": 0.2}, "river": {"curious": 0.2, "generous": 0.2},
+              "forest": {"hardworking": 0.3, "curious": 0.2}, "rock": {"hardworking": 0.3, "stubborn": 0.2}, "soil": {"careful": 0.3, "hardworking": 0.2},
+              "clay": {"hardworking": 0.3}, "reeds": {"careful": 0.2}, "ore": {"hardworking": 0.3, "stubborn": 0.2}, "open": {"curious": 0.3, "sociable": -0.2},
+              "trail": {"sociable": 0.3}, "kin": {"sociable": 0.4, "generous": 0.2}, "same": {"careful": 0.3}, "high": {"curious": 0.4, "stubborn": 0.2}}
+
+
+def _places(state, rules, kind, by=None) -> list:
+    """Where a building of this kind could stand in a world made from 8.0 on: up to rules["land"]["choices"] places
+    of different character, best first, each {"pos": [x, y], "why": in words, "lean": {trait: weight}} ([] when there
+    is none). `by`: whose house it is to be."""
+    land = land_of(state, rules)
+    w, h = state["size"]
+    rule = (land.get("place") or {}).get(kind) or {"center": 0.8}
+    trail = (since(rules, "trails", state["tick"]) or {}).get("trail", 12)
+    wear = state.get("trails") or {}
+    kin = ()
+    if by and kind == "house":                 # (whose house: its partner, parents, children and friends, and where they live)
+        mine = ({by.get("pair")} | set(by.get("parents") or ()) | {k for k, o in state["bots"].items() if by["id"] in (o.get("parents") or ())}) - {None}
+        friends = {o for o, bond in by["bonds"].items() if bond.get("l", 0) >= 0.4}
+        kin = tuple(sorted((k, state["bots"][k].get("home") or "") for k in (mine | friends) if k in state["bots"]))
+    elif by and rule.get("own"):               # (somebody's own work beside its home: a garden)
+        kin = (("home", by.get("home") or ""),)
+    key = (state["seed"], kind, kin, tuple((b["id"], b["kind"], b["pos"][0], b["pos"][1], b["done"], tuple(b.get("owners") or ())) for b in sorted(state["buildings"].values(), key=lambda b: b["id"])),
+           tuple(sorted((k, tuple(s)) for k, s in _claims(state))), tuple(sorted(k for k, v in wear.items() if v >= trail)), tuple(sorted(state.get("paved") or {})),
+           state.get("nodes_v", 0), len(state["nodes"]), tuple(state["center"]), tuple(tuple(map(tuple, p["tiles"])) for p in (state.get("wall") or {}).get("parts", ())),
+           len(state.get("marks") or {}), tuple(state.get("graveyard") or ()), since(rules, "houses", state["tick"]) is not None)       # (everything a place depends on: a replay finds the same)
+    cache = _memo.setdefault("places", {})
+    if key in cache:
+        return cache[key]
+    if len(cache) > 300:
+        cache.clear()
+    rows, nodes, T = state["rows"], state["nodes"], {name: t["char"] for name, t in rules["terrain"].items()}
+    want = rules["buildings"][kind].get("on")
+    ok = {T[want]} if want else {T["meadow"], T["soil"]}
+    claims = _claims(state)
+    taken = {(b["pos"][0], b["pos"][1]) for b in state["buildings"].values()} | {(s[0], s[1]) for _, s in claims}
+    walls = {(b["pos"][0], b["pos"][1]) for b in state["buildings"].values() if b["kind"] != "field"} | {(s[0], s[1]) for k, s in claims if k != "field"}
+    near = {(x + dx, y + dy) for x, y in (walls if kind != "field" else ()) for dx in (-1, 0, 1) for dy in (-1, 0, 1)}
+    for part in (state.get("wall") or {}).get("parts", ()):
+        for x, y in part["tiles"]:
+            taken.add((x, y))
+            if part["kind"] == "gate":
+                taken.update((x + dx, y + dy) for dx, dy in SIDES)
+    if state.get("graveyard"):
+        gx, gy = state["graveyard"]
+        taken.update((gx + dx, gy + dy) for dx in range(-3, 4) for dy in range(-2, 3))
+    for m in (state.get("marks") or {}).values():
+        taken.update((m["pos"][0] + dx, m["pos"][1] + dy) for dx in (-1, 0, 1) for dy in (-1, 0, 1))
+    for b in state["buildings"].values():
+        if b["kind"] == "bridge":
+            for x, y in [b["pos"]] + ([b["far"]] if b.get("far") else []) + list(b.get("span") or ()):
+                taken.update((x + dx, y + dy) for dx, dy in SIDES + ((0, 0),))
+    taken.update((int(k.partition(",")[0]), int(k.partition(",")[2])) for k in state.get("paved") or {})
+    _, _, steps = _land(state, rules)
+    cx, cy = state["center"]
+    held = [b for b in state["buildings"].values() if b["kind"] not in ("bridge",) and steps[b["pos"][1] * w + b["pos"][0]] >= 0]
+    reach_ = min(max([steps[b["pos"][1] * w + b["pos"][0]] for b in held] or [0]) + 6, 7 + int(2.2 * len(held) ** 0.5))       # (the town grows outward as it grows, not past it)
+    least = (since(rules, "houses", state["tick"]) or {}).get("from", 2) if kind == "house" else 2
+    S = _land_sums(state, rules)
+    n = lambda k, x, y, r: mapgen._within(S[k], w, h, x, y, r)
+    kin_homes, theirs = [], {k for k, _ in kin}
+    for b in sorted(state["buildings"].values(), key=lambda b: b["id"]) if theirs else ():
+        owners = set(b.get("owners") or ()) | {k for k, o in state["bots"].items() if o.get("home") == b["id"]}
+        if b["kind"] in ("house", "shelter") and owners & theirs:
+            kin_homes.append((b, sorted(owners & theirs)[0]))
+    heights = (state.get("land") or {}).get("height") or []
+    home = state["buildings"].get(by.get("home") or "") if by and rule.get("own") else None
+    grave = state.get("graveyard") if rule.get("grave") else None
+    looks = []
+    for y in range(max(1, cy - reach_), min(h - 1, cy + reach_ + 1)):
+        for x in range(max(1, cx - reach_), min(w - 1, cx + reach_ + 1)):
+            d = steps[y * w + x]
+            if d < 0 or d > reach_ or (d < least and not want) or rows[y][x] not in ok or (x, y) in taken or (x, y) in near or f"{x},{y}" in nodes:
+                continue
+            if kind != "field" and _narrow(state, rules, x, y):
+                continue
+            on_trail = wear.get(f"{x},{y}", 0) >= trail
+            if kind == "field" and on_trail:
+                continue
+            f = {"center": -d / 8.0, "water": min(n("water", x, y, 3), 6) / 6.0, "river": 1.0 if n("river", x, y, 3) else 0.0,
+                 "forest": min(n("forest", x, y, 3), 8) / 8.0, "rock": min(n("rock", x, y, 4), 8) / 8.0, "soil": min(n("soil", x, y, 2), 6) / 6.0,
+                 "clay": min(n("clay", x, y, 4), 3) / 3.0, "reeds": min(n("reeds", x, y, 4), 3) / 3.0, "ore": min(n("ore", x, y, 5), 3) / 3.0,
+                 "open": min(n("open", x, y, 3), 30) / 30.0, "high": 1.0 if heights and heights[y][x] >= "7" else 0.0,
+                 "trail": 1.0 if any(wear.get(f"{x + dx},{y + dy}", 0) >= trail for dx, dy in SIDES) else 0.0,
+                 "same": 1.0 if any(b["kind"] == kind and abs(b["pos"][0] - x) + abs(b["pos"][1] - y) <= 2 for b in state["buildings"].values()) else 0.0,
+                 "kin": 1.0 if any(abs(b["pos"][0] - x) + abs(b["pos"][1] - y) <= 4 for b, _ in kin_homes) else 0.0,
+                 "own": 1.0 if home and abs(home["pos"][0] - x) + abs(home["pos"][1] - y) <= 3 else 0.0,
+                 "grave": 1.0 if grave and abs(grave[0] - x) + abs(grave[1] - y) <= 6 else 0.0}
+            parts = {k: rule.get(k, 0.0) * v for k, v in f.items() if rule.get(k)}
+            score = sum(parts.values()) + 0.35 * _noise(state["seed"], 8221 + sum(map(ord, kind)), y * w + x)
+            top = max(sorted(k for k in parts if k != "center"), key=lambda k: parts[k], default="center")
+            if parts.get(top, 0) <= 0.05:
+                top = "center"
+            looks.append((score, x, y, top, f))
+    looks.sort(key=lambda s: (-s[0], s[2], s[1]))
+    out = []
+    for fresh in (True, False):            # places of different character first, a few steps apart; then any a few steps apart
+        for score, x, y, top, f in looks:
+            if len(out) >= land.get("choices", 3):
+                break
+            if any(abs(x - o["pos"][0]) + abs(y - o["pos"][1]) < 4 for o in out) or (fresh and any(o["top"] == top for o in out)):
+                continue
+            out.append({"pos": [x, y], "top": top, "why": _place_words(state, rules, x, y, top, f, kin_homes), "lean": dict(PLACE_LEAN.get(top, {}))})
+    for o in out:
+        o.pop("top", None)
+    side = lambda o: ("north" if o["pos"][1] < cy else "south") if abs(o["pos"][1] - cy) >= abs(o["pos"][0] - cx) else ("west" if o["pos"][0] < cx else "east")
+    said = [o["why"] for o in out]
+    for o in out:                          # places that would read alike are told apart by the side of the town they lie on, and by how far out
+        if said.count(o["why"]) > 1:
+            o["why"] = f"{o['why']}, to the {side(o)}"
+    said = [o["why"] for o in out]
+    for o in sorted(out, key=lambda o: -(abs(o["pos"][0] - cx) + abs(o["pos"][1] - cy))):
+        if said.count(o["why"]) > 1:
+            said.remove(o["why"])
+            o["why"] += ", a little further out"
+    cache[key] = out
+    return out
+
+
+def _place_words(state, rules, x, y, top, f, kin_homes) -> str:
+    """A place for a building, in words: what it is by, and what stands near it."""
+    wood = (rules["land"]["climates"].get((state.get("land") or {}).get("climate"), {}) or {}).get("wood", "wood")
+    beside = sorted((abs(b["pos"][0] - x) + abs(b["pos"][1] - y), b["id"], b) for b in state["buildings"].values()
+                    if b["kind"] not in ("field", "bridge") and b["done"] and abs(b["pos"][0] - x) + abs(b["pos"][1] - y) <= 3)
+    first = {"own": "close to home", "grave": "near the graveyard", "center": "close to the middle of the town", "water": "by the water", "river": "by the river", "forest": f"at the edge of the {wood}",
+             "rock": "below the rocks", "soil": "on dark soil", "clay": "near the clay pits", "reeds": "by the reeds", "ore": "near the ore in the rocks",
+             "open": "out on the open meadow", "high": "on high ground", "trail": "along the path", "same": "beside the other fields",
+             "kin": "near " + (next((f"{state['bots'][o]['name']}'s house" for b, o in kin_homes if o in state["bots"] and abs(b["pos"][0] - x) + abs(b["pos"][1] - y) <= 4), "kin"))}[top]
+    if top not in ("kin", "own") and beside:
+        b = beside[0][2]
+        then = f"next to {state['bots'][b['owners'][0]]['name']}'s house" if b["kind"] == "house" and (b.get("owners") or [None])[0] in state["bots"] else f"beside the {b['kind'].replace('_', ' ')}"
+        return f"{first}, {then}" if top != "center" else then
+    return first
 
 
 def _narrow(state, rules, x, y) -> bool:
@@ -573,21 +1130,22 @@ def age(state, rules) -> int:
 
 def age_name(state, rules, a: bool = False) -> str:
     """The word for it: "village" ("a village" with `a`)."""
-    ages = rules.get("ages") or [{"name": "town", "a": "a town"}]
+    ages = all_ages(rules, state["tick"]) or [{"name": "town", "a": "a town"}]
     return ages[min(age(state, rules), len(ages) - 1)]["a" if a else "name"] if since(rules, "ages", state["tick"]) else ("a town" if a else "town")
 
 
 def _next_age(state, rules):
     """What the next age asks for, and how far the town is: {"name", "people": [have, need], "stands": [have, need],
     "lacks": [kinds]}; None when it is a city already (or the world knows no ages)."""
-    ages = since(rules, "ages", state["tick"])
+    ages = all_ages(rules, state["tick"])
     now = age(state, rules)
     if not ages or now + 1 >= len(ages):
         return None
     want = ages[now + 1]
     done = [b for b in state["buildings"].values() if b["done"]]
     kinds = {b["kind"] for b in done} | ({"wall"} if (state.get("wall") or {}).get("closed") else set())
-    return {"name": want["name"], "a": want["a"], "people": [len(state["bots"]), want.get("people", 0)], "stands": [len(done), want.get("stands", 0)],
+    kinds |= ({"great_work"} if works_done(state, rules) else set()) | ({"speaker"} if holder(state, rules, "speaker") else set())      # (what a great city asks for beyond buildings)
+    return {"name": want["name"], "a": want["a"], "people": [len(state["bots"]), lives.people(state, rules, want["name"], want.get("people", 0))], "stands": [len(done), want.get("stands", 0)],
             "lacks": [k for k in want.get("has", []) if k not in kinds]}
 
 
@@ -597,9 +1155,662 @@ def _grow(state, rules, events):
     while nxt and nxt["people"][0] >= nxt["people"][1] and nxt["stands"][0] >= nxt["stands"][1] and not nxt["lacks"]:
         state["age"] = age(state, rules) + 1
         events.append({"t": state["tick"], "k": "age", "age": state["age"], "name": nxt["name"], "people": nxt["people"][0], "stands": nxt["stands"][0]})
+        _moment(state, rules, f"the town became {nxt['a']}", f"the {nxt['name']}")
         if since(rules, "feasts", state["tick"]):       # that is kept with a feast, the next time the bell rings
             state["feast_due"] = f"the feast for the new {nxt['name']}"
         nxt = _next_age(state, rules)
+
+
+# -- after the city (engine 26): great works, offices, and a fifth stage --------------------------------------------------
+# A city can decide on a great work at its assembly (a lighthouse, a mill and bakery, a school, a bathhouse at the hot
+# spring): one at a time, built by everyone in three stages, and each changes something once it stands. A town elects
+# a speaker, a keeper of the store and a captain of the watch, each for a season, from two the world names by what they
+# have done. And a city with a great work and a speaker is a great city.
+def all_ages(rules, t):
+    """The stages a town can reach, as this world knows them at that moment: camp, village, town, city; and, where the
+    rules know it, the one after. None in a world without stages."""
+    ages, more = since(rules, "ages", t), since(rules, "greater", t)
+    return (list(ages) + [more] if more else ages) if ages else ages
+
+
+def works(state, rules):
+    return since(rules, "works", state["tick"])
+
+
+def town_most(state, rules) -> int:
+    """How many inhabitants the town can come to hold: thirty, and more once a mill and bakery feeds them."""
+    return max(rules["child"].get("town_most", 30), (work_done(state, rules, "mill") or {}).get("town_most", 0))
+
+
+def work_of_town(state, rules, kind=None):
+    """The great work the town has (of that kind, or any): the building, in whatever stage; None when there is none."""
+    great = [b for b in sorted(state["buildings"].values(), key=lambda b: b["id"]) if (rules["buildings"].get(b["kind"]) or {}).get("great") and (kind is None or b["kind"] == kind)]
+    return great[0] if great and works(state, rules) else None
+
+
+def work_done(state, rules, kind):
+    """What a finished great work of this kind changes (its rule); None while it does not stand in all its stages."""
+    rule = works(state, rules)
+    b = work_of_town(state, rules, kind) if rule else None
+    return ((rules.get("laws") or {}).get("kinds") or {}).get(kind) if b and b["done"] and b.get("level", 1) >= len(rule["stages"]) and not b.get("up") else None
+
+
+def works_done(state, rules) -> list:
+    """The kinds of great work that stand finished."""
+    return [k for k, b in sorted(rules["buildings"].items()) if b.get("great") and work_done(state, rules, k)] if works(state, rules) else []
+
+
+def wanted_work(state, rules) -> str:
+    """The great work the town has decided on and not yet laid out ("" when there is none)."""
+    return (state.get("works") or {}).get("wanted", "") if works(state, rules) else ""
+
+
+def work_under_way(state, rules):
+    """The great work that is decided on or being built: its kind ("" when the town is free to decide on one)."""
+    rule = works(state, rules)
+    if not rule:
+        return ""
+    for b in sorted(state["buildings"].values(), key=lambda b: b["id"]):
+        if (rules["buildings"].get(b["kind"]) or {}).get("great") and (not b["done"] or b.get("up") or b.get("level", 1) < len(rule["stages"])):
+            return b["kind"]
+    return wanted_work(state, rules)
+
+
+def _stage(state, rules, b, by, t):
+    """The next stage of a great work begins: what it takes, and how much work."""
+    stages = works(state, rules)["stages"]
+    level = b.get("level", 1) + 1
+    if level <= len(stages):
+        step = stages[level - 1]
+        b["up"] = {"level": level, "need": dict(step.get("cost") or {}), "progress": 0.0, "work": step.get("work", 1000), "by": by, "since": t, "touched": t}
+
+
+def _great_site(state, rules, kind, taken, near):
+    """Where a great work that belongs somewhere would stand: a lighthouse at the water's edge, the bathhouse two steps
+    from the hot spring; each on the free tile that is closest to the town's middle and can be walked to."""
+    where, (w, h), (cx, cy) = rules["buildings"][kind]["great"], state["size"], state["center"]
+    rows, nodes, water, steps = state["rows"], state["nodes"], rules["terrain"]["water"]["char"], _land(state, rules)[2]
+    free = lambda x, y: 0 <= x < w and 0 <= y < h and rows[y][x] != water and (x, y) not in taken and (x, y) not in near and f"{x},{y}" not in nodes and steps[y * w + x] >= 0
+    if where == "spring":
+        spring = next((m for m in found_places(state, "spring")), None)
+        spots = [(x, y) for x in range(spring["pos"][0] - 2, spring["pos"][0] + 3) for y in range(spring["pos"][1] - 2, spring["pos"][1] + 3)
+                 if max(abs(x - spring["pos"][0]), abs(y - spring["pos"][1])) == 2 and free(x, y)] if spring else []
+    else:
+        ok = {rules["terrain"]["meadow"]["char"], rules["terrain"]["soil"]["char"]}
+        spots = [(x, y) for y in range(h) for x in range(w) if free(x, y) and rows[y][x] in ok and any(0 <= x + dx < w and 0 <= y + dy < h and rows[y + dy][x + dx] == water for dx, dy in SIDES)
+                 and abs(x - cx) + abs(y - cy) >= 4]
+    return list(min(spots, key=lambda p: (abs(p[0] - cx) + abs(p[1] - cy), p[1], p[0]))) if spots else None
+
+
+def offices(state, rules):
+    return since(rules, "offices", state["tick"])
+
+
+def holder(state, rules, key):
+    """Whoever holds this office: the inhabitant, or None (nobody was elected yet, or whoever was has died)."""
+    o = (state.get("offices") or {}).get(key) if offices(state, rules) else None
+    return state["bots"].get(o["bot"]) if o else None
+
+
+def in_office(state, rules, key):
+    """What this office changes while someone holds it (its rule); None while nobody does."""
+    return rules["offices"]["kinds"].get(key) if holder(state, rules, key) else None
+
+
+def office_of(state, rules, bid) -> str:
+    """The office this one holds ("" for none)."""
+    return next((k for k in sorted((state.get("offices") or {})) if (holder(state, rules, k) or {}).get("id") == bid), "") if offices(state, rules) else ""
+
+
+def candidates(state, rules, key) -> list:
+    """The two the town chooses between for an office: of its grown ones who hold no office, the two who have done most
+    of what the office is about (and are most of the nature for it). [] when there are no two."""
+    rule = offices(state, rules)
+    kind = (rule or {}).get("kinds", {}).get(key)
+    if not kind:
+        return []
+    day = state["tick"] // rules["day"]
+    def score(b):
+        tally = b.get("tally") or {}
+        done = sum(w * (tally.get(what) if isinstance(tally.get(what), (int, float)) else len(tally.get(what) or ())) for what, w in sorted(kind.get("tally", {}).items()))
+        return done + 6 * b["traits"].get(kind.get("trait", ""), 0.5) + 0.5 * _noise(state["seed"], 7307 + int(b["id"][1:]), day // 7 + sum(map(ord, key)))
+    there = (state.get("assembly") or {}).get("open")              # (while the town stands gathered: of those who came)
+    free = [b for b in grown(state, rules) if not office_of(state, rules, b["id"]) and (not there or attending(state, b))]
+    return [b["id"] for b in sorted(free, key=lambda b: (-score(b), int(b["id"][1:])))[:2]] if len(free) >= 2 else []
+
+
+def election_due(state, rules) -> str:
+    """The office the town fills this evening ("" for none): at an open assembly that has no other matter yet, the
+    first office nobody holds or whose season is over."""
+    rule, meet, t = offices(state, rules), state.get("assembly"), state["tick"]
+    if not rule or not meet or not meet["open"] or meet.get("kind") or meet.get("stranger") or meet.get("dispute") or meet.get("custom"):
+        return ""
+    if age(state, rules) < rule.get("age", 0) or len(grown(state, rules)) < rule.get("least", 0):
+        return ""
+    for key, kind in rule["kinds"].items():
+        if kind.get("tower") and not (since(rules, "wolves", t) and any(q["kind"] == "tower" and q["done"] for q in (state.get("wall") or {}).get("parts", ()))):
+            continue
+        held = (state.get("offices") or {}).get(key)
+        if (not held or held["bot"] not in state["bots"] or t >= held["until"]) and candidates(state, rules, key):
+            return key
+    return ""
+
+
+def elect(state, rules):
+    """How a town that asks no model fills an office: everyone who stands at the assembly is for the one of the two it
+    likes better, with some chance in it. Returns the command (see `elect` in command()), or None."""
+    key = election_due(state, rules)
+    if not key:
+        return None
+    a, b = candidates(state, rules, key)
+    day, seed, for_a, for_b = state["tick"] // rules["day"], state["seed"], [], []
+    for v in grown(state, rules):
+        if not attending(state, v):
+            continue
+        like = lambda o: 1.0 if v["id"] == o else v["bonds"].get(o, {}).get("l", 0) + 0.3 * _noise(seed, 7331 + int(v["id"][1:]) * 31 + int(o[1:]), day)
+        (for_a if like(a) >= like(b) else for_b).append(v["id"])
+    return {"elect": key, "a": a, "b": b, "for": for_a, "against": for_b}
+
+
+# -- hard times (engine 27): fevers, and what comes down on a town once a season --------------------------------------------
+# A world has them or is spared them: state["hard"] is "some", "many" or nothing. It is chosen in the world maker, or
+# switched on later with the `hard` command; a town from before has none until someone switches them on.
+def hard(state, rules):
+    """How hard this world's times are, as its rule ({"ill": how readily a fever comes, "strike": how likely it is
+    that a season brings a calamity}); None in a world that is spared them."""
+    return (since(rules, "hard", state["tick"]) or {}).get(state.get("hard") or "")
+
+
+def ills(state, rules):
+    """The rules of illness where this world has it; None where it is spared."""
+    return since(rules, "ills", state["tick"]) if hard(state, rules) else None
+
+
+def the_ill(state) -> list:
+    """Everyone who has a fever, by id."""
+    return [state["bots"][k] for k in sorted(state["bots"], key=lambda k: int(k[1:])) if state["bots"][k].get("ill")]
+
+
+def _herbs(state, rules):
+    """Where times are hard, herbs grow in the forest: placed once, from numbers of their own, where nothing stands."""
+    if "herbs" in rules["nodes"] and "herbs" not in state.get("seeded", []):
+        mapgen.add(Rng(state["seed"] * 40503 + 77), state["rows"], state["nodes"], rules, ["herbs"], taken=[b["pos"] for b in state["buildings"].values()])
+        state["seeded"] = list(state.get("seeded", [])) + ["herbs"]
+        state["nodes_v"] = state.get("nodes_v", 0) + 1
+
+
+def _fall_ill(state, rules, bot, why, events, by=None):
+    """A fever takes hold of someone: what it was doing is over, and it had better lie down."""
+    t = state["tick"]
+    old = botlib.stage(bot, t, rules) == "elder"                   # (in the old a fever takes longer, and wears them down even in bed: see _mend)
+    bot["ill"] = dict({"t": t, "why": why, "left": float(rules["ills"]["course"]) * (rules["ills"].get("old_course", 1.0) if old else 1.0)}, **({"from": by["id"]} if by else {}))
+    state["fevers"] = state.get("fevers", 0) + 1
+    task = bot["task"]
+    if task and not task.get("reflex") and task["kind"] not in ("rest", "eat", "raise"):
+        bot["task"] = None
+    _feel(bot, "feverish", t, rules["day"])
+    events.append(dict({"t": t, "k": "ill", "bot": bot["id"], "why": why, "pos": list(bot["pos"])}, **({"from": by["id"]} if by else {})))
+
+
+def _spared(state, rules, bot) -> bool:
+    """Can a fever not take this one just now: it has one, or has had one not long ago."""
+    return bool(bot.get("ill")) or state["tick"] - bot.get("well", -10 ** 9) < rules["ills"]["well_days"] * rules["day"]
+
+
+def _fevers(state, rules, events, rng):
+    """Once an hour: does a fever take someone? A small chance for everyone on a cold or wet night, a greater one for
+    whoever the cold has bitten within the hour, for whoever goes hungry, and for the old; a town of a handful is
+    spared."""
+    rule, t = ills(state, rules), state["tick"]
+    if not rule or len(state["bots"]) < rule["least"]:
+        return
+    k, sky = hard(state, rules)["ill"], weather(state, rules)
+    damp = rule.get("damp", 0) if clock(state, rules)["night"] and (sky["cold"] or sky["sky"] in FALLS) else 0
+    for bid in sorted(state["bots"], key=lambda b: int(b[1:])):
+        bot = state["bots"][bid]
+        roll = rng.random()            # drawn for everyone, so that one's luck does not shift the others'
+        if _spared(state, rules, bot):
+            continue
+        old = botlib.stage(bot, t, rules) == "elder"
+        cold, hungry = t - bot.get("chilled", -10 ** 9) < 60, bot["hunger"] >= 75
+        p = damp + (rule["cold"] if cold else 0) + (rule["hunger"] if hungry else 0) + (rule["old"] if old else 0)
+        if roll < p * k * (1.5 if old else 1):
+            _fall_ill(state, rules, bot, "cold" if cold or (damp and not hungry) else "hunger" if hungry else "age", events)
+
+
+def _mend(state, rules, bot, events, lying, roofed, old):
+    """One tick of a fever: it passes with rest (best under a roof, and sooner with someone by one's side), and it
+    wears down whoever stays on its feet or goes hungry. Returns True when it has passed."""
+    rule, fever, t = rules["ills"], bot["ill"], state["tick"]
+    gain = rule["roof"] if lying and roofed else rule["bed"] if lying else rule["up"]
+    if t < fever.get("sat", 0):
+        gain *= (law(state, rules, "vigil") or {}).get("sat", rule["sat"])
+    fever["left"] = round(fever["left"] - gain, 2)
+    wear = (0.0 if lying and bot["hunger"] < rule["hungry"] else 0.5 if lying else 1.0) + (1.0 if old else 0.0)       # up and about, or hungry, or old: it wears one down
+    if wear:
+        bot["health"] = round(bot["health"] - rule["hurt"] * wear, 3)
+    if fever["left"] > 0:
+        return False
+    del bot["ill"]
+    bot["well"] = t
+    by = [b for b in fever.get("by", []) if b in state["bots"]]
+    for b in by:                       # whoever sat with it has seen it through
+        _count(state, rules, state["bots"][b], "mended")
+    _feel(bot, "relieved", t, 480, "the fever has passed")
+    events.append({"t": t, "k": "recovered", "bot": bot["id"], "days": round((t - fever["t"]) / rules["day"], 1), "by": by, "remedy": bool(fever.get("remedy")), "pos": list(bot["pos"])})
+    return True
+
+
+def vigil_turn(state, rules) -> dict:
+    """Whose turn it is tonight to sit with whom, by the town's custom: {whoever is ill: whose turn it is}. From the
+    evening on, one of the grown who are well for each one who is ill, by turns. {} at any other time, and in a town
+    without the custom."""
+    rule, sick = law(state, rules, "vigil"), the_ill(state)
+    if not rule or not sick or state["tick"] % rules["day"] < rule["from"]:
+        return {}
+    well = [b["id"] for b in grown(state, rules) if not b.get("ill")]
+    day = state["tick"] // rules["day"]
+    return {o["id"]: well[(day + i) % len(well)] for i, o in enumerate(sick)} if well else {}
+
+
+def _sickbed(state, rules, bot) -> list:
+    """What someone with a fever can do: lie down, eat, fetch food if it has none. For anything else it is too weak."""
+    he = botlib.pro(bot)["he"]
+    out = [{"id": "rest", "text": ("go home and lie down" if bot["home"] else f"lie down where {he} is") + f": {he} has a fever, and it passes with rest", "group": "sleep"}]
+    if bot["pack"].get("food", 0) > 0:
+        out.append({"id": "eat", "text": f"eat now from the {bot['pack']['food']} food {he} carries", "group": "eat"})
+    elif any(s["goods"].get("food", 0) > 0 for s in _stores(state)) and room(rules, bot, "food") > 0:
+        out.append({"id": "take:food", "text": "fetch food from the store", "group": "food", "short": "fetch some from the town's store", "brief": "fetch some from the town's store"})
+    out.append({"id": "idle", "text": f"stay on {botlib.pro(bot)['his']} feet a while, weak as {he} is", "group": "idle"})
+    return out
+
+
+def _care(state, rules, bot, dist) -> list:
+    """Whom this one could sit with: those who lie ill within a walk, as long as nobody has sat with them for a while
+    and nobody is on the way there. By the custom of sitting with the ill by turns: whoever's turn it is, whenever."""
+    rule, t, w = since(rules, "ills", state["tick"]), state["tick"], state["size"][0]
+    if not rule or bot.get("ill"):
+        return []
+    turn, out = vigil_turn(state, rules), []
+    for o in the_ill(state):
+        d = dist[o["pos"][1] * w + o["pos"][0]]
+        mine = turn.get(o["id"]) == bot["id"]
+        if o is bot or d < 0 or d > rule["near"] or any(x["task"] and x["task"]["kind"] == "tend" and x["task"]["arg"] == o["id"] for x in state["bots"].values()):
+            continue
+        if not mine and t - o["ill"].get("sat_at", -10 ** 9) < rule["again"]:
+            continue
+        p = botlib.pro(o)
+        remedy = _have(state, bot, "remedy") > 0 and not o["ill"].get("remedy")
+        # (asked on a Tiiny of sixteen who stood beside someone ill: "sit with X, who lies ill" got 0.08 on average and was
+        # nobody's first choice; this, 0.15, and three times the first)
+        brief = (f"go to {o['name']}, {knows(bot, o['id'])}, who lies ill with a fever and alone, and sit with {p['him']}: with someone by {p['his']} side {p['he']} mends sooner"
+                 + (f"; and bring {p['him']} a remedy" if remedy else "") + (f" (it is {bot['name']}'s turn tonight, by the town's custom)" if mine else ""))
+        text = (f"go to {o['name']}, {knows(bot, o['id'])}, who lies ill with a fever and alone {d} steps away, and sit with {p['him']}: with someone by {p['his']} side {p['he']} mends sooner"
+                + (f"; and bring {p['him']} a remedy, which halves what is left of it" if remedy else "") + (f": it is {bot['name']}'s turn tonight, by the town's custom" if mine else ""))
+        out.append({"id": f"tend:{o['id']}", "text": text, "group": "care", "short": text, "brief": brief})
+    return out[:2]
+
+
+# What comes down on a town where times are hard: a flood in spring, a fire or a drought in summer, a blizzard in winter.
+# One a season at the most, and the sky says so a day ahead (state["calamity"]: {"kind", "warn", "at", "until"}).
+def calamity(state, rules):
+    """The calamity that is on its way, or upon the town; None when there is none."""
+    return state.get("calamity") if since(rules, "calamities", state["tick"]) else None
+
+
+def upon(state, rules, kind=None, t=None):
+    """The calamity that is upon the town at this moment (it has struck and is not over); None before and after.
+    With `kind`: only if it is of that kind."""
+    c, t = state.get("calamity") if rules.get("calamities") else None, state["tick"] if t is None else t
+    return c if c and c["at"] <= t < c["until"] and kind in (None, c["kind"]) else None
+
+
+def shore(state, rules) -> set:
+    """The land that lies beside water: {(x, y)}. That is where a flood stands."""
+    key = ("shore", state["seed"], state["size"][0], state["size"][1], sum(1 for b in state["buildings"].values() if b["kind"] == "bridge"))
+    hit = _memo.get("shore")
+    if hit and hit[0] == key:
+        return hit[1]
+    (w, h), rows, water = state["size"], state["rows"], rules["terrain"]["water"]["char"]
+    out = {(x, y) for y in range(h) for x in range(w) if rows[y][x] != water and any(0 <= x + dx < w and 0 <= y + dy < h and rows[y + dy][x + dx] == water for dx, dy in SIDES)}
+    _memo["shore"] = (key, out)
+    return out
+
+
+def _in_reach(state, rules, kind) -> list:
+    """What a calamity of this kind would strike, as things stand: the fields, paved stretches and bridges by the water
+    for a flood, the dwellings for a fire, the fields for a drought. A blizzard strikes everyone."""
+    done = [b for b in sorted(state["buildings"].values(), key=lambda b: b["id"]) if b["done"]]
+    if kind == "flood":
+        wet = shore(state, rules)
+        return [b["id"] for b in done if (b["kind"] == "field" and tuple(b["pos"]) in wet) or (b["kind"] == "bridge" and not b.get("up"))] \
+            + sorted(k for k in (state.get("paved") or {}) if (int(k.partition(",")[0]), int(k.partition(",")[2])) in wet)
+    if kind == "fire":
+        return [b["id"] for b in done if b["kind"] in ("house", "shelter") and not b.get("up")]
+    if kind == "drought":
+        return [b["id"] for b in done if b["kind"] == "field"]
+    return ["everyone"]
+
+
+def _alarm(state, rules, pos, far, events=None):
+    """Something is the matter at `pos`: whoever is within earshot stops work, wakes, and chooses anew."""
+    for bot in state["bots"].values():
+        task = bot["task"]
+        if abs(bot["pos"][0] - pos[0]) + abs(bot["pos"][1] - pos[1]) <= far and task and not task.get("reflex") and (task["kind"] in STOPS or task["kind"] == "rest"):
+            bot["task"] = None
+
+
+def _strike(state, rules, c, events, rng):
+    """The calamity that was coming is here: what it does at once."""
+    t, v = state["tick"], rules["calamities"]["kinds"][c["kind"]]
+    ev = {"t": t, "k": "calamity", "kind": c["kind"], "name": v["name"], "until": c["until"]}
+    if c["kind"] == "flood":           # the water comes over its banks: what grows by it is lost, paved ways are washed out, and bridges need mending
+        wet, fields, washed, spans = shore(state, rules), 0, 0, 0
+        for hid in sorted(state["buildings"]):
+            b = state["buildings"][hid]
+            if b["kind"] == "field" and b["done"] and tuple(b["pos"]) in wet:
+                fields += 1 if b.get("planted") or b.get("ready") or b.get("crop") else 0
+                b["planted"], b["grown"], b["ready"] = 0, 0, False
+                b.pop("crop", None)
+            elif b["kind"] == "bridge" and b["done"] and not b.get("up"):
+                b["up"] = {"mend": True, "level": b.get("level", 1), "need": dict(v["mend"]), "progress": 0.0, "work": v["work"], "by": "", "since": t, "touched": t}
+                spans += 1
+        for key in sorted(state.get("paved") or {}):
+            roll = rng.random()
+            if (int(key.partition(",")[0]), int(key.partition(",")[2])) in wet and roll < v["paved"]:
+                del state["paved"][key]
+                washed += 1
+        for key in [k for k in sorted(state.get("trails") or {}) if (int(k.partition(",")[0]), int(k.partition(",")[2])) in wet]:
+            del state["trails"][key]
+        state["ways_v"] = state.get("ways_v", 0) + 1
+        ev.update(fields=fields, paved=washed, bridges=spans)
+    elif c["kind"] == "fire":          # a dwelling catches fire in the night
+        homes = _in_reach(state, rules, "fire")
+        if not homes:
+            state["calamity"] = None
+            return
+        b = state["buildings"][homes[rng.randint(0, len(homes) - 1)]]
+        b["fire"] = {"t": t, "heat": float(v["heat"]), "burnt": 0.0, "by": []}
+        c["building"] = b["id"]
+        _alarm(state, rules, b["pos"], rules["calamities"]["hear"])
+        for o in state["bots"].values():       # whoever sleeps in it is out of it at once
+            if o["home"] == b["id"]:
+                _feel(o, "frightened", t, 240, "the fire")
+        ev.update(building=b["id"], of=b["kind"], pos=list(b["pos"]), owners=list(b.get("owners") or ()))
+    events.append(ev)
+
+
+def _fires(state, rules, events, falls):
+    """A fire grows while nobody fights it, and eats the house: water puts it out, bucket by bucket, and so does rain.
+    A house that has burnt through is gone."""
+    t, v = state["tick"], rules["calamities"]["kinds"]["fire"]
+    for hid in sorted(k for k, b in state["buildings"].items() if b.get("fire")):
+        b = state["buildings"][hid]
+        f = b["fire"]
+        f["heat"] = round(min(100.0, f["heat"] + v["grow"]) - (v["rain"] if falls else 0), 2)
+        f["burnt"] = round(f["burnt"] + v["burn"] * max(0.0, f["heat"]) / 100, 3)
+        if f["heat"] > 0 and f["burnt"] < 100:
+            continue
+        by = [k for k in f["by"] if k in state["bots"]]
+        if f["heat"] <= 0:             # out: it stands, scorched
+            del b["fire"]
+            b["scorched"] = t
+            for k in by:
+                _count(state, rules, state["bots"][k], "doused")
+                _feel(state["bots"][k], "relieved", t, 240, "the fire is out")
+            events.append({"t": t, "k": "doused", "building": hid, "kind": b["kind"], "by": by, "burnt": int(f["burnt"]), "rain": bool(falls), "pos": list(b["pos"]), "owners": list(b.get("owners") or ())})
+        else:                          # burnt to the ground: whoever lived there has no roof now
+            lived = sorted(k for k, o in state["bots"].items() if o["home"] == hid)
+            for o in state["bots"].values():
+                if o["home"] == hid:
+                    o["home"] = None
+                    _feel(o, "grieving", t, rules["day"], "the house that burnt down")
+                if o["task"] and o["task"].get("arg") == hid:
+                    o["task"] = None
+            del state["buildings"][hid]
+            state["nodes_v"] = state.get("nodes_v", 0) + 1
+            events.append({"t": t, "k": "burnt", "building": hid, "kind": b["kind"], "name": b.get("name", ""), "by": by, "lived": lived, "pos": list(b["pos"]), "owners": list(b.get("owners") or ())})
+        c = state.get("calamity")
+        if c and c["kind"] == "fire" and c.get("building") == hid:
+            state["calamity"] = None
+            events.append({"t": t, "k": "over", "kind": "fire", "name": v["name"]})
+
+
+def _calamities(state, rules, events, rng, now, falls):
+    """Every tick: a fire burns; what was coming strikes when its hour has come; what is upon the town ends. And once
+    a day, where times are hard: does this season bring something (one a season at the most, never in its last days,
+    and a camp is spared)? Then the sky says so a day ahead."""
+    rule, t = since(rules, "calamities", state["tick"]), state["tick"]
+    if not rule:
+        return
+    if any(b.get("fire") for b in state["buildings"].values()):
+        _fires(state, rules, events, falls)
+    c = state.get("calamity")
+    if c:
+        v = rule["kinds"][c["kind"]]
+        if t == c["at"]:
+            _strike(state, rules, c, events, rng)
+        elif c["kind"] == "drought" and c["at"] < t < c["until"] and _sent(state, t) == "rain":      # rain that was sent ends a drought
+            state["calamity"] = None
+            events.append({"t": t, "k": "over", "kind": "drought", "name": v["name"], "by": "rain"})
+        elif t >= c["until"]:
+            state["calamity"] = None
+            if c["kind"] == "blizzard":
+                state["snowed"] = t        # (the snow it left lies for a while)
+            events.append({"t": t, "k": "over", "kind": c["kind"], "name": v["name"]})
+        return
+    level = hard(state, rules)
+    if not level or now["minute"] != 0 or age(state, rules) < rule["age"]:
+        return
+    season, left = now["day"] // rules["season_days"], rules["season_days"] - now["day"] % rules["season_days"]
+    if state.get("struck") == season or left <= rule["spare"]:
+        return
+    roll, pick = rng.random(), rng.random()
+    fit = [k for k, v in rule["kinds"].items() if v["season"] == now["season"] and _in_reach(state, rules, k)]
+    if fit and roll < 1 - (1 - level["strike"]) ** (1 / max(1, rules["season_days"] - rule["spare"])):
+        kind = fit[min(len(fit) - 1, int(pick * len(fit)))]
+        v = rule["kinds"][kind]
+        at = t + rules["day"] + v["at"]
+        state["calamity"] = {"kind": kind, "warn": t, "at": at, "until": at + v.get("length", 30 * rules["day"])}
+        state["struck"] = season
+        events.append({"t": t, "k": "omen", "kind": kind, "name": v["name"], "at": at, "text": v["omen"]})
+
+
+# -- generations (engine 27): weddings, coming of age, and what the skilled pass on to the young ----------------------------
+def kin(state, rules):
+    return since(rules, "kin", state["tick"])
+
+
+def related(a, b) -> bool:
+    """Parent and child, or two who have a parent in common."""
+    pa, pb = set(a.get("parents") or ()), set(b.get("parents") or ())
+    return a["id"] in pb or b["id"] in pa or bool(pa & pb)
+
+
+def _can_wed(state, rules, a, b) -> bool:
+    """May `a` ask `b` to share a roof: both grown and neither a pair with anyone, close and well known to each other,
+    not kin, not asked in the last days, and no wedding waiting to be held."""
+    rule, t = (kin(state, rules) or {}).get("wed"), state["tick"]
+    if not rule or not since(rules, "pairs", t) or a.get("pair") or b.get("pair") or related(a, b) or wedding_due(state, rules):
+        return False
+    bond, back = a["bonds"].get(b["id"], {"k": 0, "l": 0}), b["bonds"].get(a["id"], {"k": 0, "l": 0})
+    if bond["l"] < rule["bond"] or bond["k"] < rule["known"] or back["l"] <= 0:
+        return False
+    return t - a.get("asked", {}).get(b["id"], -10 ** 9) >= rule["again"] * rules["day"]
+
+
+def wedding_due(state, rules, now=False):
+    """The wedding that waits to be held: {"a", "b", "t", "tries"}, as long as both are there and neither has become a
+    pair with someone since; None otherwise. With `now`: only if it can be held tonight (neither of the two lies ill:
+    a wedding waits for the bride or the groom to be well)."""
+    w = state.get("wedding") if kin(state, rules) else None
+    if not w:
+        return None
+    a, b = state["bots"].get(w["a"]), state["bots"].get(w["b"])
+    other = lambda x, y: x.get("pair") and x["pair"] != y["id"]          # (two who became a pair meanwhile, through a child, are still wed)
+    return w if a and b and not other(a, b) and not other(b, a) and not (now and (a.get("ill") or b.get("ill"))) else None
+
+
+def trades_open(state, rules) -> list:
+    """The trades someone can take up in this town as it stands: the work on the land always; weaving, smithing, the
+    sheep and healing where the town has the place for them."""
+    done = {b["kind"] for b in state["buildings"].values() if b["done"]}
+    needs = {"weave": "weaver", "smith": "smithy", "herd": "pen", "heal": "healer"}
+    return [w for w in (since(rules, "skills", state["tick"]) or {}).get("trades", {}) if needs.get(w, "") in done | {""} and (w != "heal" or ills(state, rules))]
+
+
+def trade_for(state, rules, bot) -> str:
+    """The trade a young one takes up when nobody chooses for it: what it has practised most; else the one the town
+    has the fewest hands for."""
+    open_ = trades_open(state, rules)
+    if not open_:
+        return ""
+    skill = bot.get("skill") or {}
+    best = max(open_, key=lambda w: (skill.get(w, 0), -open_.index(w)))
+    if skill.get(best, 0) > 0:
+        return best
+    hands = lambda w: sum(1 for o in state["bots"].values() if o.get("trade") == w or (o.get("skill") or {}).get(w, 0) >= rules["skills"]["levels"][0][0])
+    return min(open_, key=lambda w: (hands(w), open_.index(w)))
+
+
+def _take_trade(state, rules, bot, work, events):
+    """A young one has come of age and takes up its trade: it is practised at it from this day, and is given the tool
+    for it, the best the town can make, if it has none."""
+    t, rite = state["tick"], kin(state, rules)["of_age"]
+    skill = bot.setdefault("skill", {})
+    skill[work] = max(skill.get(work, 0), rite["skill"])
+    bot["trade"] = work
+    made = {b["kind"] for b in state["buildings"].values() if b["done"]}
+    tool = tool_for(rules, work) if since(rules, "tools", t) else ""
+    tiers = [tier for tier, r in (rules.get("tiers") or {}).items() if r["at"] in made]
+    given = bool(tool and tiers and not (bot.get("tools") or {}).get(tool))
+    if given:
+        bot.setdefault("tools", {})[tool] = [tiers[-1], rules["tiers"][tiers[-1]]["uses"]]
+    state["of_age"] = [k for k in state.get("of_age") or [] if k != bot["id"]]
+    name = rules["skills"]["trades"][work]
+    _feel(bot, "proud", t, 480, f"being a {name} now")
+    events.append(dict({"t": t, "k": "of_age", "bot": bot["id"], "trade": work, "name": name, "pos": list(bot["pos"])}, **({"tool": tool, "tier": tiers[-1]} if given else {})))
+
+
+def lesson(state, rules, old, young) -> str:
+    """What `old` could show `young`: the work `old` is skilled at and `young` knows less than half as well, the one
+    `old` has done most of. "" when there is nothing to show, when the two are not a generation apart, when the
+    young one was shown something in the last days, or when `old` has taught someone today already."""
+    rule, t = (kin(state, rules) or {}).get("teach"), state["tick"]
+    if not rule or not since(rules, "skills", t) or old.get("guest") or young.get("guest"):
+        return ""
+    apart = (young["born"] - old["born"]) // rules["day"]
+    if apart < rules["life"]["adult_days"] or botlib.age_days(young, t, rules) >= rules["life"]["adult_days"] + rule["young"]:
+        return ""
+    if t - young.get("shown", -10 ** 9) < rule["again"] * rules["day"] or t - max((old.get("taught") or {"": -10 ** 9}).values()) < rule.get("daily", 1) * rules["day"]:
+        return ""                  # (a young one is shown something every few days, and nobody teaches all day)
+    mine, theirs = old.get("skill") or {}, young.get("skill") or {}
+    works = sorted((w for w in rules["skills"]["trades"] if mine.get(w, 0) >= rule["least"] and theirs.get(w, 0) * 2 < mine[w]), key=lambda w: (-mine[w], w))
+    return works[0] if works else ""
+
+
+# -- their own culture (engine 28): a stone the town carves, years with names, feasts of their own, paintings -----------------
+# What the town remembers (moments()): the day it was founded, each new stage, the wall closed, a great work finished,
+# the first wedding, the last founder's death. Once it has a monument, a line may be carved into it for the newest of
+# them (state["carve"] is the one waiting; the first line is for the founding), a feast of its own may be founded for
+# any of them (state["own_feasts"]), and each year that ends is given a name (state["years"]). The town's song and its
+# paintings are words and pictures, not the world's own: they are in the record (say events with the topic "verse",
+# and painted events; the pictures themselves are kept beside the world: record.py).
+def culture(state, rules):
+    return since(rules, "culture", state["tick"])
+
+
+def year_days(rules) -> int:
+    return rules["season_days"] * len(rules["seasons"])
+
+
+def moments(state, rules) -> list:
+    """What the town remembers, oldest first: [{"t", "why", "short"}], its founding first (every town has that one,
+    also one from before there were moments)."""
+    if not culture(state, rules):
+        return []
+    return [{"t": 0, "why": f"{state['name']} was founded", "short": "the founding"}] + (state.get("moments") or [])
+
+
+def _monument(state) -> bool:
+    return any(b["kind"] == "monument" and b["done"] for b in state["buildings"].values())
+
+
+def _moment(state, rules, why, short, carve=True):
+    """Something the town will remember happened just now: kept (the newest dozen), and, where a monument stands, a
+    line for it may be carved."""
+    if not culture(state, rules):
+        return
+    t = state["tick"]
+    kept = state.setdefault("moments", [])
+    kept.append({"t": t, "why": why, "short": short})
+    del kept[:-rules["culture"].get("moments", 12)]
+    if carve and _monument(state):
+        state["carve"] = {"t": t, "why": why}
+
+
+def stone_lines(state) -> list:
+    return state.get("stone") or []
+
+
+def carve_line(state, rules) -> str:
+    """The line waiting to be carved, in plain words, where nobody finds better ones: "The wall was closed on day 40." """
+    c = state.get("carve") or {}
+    return f"{c['why'][:1].upper()}{c['why'][1:]} on day {c['t'] // rules['day'] + 1}." if c else ""
+
+
+def carved(text, most=120) -> str:
+    """A line for the stone as someone gave it: one line, without the quotation marks around it; its full stop stays."""
+    text = " ".join(str(text or "").replace("“", " ").replace("”", " ").replace('"', " ").split()).strip(" ,:;'’*_-")
+    return (text[:most].rsplit(" ", 1)[0] + "." if len(text) > most else text) if text else ""
+
+
+def occasion(state, rules):
+    """What a feast of the town's own could be kept for: the oldest moment the town remembers that has no feast yet
+    (nor one voted down a little while ago). None when there is none, or the town keeps enough feasts of its own."""
+    rule = culture(state, rules)
+    if not rule or len(state.get("own_feasts") or []) >= rule.get("feasts", 3):
+        return None
+    kept, tried = {f["why"] for f in state.get("own_feasts") or []}, state.get("tried") or {}
+    for m in moments(state, rules):
+        if m["why"] not in kept and state["tick"] - tried.get("feastday:" + m["why"], -10 ** 9) >= rules["laws"]["again"] * rules["day"]:
+            return m
+    return None
+
+
+def own_feast_today(state, rules):
+    """The feast of the town's own that is kept today, if any: its name. (Not on the day it was founded.)"""
+    if not culture(state, rules):
+        return None
+    day = clock(state, rules)["day"]
+    return next((f["name"] for f in state.get("own_feasts") or [] if f["on"] == day % year_days(rules) and day > f["t"] // rules["day"]), None)
+
+
+def year_due(state, rules):
+    """The year that has ended last, by its number from 0, while it has no name yet; None otherwise. (In a town from
+    before there were names, the years that ended before are left without.)"""
+    if not culture(state, rules):
+        return None
+    n = clock(state, rules)["year"] - 1
+    if n < 0 or str(n) in (state.get("years") or {}) or (n + 1) * year_days(rules) * rules["day"] < (rules.get("since") or {}).get("culture", 0):
+        return None
+    return n
+
+
+def year_name(state, rules, n) -> str:
+    """A plain name for a year that has ended, by what the town remembers of it ("the year of the wall"); else by
+    what there was most of in it: farewells, children, strangers, building; else "the quiet year"."""
+    start, end = n * year_days(rules) * rules["day"], (n + 1) * year_days(rules) * rules["day"]
+    of = [m for m in moments(state, rules) if start <= m["t"] < end]
+    if of:
+        return f"the year of {of[-1]['short']}"
+    within = lambda t: t is not None and start <= t < end
+    died = sum(1 for g in state["gone"].values() if within(g.get("died")))
+    born = sum(1 for b in list(state["bots"].values()) + list(state["gone"].values()) if b.get("parents") and within(b.get("born")))
+    came = sum(1 for b in state["bots"].values() if within(b.get("came")))
+    built = sum(1 for b in state["buildings"].values() if b["done"] and within(b.get("since")))
+    return ("the year of farewells" if died >= 2 and died >= born else "the year of the children" if born >= 2 else "the year of the strangers" if came >= 2
+            else "the year of building" if built >= 4 else "the quiet year")
 
 
 # -- a town that grows outward: bridges, houses of their own, a wall ---------------------------------------------------------
@@ -867,6 +2078,10 @@ def _plan_wall(state, rules):
     would be cut off without one (a bridge is ground: what lies beyond it stays within reach). What lies in water
     needs no wall. Returns {"box", "parts"}, each part
     {"kind": "wall" | "gate" | "tower", "tiles", "need", "work", "progress", "done"}; None when nothing stands yet."""
+    if land_of(state, rules):
+        plan = _plan_wall_outline(state, rules)      # (a town of 8.0 gets a wall that follows it, not a box)
+        if plan:
+            return plan
     rule = rules["wall"]
     w, h = state["size"]
     far = lambda k: bool((rules["buildings"].get(k) or {}).get("outpost"))       # (an outpost stands out on the land: the wall is not drawn round it)
@@ -932,6 +2147,145 @@ def _plan_wall(state, rules):
     return {"box": [x0, y0, x1, y1], "parts": parts} if parts else None
 
 
+def _plan_wall_outline(state, rules):
+    """The wall of a town of 8.0: it follows the town round, a margin out from everything that stands, smoothed and
+    without holes; land that would be shut in between the town and the water is taken in. Towers where it turns, five
+    or six of them spread round it; a gate in each quarter where the most feet go; the same parts as a wall of before,
+    each with the way its tiles run ("along"), and the rows within it ("inside": [y, x0, x1]). The edge of the land and
+    the water close it where the town reaches that far. None where it can't be walked round as one ring (then the
+    box is used)."""
+    import math
+    rule = rules["wall"]
+    w, h = state["size"]
+    rows = state["rows"]
+    water = rules["terrain"]["water"]["char"]
+    land = lambda x, y: 0 <= x < w and 0 <= y < h and rows[y][x] != water
+    far = lambda k: bool((rules["buildings"].get(k) or {}).get("outpost"))
+    held = [b["pos"] for b in state["buildings"].values() if b["kind"] not in OPEN and not far(b["kind"])] + [s for k, s in _claims(state) if k not in OPEN and k != "wall" and not far(k)]
+    if not held:
+        return None
+    m = rule["margin"] + 1.5
+    inside = {(x, y) for px, py in held for y in range(int(py - m), int(py + m) + 1) for x in range(int(px - m), int(px + m) + 1)
+              if (x - px) ** 2 + (y - py) ** 2 <= m * m}
+    for _ in range(2):                                # smoothed: what lies between two bulges is taken in
+        grow = {(x + dx, y + dy) for x, y in inside for dx in (-1, 0, 1) for dy in (-1, 0, 1)}
+        inside |= {q for q in grow if all((q[0] + dx, q[1] + dy) in grow for dx in (-1, 0, 1) for dy in (-1, 0, 1))}
+    x0, x1 = min(x for x, _ in inside) - 2, max(x for x, _ in inside) + 2
+    y0, y1 = min(y for _, y in inside) - 2, max(y for _, y in inside) + 2
+    box = lambda q: x0 <= q[0] <= x1 and y0 <= q[1] <= y1
+    border = [(x, y) for y in range(y0, y1 + 1) for x in range(x0, x1 + 1) if x in (x0, x1) or y in (y0, y1)]
+
+    def flood(seeds, through):
+        out, stack = set(seeds), list(seeds)
+        while stack:
+            x, y = stack.pop()
+            for dx, dy in SIDES:
+                q = (x + dx, y + dy)
+                if box(q) and q not in out and q not in inside and through(q):
+                    out.add(q)
+                    stack.append(q)
+        return out
+    outside = flood([q for q in border if q not in inside], lambda q: True)           # without holes: what can't be reached from outside is within
+    inside = {(x, y) for y in range(y0, y1 + 1) for x in range(x0, x1 + 1) if (x, y) not in outside}
+    ashore = flood([q for q in border if q not in inside and land(*q)], lambda q: land(*q))      # land shut in between the town and the water: within
+    left = {(x, y) for y in range(y0, y1 + 1) for x in range(x0, x1 + 1) if (x, y) not in inside and (x, y) not in ashore and land(x, y)}
+    while left:
+        piece, stack = set(), [min(left)]
+        while stack:
+            q = stack.pop()
+            if q in left:
+                left.discard(q)
+                piece.add(q)
+                stack.extend((q[0] + dx, q[1] + dy) for dx, dy in SIDES)
+        if len(piece) <= 40 and any((x + dx, y + dy) in inside for x, y in piece for dx in (-1, 0, 1) for dy in (-1, 0, 1)):
+            inside |= piece
+    ring = {(x + dx, y + dy) for x, y in inside for dx in (-1, 0, 1) for dy in (-1, 0, 1)} - inside
+    start = min(ring, key=lambda q: (q[1], q[0]))
+    order, seen, cur, heading = [start], {start}, start, (1, 0)
+    turns = lambda d: [(-d[1], d[0]), d, (d[1], -d[0]), (-d[0], -d[1])]        # (left first: the town stays on the same side)
+    while True:
+        nxt = None
+        for d in turns(heading):
+            q = (cur[0] + d[0], cur[1] + d[1])
+            if q in ring and q not in seen:
+                nxt, heading = q, d
+                break
+        if not nxt:
+            break
+        order.append(nxt)
+        seen.add(nxt)
+        cur = nxt
+    if len(order) < 0.9 * len(ring) or abs(order[-1][0] - start[0]) + abs(order[-1][1] - start[1]) > 2:
+        return None                                   # (not one ring when walked round: a box, as before)
+    ring, on_ring = order, set(order)
+    stands = {(b["pos"][0], b["pos"][1]) for b in state["buildings"].values()}
+    n = len(ring)
+    run_of = lambda i: "x" if ring[i - 1][1] == ring[i][1] == ring[(i + 1) % n][1] else "y" if ring[i - 1][0] == ring[i][0] == ring[(i + 1) % n][0] else \
+        ("x" if ring[(i + 1) % n][1] == ring[i][1] else "y")
+    mx, my = sum(p[0] for p in held) / len(held), sum(p[1] for p in held) / len(held)
+    kind, towers, gap = {}, [], max(7, n // 6)
+    for i, q in enumerate(ring):
+        if not land(*q) or q in stands:
+            continue
+        a, b = ring[i - 1], ring[(i + 1) % n]
+        if a[0] != b[0] and a[1] != b[1] and all(min(abs(i - j), n - abs(i - j)) >= gap for j in towers):
+            kind[q] = "tower"
+            towers.append(i)
+        else:
+            kind[q] = "wall"
+    wear = lambda q: 10 ** 6 if f"{q[0]},{q[1]}" in (state.get("paved") or {}) else (state.get("trails") or {}).get(f"{q[0]},{q[1]}", 0)
+    passable = lambda q: any((q[0] + dx, q[1] + dy) in inside and land(q[0] + dx, q[1] + dy) and (q[0] + dx, q[1] + dy) not in stands and
+                             (q[0] - dx, q[1] - dy) not in inside and (q[0] - dx, q[1] - dy) not in on_ring and land(q[0] - dx, q[1] - dy) for dx, dy in SIDES)
+    quarter = lambda q: int(((math.atan2(q[1] - my, q[0] - mx) + math.pi) / (2 * math.pi)) * 4) % 4
+    for k in range(4):                                # a gate in every quarter: where the trail crosses it, else in its middle
+        cands = [q for q in ring if kind.get(q) == "wall" and quarter(q) == k and passable(q)]
+        if cands:
+            best = min((-wear(q), i) for i, q in enumerate(cands))
+            kind[cands[best[1]] if best[0] < 0 else cands[len(cands) // 2]] = "gate"
+    sides, walk = _sides(w, h), _ground(state, rules)
+    cx, cy = state["center"]
+    for _ in range(12):                               # wherever ground would be cut off, one more gate (as with a wall of before)
+        shut = {y * w + x for (x, y), k in kind.items() if k != "gate"}
+        lost = _cut_off(state, walk, shut)
+        if not lost:
+            break
+        fix = sorted(q for q, k in kind.items() if k == "wall" and any(j in lost for j in sides[q[1] * w + q[0]]) and any(j not in lost and j not in shut and walk[j] for j in sides[q[1] * w + q[0]]))
+        if not fix:
+            fix = sorted(q for q, k in kind.items() if k == "wall" and any(j in lost for j in sides[q[1] * w + q[0]]))
+        if not fix:
+            break
+        kind[min(fix, key=lambda q: (-wear(q), abs(q[0] - cx) + abs(q[1] - cy), q))] = "gate"
+    parts, run = [], []
+
+    def close():
+        k = -(-len(run) // rule["stretch"])
+        for i in range(k):
+            tiles = run[len(run) * i // k: len(run) * (i + 1) // k]
+            parts.append({"kind": "wall", "tiles": [list(q) for q, _ in tiles], "along": [a for _, a in tiles], "need": {r: v * len(tiles) for r, v in rule["wall"]["cost"].items()},
+                          "work": rule["wall"]["work"] * len(tiles), "progress": 0.0, "done": False})
+        del run[:]
+    for i, q in enumerate(ring):
+        k = kind.get(q)
+        if k == "wall" and (not run or abs(run[-1][0][0] - q[0]) + abs(run[-1][0][1] - q[1]) <= 1):
+            run.append((q, run_of(i)))
+            continue
+        close()
+        if k == "wall":
+            run.append((q, run_of(i)))
+        elif k:
+            parts.append({"kind": k, "tiles": [list(q)], "along": [run_of(i)], "need": dict(rule[k]["cost"]), "work": rule[k]["work"], "progress": 0.0, "done": False})
+    close()
+    spans = []
+    for y in range(y0, y1 + 1):
+        xs = sorted(x for x in range(x0, x1 + 1) if (x, y) in inside)
+        for x in xs:
+            if spans and spans[-1][0] == y and spans[-1][2] == x - 1:
+                spans[-1][2] = x
+            else:
+                spans.append([y, x, x])
+    xs, ys = [q[0] for q in ring], [q[1] for q in ring]
+    return {"box": [max(0, min(xs)), max(0, min(ys)), min(w - 1, max(xs)), min(h - 1, max(ys))], "parts": parts, "outline": True, "inside": spans} if parts else None
+
 def _mend_wall(state, rules) -> list:
     """A wall never cuts ground off. Wherever a part of the wall as it is planned, built or not, would leave ground out
     of reach that feet could get to without it (over a bridge too), one tile of that part becomes a gate: a gate still
@@ -984,8 +2338,21 @@ def _mend_wall(state, rules) -> list:
 
 def walled(state, pos) -> bool:
     """Does this place lie inside the town's wall, and is that wall closed?"""
+    return behind_wall(state, pos)
+
+
+def behind_wall(state, pos, edge=False) -> bool:
+    """Does this place lie within the town's closed wall? A wall of before: within its box (`edge`: the line of the
+    box counts too, as it does for the wolves); a wall that follows its town (8.0): within its rows, or (`edge`) on it."""
     wall = state.get("wall")
-    return bool(wall and wall.get("closed") and wall["box"][0] < pos[0] < wall["box"][2] and wall["box"][1] < pos[1] < wall["box"][3])
+    if not (wall and wall.get("closed")):
+        return False
+    if wall.get("inside") is not None:
+        if any(y == pos[1] and x0 <= pos[0] <= x1 for y, x0, x1 in wall["inside"]):
+            return True
+        return edge and any(q[0] == pos[0] and q[1] == pos[1] for part in wall["parts"] for q in part["tiles"])
+    b = wall["box"]
+    return (b[0] <= pos[0] <= b[2] and b[1] <= pos[1] <= b[3]) if edge else (b[0] < pos[0] < b[2] and b[1] < pos[1] < b[3])
 
 
 def _labour(state, rules, bot, task, job, total, events, done, name) -> bool:
@@ -1171,20 +2538,28 @@ def found_places(state, kind=None) -> list:
     return sorted((m for m in (state.get("marks") or {}).values() if m.get("found") and (kind is None or m["kind"] == kind)), key=lambda m: (m["found"]["t"], int(m["id"][1:])))
 
 
+def place_rule(rules, kind) -> dict:
+    """What a place on the land of this kind is: one of the five of engine 19 (rules["marks"]), or of the four a land
+    of its own has since engine 32 (rules["places"]: the ruins, the waterfall, the cave, the lily pond)."""
+    return rules["marks"]["kinds"].get(kind) or ((rules.get("places") or {}).get("kinds") or {}).get(kind) or {}
+
+
 def mark_name(rules, m, a=False) -> str:
     """A place in words: "the hot spring" ("a hot spring" with `a`), or by the name its finder gave it: "Steamwater, the hot spring"."""
-    k = rules["marks"]["kinds"][m["kind"]]
+    k = place_rule(rules, m["kind"])
     return f"{m['name']}, the {k['word']}" if m.get("name") else (k["a"] if a else f"the {k['word']}")
 
 
 def _find(state, rules, bot, mark, events, how=""):
     """Someone has come upon one of the land's secrets: from now on the town knows of it."""
     t, w = state["tick"], state["size"][0]
-    rule = rules["marks"]["kinds"][mark["kind"]]
+    rule = place_rule(rules, mark["kind"])
     mark["found"] = {"by": bot["id"], "t": t}
     key = f"{mark['pos'][0]},{mark['pos'][1]}"
     if rule.get("node") in rules["nodes"] and key not in state["nodes"]:       # a bee tree has honey, an old ring loose stones: something to fetch there from now on
         state["nodes"][key] = {"kind": rule["node"], "stock": rules["nodes"][rule["node"]]["stock"], "back": 0}
+    if mark["kind"] in places.KINDS:   # (more places, engine 32) what there is to fetch round it: stone, fish, ore, reeds
+        places.found(state, rules, mark)
     state["nodes_v"] += 1              # (the page asks for the land anew: the place is on it now)
     _count(state, rules, bot, "discovered")
     _feel(bot, "delighted", t, 240, f"{rule['a']} nobody knew of")
@@ -1336,7 +2711,7 @@ def _wolves(state, rules, events, rng, storm):
                 beasts = state.setdefault("beasts", {})
                 for i in range(n):         # one after the other out of the dark
                     beasts[f"w{i + 1}"] = {"id": f"w{i + 1}", "kind": "wolf", "pos": list(den), "den": list(den), "full": False, "path": [], "wait": 4 * i}
-                ready = ((today and bool(due.get("seen"))) or bool(law(state, rules, "nightwatch"))) and any(b["task"] and b["task"]["kind"] == "watch" and not b["task"]["path"] for b in state["bots"].values())
+                ready = ((today and bool(due.get("seen"))) or bool(law(state, rules, "nightwatch")) or bool(in_office(state, rules, "captain"))) and any(b["task"] and b["task"]["kind"] == "watch" and not b["task"]["path"] for b in state["bots"].values())
                 events.append(dict({"t": t, "k": "wolves", "what": "came", "n": n, "pos": list(den)}, **({"ready": True} if ready else {})))
                 for b in state["bots"].values() if not ready else ():       # they are heard before they are seen: whoever slept is awake, and chooses anew (most turn over; someone may go to the tower)
                     if b["task"] and b["task"]["kind"] == "rest" and not b["task"].get("reflex"):      # (a town that saw them coming and has someone at the tower sleeps on)
@@ -1345,9 +2720,7 @@ def _wolves(state, rules, events, rng, storm):
             state.pop("wolves_due", None)
         return
     beasts, w = state["beasts"], state["size"][0]
-    wall = state.get("wall") or {}
-    box = wall["box"] if wall.get("closed") else None
-    inside = lambda p: bool(box) and box[0] <= p[0] <= box[2] and box[1] <= p[1] <= box[3]      # behind a closed wall: its gates are shut at night
+    inside = lambda p: behind_wall(state, p, edge=True)      # behind a closed wall: its gates are shut at night
     fires = sorted(b["pos"] for b in state["buildings"].values() if b["kind"] == "meeting_place" and b["done"]) + ([state["assembly"]["pos"]] if state.get("assembly") else [])
     lit = lambda p: any(abs(p[0] - f[0]) + abs(p[1] - f[1]) <= rule["fire"] for f in fires)
     roofs = {(b["pos"][0], b["pos"][1]) for b in state["buildings"].values() if b["done"] and b["kind"] in ROOFS}
@@ -1487,8 +2860,14 @@ def anyone(state, bid):
     return state["bots"].get(bid) or (state.get("guests") or {}).get(bid)
 
 
+GUEST_IS = {"bard": "a wandering bard, who sings of the towns {he} passes through and will sing here by the fire tonight",
+            "peddler": "a peddler with a cart of wares from far away", "traveller": "one of a family of travellers who have come to ask whether they may stay"}
+
+
 def guest_is(g) -> str:
     """What a guest is to the town, in words."""
+    if g["guest"] in GUEST_IS:         # (something happens every day: guests of the storyteller's)
+        return botlib.fill(GUEST_IS[g["guest"]], g)
     return "a trader who is passing through and knows what goes on elsewhere" if g["guest"] == "trader" else botlib.fill("a stranger who has come to ask whether {he} may stay", g)
 
 
@@ -1569,7 +2948,9 @@ def _guests(state, rules, events, rng, storm):
         return
     guests = state.get("guests") or {}
     came, today, late = state.get("came") or {}, now["day"], (rules.get("assembly") or {}).get("at", 1020) + 60       # (whoever can't come at its hour, in a storm or while another guest is there, comes later that day)
-    due = lambda rule, kind: bool(rule) and rule["at"] <= now["minute"] < late and today % rule["every"] == rule["every"] - 1 and came.get(kind) != today
+    light = work_done(state, rules, "lighthouse") or {}          # (a lighthouse brings them more often)
+    every = lambda rule, kind: light.get("trader_every" if kind == "trader" else "strangers_every") or rule["every"]
+    due = lambda rule, kind: bool(rule) and rule["at"] <= now["minute"] < late and today % every(rule, kind) == every(rule, kind) - 1 and came.get(kind) != today
     if not guests and state["bots"] and not storm and not now["night"] and not wolves_about(state) and age(state, rules) >= 1 and (due(trade, "trader") or due(strange, "stranger")):
         w, h = state["size"]
         store = next(iter(_stores(state)), None)
@@ -1588,7 +2969,7 @@ def _guests(state, rules, events, rng, storm):
                     state.setdefault("beasts", {})["d1"] = {"id": "d1", "kind": "dog", "pos": list(g["pos"]), "with": g["id"], "owner": "", "name": ""}
                 events.append(dict({"t": t, "k": "guest", "what": "came", "kind": "trader", "bot": g["id"], "name": g["name"], "sex": g.get("sex", ""), "again": g.get("visits", 1) > 1, "pos": list(g["pos"])},
                                    **({"dog": True} if with_dog else {})))
-        elif due(strange, "stranger") and len(state["bots"]) < rules["child"].get("town_most", 30) \
+        elif due(strange, "stranger") and len(state["bots"]) < town_most(state, rules) \
                 and any(b["kind"] == "shelter" and b["done"] and _free_bed(state, rules, b["id"]) for b in state["buildings"].values()):
             g = _arrive(state, rules, rng, "stranger", beside((place or {"pos": state["center"]})["pos"]) or state["center"], t + strange["days"] * rules["day"])
             state["came"] = dict(came, stranger=today)
@@ -1616,14 +2997,14 @@ def _guests(state, rules, events, rng, storm):
             continue
         if g.get("leaving"):
             if g["pos"] != g["den"]:
-                task["path"] = _towards(state, rules, g["pos"], g["den"])
+                task["path"] = _guest_way(state, rules, g["pos"], g["den"])
             if g["pos"] == g["den"] or not task["path"]:
                 _depart(state, g)
                 events.append({"t": t, "k": "guest", "what": "left", "kind": g["guest"], "bot": gid, "name": g["name"]})
             continue
         if not g["here"]:
             if g["pos"] != g["goal_pos"]:
-                task["path"] = _towards(state, rules, g["pos"], g["goal_pos"])
+                task["path"] = _guest_way(state, rules, g["pos"], g["goal_pos"])
                 if task["path"]:
                     continue
             g["here"] = True
@@ -1638,6 +3019,17 @@ def _guests(state, rules, events, rng, storm):
             g["leaving"] = True            # (it waits for whoever is on the way over for a word, but not for ever)
             if g["guest"] == "stranger":   # nobody answered it: it walks on
                 events.append({"t": t, "k": "turned", "bot": gid, "name": g["name"], "sex": g.get("sex", ""), "yes": 0, "no": 0, "for": [], "against": [], "unasked": True, "pos": list(g["pos"])})
+
+
+def _guest_way(state, rules, start, goal) -> list:
+    """The way a guest walks on from here. Where the storyteller is (a world of 8.2): the whole way, however far, so
+    that nobody who has a long way to go is caught between two stretches that each end nearer the other (a bard was,
+    on day 8 of a test town, for days). A world from before walks as it always did, stretch by stretch."""
+    if tales.part(state, rules):
+        dist, prev = reach(state, rules, start, far=True)
+        if dist[goal[1] * state["size"][0] + goal[0]] >= 0:
+            return _way(state, prev, goal)
+    return _towards(state, rules, start, goal)
 
 
 def _swap(state, rules, rule):
@@ -1659,9 +3051,10 @@ def _swap(state, rules, rule):
         short = ["food"]
     if not short:
         return None
+    gave = int(rule["gives"] * (in_office(state, rules, "keeper") or {}).get("trade", 1))       # (a keeper of the store strikes the better bargain)
     goods[gives_] -= rule["takes"]
-    goods[short[0]] = goods.get(short[0], 0) + rule["gives"]
-    return {"took": {gives_: rule["takes"]}, "gave": {short[0]: rule["gives"]}, "building": store["id"]}
+    goods[short[0]] = goods.get(short[0], 0) + gave
+    return {"took": {gives_: rule["takes"]}, "gave": {short[0]: gave}, "building": store["id"]}
 
 
 def welcome(state, rules, voters) -> tuple:
@@ -1695,6 +3088,8 @@ def _settle(state, rules, gid, yes, no, events):
         for v in yes:
             _bond(state["bots"][v], g, k=0.05, like=0.05)
         _feel(g, "welcome", t, rules["day"])
+        if g.get("family"):            # (something happens every day: a family of travellers stays together)
+            tales.settled(state, rules, g, True, said)
         events.append(dict(said, k="joined"))
         if g.pop("yours", None) and since(rules, "play", t):       # the stranger whoever watches the town came as: taken in, and theirs to lead from this moment
             was = state.get("played")
@@ -1704,6 +3099,8 @@ def _settle(state, rules, gid, yes, no, events):
             events.append({"t": t, "k": "led", "bot": gid, "what": "begun", "pos": list(g["pos"])})
     else:
         g["leaving"] = True
+        if g.get("family"):
+            tales.settled(state, rules, g, False, said)
         events.append(dict(said, k="turned"))
     if meet and meet["open"]:              # counted at the assembly, for everyone to see; and then they go home
         meet["votes"] = dict({v: 0 for v in no}, **{v: 1 for v in yes})
@@ -1960,7 +3357,10 @@ def _used(state, rules, bot, work: str, events):
     if since(rules, "skills", t):
         skill = bot.setdefault("skill", {})
         was = level(rules, bot, work)[1]
-        skill[work] = skill.get(work, 0) + 1
+        every = (work_done(state, rules, "school") or {}).get("practice")          # (with a school, every second piece of work counts twice)
+        if every:
+            bot.setdefault("learnt", {})[work] = bot.get("learnt", {}).get(work, 0) + 1
+        skill[work] = skill.get(work, 0) + (2 if every and bot["learnt"][work] % every == 0 else 1)
         now = level(rules, bot, work)[1]
         if now != was:                             # practised, skilled, a master: the town hears of it
             events.append({"t": t, "k": "skilled", "bot": bot["id"], "work": work, "level": now})
@@ -2114,7 +3514,7 @@ def wanted(state, rules) -> dict:
     """How much of everything that is made, or only good for making, the town has use for right now: {thing: n}. Sites
     that wait, buildings it could still raise, clothes and tools someone lacks, and what those are made of in turn.
     (Wood and stone for building are counted as before, by _useful.)"""
-    key = ("wanted", state["seed"], state["tick"], len(state["buildings"]), sum(1 for b in state["buildings"].values() if b["done"]), _begun(state))
+    key = ("wanted", state["seed"], state["tick"], len(state["buildings"]), sum(1 for b in state["buildings"].values() if b["done"]), _begun(state), state.get("fevers", 0), state.get("hard", ""))
     hit = _memo.get("wanted")
     if hit and hit[0] == key:
         return hit[1]
@@ -2151,6 +3551,11 @@ def wanted(state, rules) -> dict:
                 for res, n in rule["from"].items():
                     if res not in ("wood", "stone"):
                         add(res, n * batches)
+        brew = make.get("remedy") if ills(state, rules) else None
+        if brew and brew["at"] in made:                    # a remedy for everyone who lies ill and has had none, and one put by
+            short = max(0, sum(1 for b in bots if b.get("ill") and not b["ill"].get("remedy")) + brew.get("keep", 0) - sum(s["goods"].get("remedy", 0) for s in _stores(state)) - sum(b["pack"].get("remedy", 0) for b in bots))
+            for res, n in brew["from"].items():
+                add(res, n * short)
     _memo["wanted"] = (key, want)
     return want
 
@@ -2196,6 +3601,14 @@ def _making(state, rules, bot) -> list:
             takes = " and ".join(f"{n} {r}" for r, n in rule["from"].items())
             why = {"cloth": "clothes are made of it", "bricks": "the town builds with them", "iron": "tools of iron last, and work goes almost twice as fast with them"}[good]
             out.append((f"make:{good}", f"{rule['text']} at the {rule['at']} from {takes}: {why}", places[rule["at"]]["id"]))
+    brew = make.get("remedy") if ills(state, rules) else None
+    if brew and brew["at"] in places and at_hand(brew["from"]) and room(rules, bot, "remedy") >= 1:
+        sick = [o["name"] for o in the_ill(state) if not o["ill"].get("remedy")]
+        have = sum(s["goods"].get("remedy", 0) for s in _stores(state)) + sum(o["pack"].get("remedy", 0) for o in state["bots"].values())
+        if have < len(sick) + brew.get("keep", 0):
+            takes = " and ".join(f"{n} {r}" for r, n in brew["from"].items())
+            why = (f"{' and '.join(sick[:3])} {'lie' if len(sick) > 1 else 'lies'} ill, and a remedy halves what is left of a fever" if sick else "so that one is at hand when a fever comes")
+            out.insert(0, ("make:remedy", f"{brew['text']} at the healer's hut from {takes}: {why}", places[brew["at"]]["id"]))
     if not lack and "weaver" in places:                    # it is clothed itself: something for a friend, or a child of its own, who has none
         near = sorted((o for o in state["bots"].values() if o is not bot and (bot["bonds"].get(o["id"], {}).get("l", 0) > 0.4 or bot["id"] in o.get("parents", []))),
                       key=lambda o: (-bot["bonds"].get(o["id"], {}).get("l", 0), o["id"]))
@@ -2212,7 +3625,7 @@ def _making(state, rules, bot) -> list:
 # page shows the land, whoever stands closer hides the others), and the next ring when it is full: thirty-two places in all.
 RINGS = (((2, 2), (-2, -2), (2, -2), (-2, 2), (3, 0), (-3, 0), (0, 3), (0, -3)), ((3, 1), (-3, -1), (-1, 3), (1, -3), (1, 3), (-1, -3), (-3, 1), (3, -1)),
          ((3, 2), (-3, -2), (-2, 3), (2, -3), (2, 3), (-2, -3), (-3, 2), (3, -2)), ((4, 0), (-4, 0), (0, 4), (0, -4), (3, 3), (-3, -3), (3, -3), (-3, 3)))
-STOPS = ("gather", "help", "farm", "found", "store", "take", "explore", "idle", "wall", "pave")      # what the bell interrupts: work, and doing nothing
+STOPS = ("gather", "help", "farm", "found", "store", "take", "explore", "idle", "wall", "pave", "leisure", "pick")      # what the bell interrupts: work, and doing nothing
 
 
 def grown(state, rules) -> list:
@@ -2232,6 +3645,11 @@ def gathering(meet, bot=None) -> tuple:
     """A gathering in words: (what it is, what it is good for), for whoever is asked whether to go."""
     where = "the meeting place" if meet["site"] else "the middle of the town"
     what = "has begun" if meet["open"] else "is about to begin"
+    if meet.get("kind") == "feast" and meet.get("wedding"):
+        own = bot and bot.get("id") in meet["wedding"]
+        return (f"{botlib.pro(bot)['his']} own wedding at {where}, which {what}" if own else f"{meet['name']} at {where}, which {what}",
+                "the bell has rung, the town is gathering, and it cannot be held without the two of them" if own else
+                "the bell has rung: the two share a roof from today, the whole town comes to see it, and there is food from the store for everyone who comes, and singing")
     if meet.get("kind") == "feast":
         return f"{meet['name']} at {where}, which {what}", "the bell has rung, and the whole town makes merry there together: there is food from the store for everyone who comes, and singing"
     if meet.get("kind") == "funeral":
@@ -2249,9 +3667,12 @@ def feast_today(state, rules):
     if state.get("feast_due"):
         return state["feast_due"]
     now = clock(state, rules)
+    own = own_feast_today(state, rules)        # a feast of the town's own, on its day of the year: on the day of one of the world's, the two are one feast
     for name, (season, day) in rule["days"].items():
         if now["season"] == season and now["day"] % rules["season_days"] == min(day, rules["season_days"] - 1) and now["day"] > 0:
-            return name
+            return f"{own} and {name}" if own else name
+    if own:
+        return own
     moon = law(state, rules, "moonfeast")      # a town that feasts at every full moon: while its store holds enough for everyone
     if moon and now.get("moon") == 4 and sum(s["goods"].get("food", 0) for s in _stores(state)) >= moon["food"] * len(state["bots"]):
         return moon["name"]
@@ -2397,6 +3818,32 @@ def _begin(state, rules, meet, here, voices, events, rng):
     if kind == "funeral":
         events.append({"t": t, "k": "funeral", "dead": meet["dead"], "names": meet["names"], "there": here, "away": away, "pos": meet["pos"]})
         return
+    if kind == "feast" and meet.get("wedding"):
+        a, b = (state["bots"].get(k) for k in meet["wedding"])
+        due = wedding_due(state, rules)
+        if due and a["id"] in here and b["id"] in here:        # both stand by the fire: they are a pair from this moment, and the town eats and sings
+            _pair(state, rules, a, b, events)
+            _bond(a, b, k=0.1, like=0.15)
+            for x, y in ((a, b), (b, a)):
+                _count(state, rules, x, "wed")
+            state["wedding"] = None
+            events.append({"t": t, "k": "wed", "bot": a["id"], "other": b["id"], "name": meet["name"], "pos": meet["pos"]})
+            if culture(state, rules) and not state.get("first_wed"):          # (the town's first wedding: something it will remember)
+                state["first_wed"] = t
+                _moment(state, rules, f"{a['name']} and {b['name']} were wed, the first wedding", "the first wedding", carve=False)
+        else:
+            if due:                    # one of the two has not come: not tonight (after a few evenings they are a pair without a feast)
+                due["tries"] += 1
+                if due["tries"] >= rules["kin"]["wed"]["tries"]:
+                    _pair(state, rules, a, b, events)
+                    events.append({"t": t, "k": "wed", "bot": a["id"], "other": b["id"], "name": "", "pos": meet["pos"], "quiet": True})
+                    state["wedding"] = None
+            else:
+                state["wedding"] = None
+            for k in ("kind", "name", "wedding"):          # the town has gathered all the same: an assembly like any other
+                meet.pop(k, None)
+            meet["end"] = t + rules["assembly"]["length"]
+            kind = ""
     if kind == "feast":
         rule, peace = rules["feasts"], []
         ate = _feed(state, rules, meet, here)
@@ -2408,7 +3855,10 @@ def _begin(state, rules, meet, here, voices, events, rng):
                     (B.get("sore") or {}).pop(a, None)
                     _bond(A, B, like=0.05)
                     peace.append([a, b])
-        events.append({"t": t, "k": "feast", "name": meet["name"], "there": here, "away": away, "ate": ate, "peace": peace, "pos": meet["pos"], "site": meet["site"]})
+        events.append(dict({"t": t, "k": "feast", "name": meet["name"], "there": here, "away": away, "ate": ate, "peace": peace, "pos": meet["pos"], "site": meet["site"]},
+                           **({"wedding": list(meet["wedding"])} if meet.get("wedding") else {})))
+        for k in meet.get("wedding") or ():                # (the two are merry longer than the rest)
+            _feel(state["bots"][k], "joyful", t, rules["kin"]["wed"]["merry"], state["bots"][[x for x in meet["wedding"] if x != k][0]]["name"])
         return
     ev = {"t": t, "k": "assembly", "there": here, "away": away, "pos": meet["pos"], "site": meet["site"]}
     asker = next((g for _, g in sorted((state.get("guests") or {}).items()) if g["guest"] == "stranger" and g["here"] and not g.get("leaving")), None)
@@ -2432,7 +3882,7 @@ def _begin(state, rules, meet, here, voices, events, rng):
             _, a, b = rifts[0]
             A, B = state["bots"][a], state["bots"][b]
             mild = sum(0.5 * (x["traits"]["generous"] - 0.5) - 0.6 * (x["traits"]["stubborn"] - 0.5) for x in (A, B))
-            meet["dispute"] = {"a": a, "b": b, "why": sore(A, b), "ends": "settled" if rng.random() < max(0.1, min(0.9, moots["settle"] + mild)) else "open"}
+            meet["dispute"] = {"a": a, "b": b, "why": sore(A, b), "ends": "settled" if rng.random() < max(0.1, min(0.9, moots["settle"] + mild + (in_office(state, rules, "speaker") or {}).get("settle", 0))) else "open"}
             ev["dispute"] = dict(meet["dispute"])
     events.append(ev)
 
@@ -2454,9 +3904,9 @@ def law(state, rules, key):
     return rules["laws"]["kinds"].get(key) if key in laws(state, rules) else None
 
 
-def law_text(rules, key, which="does", colour="") -> str:
+def law_text(rules, key, which="does", colour="", name="") -> str:
     """A custom of the catalogue in words: its "text" (as someone would say it), "gist" (what is proposed) or "does" (what it changes)."""
-    return rules["laws"]["kinds"][key][which].replace("{colour}", colour or "one colour")
+    return rules["laws"]["kinds"][key][which].replace("{colour}", colour or "one colour").replace("{name}", name or "by a name of the town's own")
 
 
 def law_colour(state, rules, key, bid) -> str:
@@ -2473,7 +3923,7 @@ def kept_customs(state, rules) -> list:
     out, day = [], state["tick"] // rules["day"]
     for key, v in sorted(laws(state, rules).items(), key=lambda kv: (kv[1]["t"], kv[0])):
         kind = rules["laws"]["kinds"].get(key) or {}
-        one = {"key": key, "text": v["text"], "does": law_text(rules, key, "does", v.get("colour", "")) if kind else "", "by": v.get("by", ""), "t": v["t"],
+        one = {"key": key, "text": v["text"], "does": law_text(rules, key, "does", v.get("colour", ""), v.get("name", "")) if kind else "", "by": v.get("by", ""), "t": v["t"],
                "look": bool(kind.get("look")), "colour": v.get("colour", "")}
         if key == "restday" and kind:
             one["next"] = day + (kind["every"] - 1 - day % kind["every"])
@@ -2520,7 +3970,7 @@ def watch_turn(state, rules) -> list:
     """Whose turn it is to keep watch at the tower tonight, by the town's custom: on a winter's evening, from a while
     before nightfall, the one whose night it is; and whoever comes next, should that one not have gone by the time
     half of that while is over. [] at any other time, and in a town without the custom."""
-    rule, now = law(state, rules, "nightwatch"), clock(state, rules)
+    rule, now = law(state, rules, "nightwatch") or in_office(state, rules, "captain"), clock(state, rules)
     if not rule or now["season"] != "winter" or now["minute"] < rules["night"][0] - rule["ahead"] or not since(rules, "wolves", state["tick"]):
         return []
     who = [b["id"] for b in grown(state, rules) if botlib.stage(b, state["tick"], rules) == "adult"] or [b["id"] for b in grown(state, rules)]
@@ -2538,13 +3988,29 @@ def fits(state, rules, key) -> bool:
     kind, have = ((cat or {}).get("kinds") or {}).get(key), laws(state, rules)
     if not kind or key in have:
         return False
-    if len(have) >= cat["most"] and not any(o in have for o in kind.get("drops", ())):
-        return False
+    if not kind.get("free") and sum(1 for k in have if not (cat["kinds"].get(k) or {}).get("free")) >= cat["most"] and not any(o in have for o in kind.get("drops", ())):
+        return False               # (a name for whoever watches takes no custom's place)
     need = kind.get("needs") or {}
     done = [b["kind"] for b in state["buildings"].values() if b["done"]]
     if age(state, rules) < need.get("age", 0) or sum(1 for k in done if k in ("shelter", "house")) < need.get("homes", 0) or any(k not in done for k in need.get("built", ())):
         return False
     if need.get("tower") and not any(q["kind"] == "tower" and q["done"] for q in (state.get("wall") or {}).get("parts", ())):
+        return False
+    if need.get("deeds", 0) > (state.get("watch") or {}).get("deeds", 0) or (need.get("unnamed") and watcher_name(state)):
+        return False
+    if state["tick"] - (state.get("tried") or {}).get(key, -10 ** 9) < cat["again"] * rules["day"]:
+        return False               # (voted down a few days ago: not again so soon)
+    if need.get("believers") and not (lambda a, n: n > 0 and a / n >= need["believers"])(*believers(state, rules)):
+        return False
+    if need.get("great") and (work_under_way(state, rules) or work_of_town(state, rules, key) or not rules["buildings"].get(key)):
+        return False               # (one great work at a time, and each of them once)
+    if need.get("mark") and not (since(rules, "marks", t) and found_places(state, need["mark"])):
+        return False               # (a bathhouse where nobody has found the hot spring)
+    if need.get("fevers") and (not ills(state, rules) or state.get("fevers", 0) < need["fevers"]):
+        return False               # (a custom about the ill, in a town that has known no fever)
+    if need.get("carve") and (not state.get("carve") or len(stone_lines(state)) >= rules["culture"].get("stone", 12)):
+        return False               # (a line for the stone: only when something has happened that is worth one)
+    if need.get("occasion") and not occasion(state, rules):
         return False
     for r in need.get("rules", ()):
         part = since(rules, r, t)
@@ -2558,6 +4024,7 @@ def leaning(state, rules, bot, key) -> float:
     cat = rules["laws"]
     kind = cat["kinds"][key]
     lean = kind.get("lean", cat["lean"]) + sum(w * (bot["traits"].get(trait, 0.5) - 0.5) for trait, w in sorted((kind.get("for") or {}).items()))
+    lean += kind.get("belief", 0) * (belief(bot) - 0.5)       # (a custom about whoever watches: a believer is for it, or against)
     return max(0.05, min(0.95, lean))
 
 
@@ -2570,21 +4037,38 @@ def offers(state, rules, bid) -> list:
     of the town's own making, where someone writes them. (Asked on a Tiiny with three of the catalogue and "one of
     its own making" to choose from, the decision model took one of its own in 1 round of 16.)"""
     cat, bot, t = since(rules, "laws", state["tick"]), state["bots"].get(bid), state["tick"]
-    if not cat or not bot or _noise(state["seed"], 7103, t // rules["day"]) >= cat["chance"]:
+    if not cat or not bot:
         return []
     day, out = t // rules["day"], []
-    order = sorted((k for k in cat["kinds"] if fits(state, rules, k)), key=lambda k: (_noise(state["seed"], 7001 + sum(map(ord, k)), day), k))
-    for key in order[:cat["offer"]]:
+    firsts = [k for k in sorted(cat["kinds"]) if cat["kinds"][k].get("first") and fits(state, rules, k)]       # matters that are an evening's own: a great work, a name for whoever watches
+    top = max((int(cat["kinds"][k]["first"]) for k in firsts), default=0)
+    first = sorted((k for k in firsts if int(cat["kinds"][k]["first"]) == top), key=lambda k: (_noise(state["seed"], 7001 + sum(map(ord, k)), day), k))       # (of several great works the proposer chooses)
+    if not first and _noise(state["seed"], 7103, t // rules["day"]) >= cat["chance"]:
+        return []
+    order = first or sorted((k for k in cat["kinds"] if fits(state, rules, k)), key=lambda k: (_noise(state["seed"], 7001 + sum(map(ord, k)), day), k))
+    for key in order[:max(cat["offer"], len(first))]:
         colour = law_colour(state, rules, key, bid)
-        out.append(dict({"id": key, "law": key, "colour": colour}, **{w: law_text(rules, key, w, colour) for w in ("gist", "text", "does")}))
+        kind_ = cat["kinds"][key]
+        name = watcher_names(state, rules, bid) if kind_.get("name") else carve_line(state, rules) if kind_.get("carve") else occasion(state, rules)["why"] if kind_.get("feast") else ""
+        out.append(dict({"id": key, "law": key, "colour": colour}, **({"name": name} if name and kind_.get("name") else {}), **({"first": True} if first else {}), **({"work": True} if kind_.get("work") else {}),
+                        **({"carve": name, "why": state["carve"]["why"], "on": state["carve"]["t"] // rules["day"] + 1} if kind_.get("carve") else {}), **({"occasion": name} if kind_.get("feast") else {}), **{w: law_text(rules, key, w, colour, name) for w in ("gist", "text", "does")}))
     old = sorted((leaning(state, rules, bot, k), k) for k, v in laws(state, rules).items() if k in cat["kinds"] and t - max(v["t"], v.get("voted", 0)) >= cat["again"] * rules["day"])
-    if old and old[0][0] < 0.5:
+    if old and old[0][0] < 0.5 and not first:
         key = old[0][1]
         kept = laws(state, rules)[key]
         said = kept["text"].rstrip(".!")
         out = out[:cat["offer"] - 1] + [{"id": "drop:" + key, "drop": key, "colour": kept.get("colour", ""), "was": kept["text"], "gist": f"that the town give up one of its customs: “{kept['text']}”",
-                                         "text": f"We give up our custom: “{said}.”", "does": law_text(rules, key, "does", kept.get("colour", ""))}]
+                                         "text": f"We give up our custom: “{said}.”", "does": law_text(rules, key, "does", kept.get("colour", ""), kept.get("name", ""))}]
     return out
+
+
+def keen(state, rules, there, on, choose):
+    """Who puts an evening's own matter before the town (`on`: tonight's offers): one of those who stand there and are
+    for it, picked by `choose`; None when the evening has no matter of its own, or nobody is for it."""
+    if not on or not on[0].get("first"):
+        return None
+    some = [b for b in there if max(leaning(state, rules, b, o["law"]) for o in on) >= 0.5]
+    return choose(some) if some else None
 
 
 def propose(state, rules):
@@ -2602,6 +4086,8 @@ def propose(state, rules):
     on = offers(state, rules, who["id"])
     if not on:
         return None
+    who = keen(state, rules, here, on, lambda some: some[int(_noise(seed, 7109, day) * len(some)) % len(some)]) or who
+    on = offers(state, rules, who["id"])
     like = lambda b, o: 1 - leaning(state, rules, b, o["drop"]) if o.get("drop") else leaning(state, rules, b, o["law"])
     mark = lambda o: sum(map(ord, o["id"]))
     best = max(on, key=lambda o: (like(who, o) + 0.3 * _noise(seed, 7127 + mark(o), day), o["id"]))
@@ -2609,7 +4095,8 @@ def propose(state, rules):
     for b in here:
         if b is not who:
             (yes if _noise(seed, 7151 + int(b["id"][1:]), day * 31 + mark(best)) < like(b, best) else no).append(b["id"])
-    return dict({"bot": who["id"], "custom": best["text"], "yes": yes, "no": no}, **({"drop": best["drop"]} if best.get("drop") else {"law": best["law"]}))
+    return dict({"bot": who["id"], "custom": best["text"], "yes": yes, "no": no}, **({"drop": best["drop"]} if best.get("drop") else {"law": best["law"]}),
+                **({"name": best["name"]} if best.get("name") else {}))
 
 
 QUARREL, WORDS, MADE_UP = -0.12, -0.06, 0.08      # how far a talk moves two apart for it to be a quarrel, or to have left them on bad terms; and together, for them to have made up
@@ -2686,6 +4173,9 @@ def _lacks(state, rules) -> list:
     done = {b["kind"] for b in state["buildings"].values() if b["done"]}
     now = age(state, rules)
     out = [k for k in BUILDABLE if k in rules["buildings"] and have.get(k, 0) < _most(state, rules, k) and all(n in done for n in rules["buildings"][k].get("needs", ()))
+           and (not rules["buildings"][k].get("believers") or (lambda a, n: n > 0 and a / n >= rules["buildings"][k]["believers"])(*believers(state, rules)))
+           and (not rules["buildings"][k].get("great") or wanted_work(state, rules) == k)
+           and (not rules["buildings"][k].get("hard") or ills(state, rules))
            and rules["buildings"][k].get("age", 0) <= now and (not rules["buildings"][k].get("outpost") or since(rules, "outposts", state["tick"])) and (k != "pen" or (since(rules, "flocks", state["tick"]) and _beasts(state, "sheep") and not any(
                b["kind"] == "pen" and (not b["done"] or _pen_room(state, rules, b) > 0) for b in state["buildings"].values())))]      # (a pen where there are sheep; another one once every pen is full)
     span = since(rules, "bridges", state["tick"])      # a bridge, where the land has a place for one: one at a time
@@ -2708,6 +4198,8 @@ def options(state, rules, bid) -> list:
     bot = state["bots"][bid]
     if not free(bot):
         return []
+    if bot.get("ill") and since(rules, "ills", state["tick"]):       # a fever: it lies down, eats, and little else
+        return _sickbed(state, rules, bot)
     now = clock(state, rules)
     he = botlib.pro(bot)["he"]
     stage = botlib.stage(bot, state["tick"], rules)
@@ -2726,8 +4218,9 @@ def options(state, rules, bid) -> list:
             d = dist[y * w + x]
             res = gives[n["kind"]]
             by = bool(posts) and any(k == n["kind"] and abs(q[0] - x) <= reach_ and abs(q[1] - y) <= reach_ for q, k in posts)
-            if d >= 0 and (res not in found or (d - (pull if by else 0), y, x) < found[res][:3]):
-                found[res] = (d - (pull if by else 0), y, x, d, by)
+            felled = 6 if n.get("fallen") else 0       # (a tree the storm felled: quick work, worth a longer walk)
+            if d >= 0 and (res not in found or (d - (pull if by else 0) - felled, y, x) < found[res][:3]):
+                found[res] = (d - (pull if by else 0) - felled, y, x, d, by)
     lacks = _lacks(state, rules)
     for res in GATHERED:
         if res not in found or room(rules, bot, res) <= 0 or (res != "food" and not _useful(state, rules, bot, res, lacks)):
@@ -2735,12 +4228,14 @@ def options(state, rules, bid) -> list:
         spot, d = [found[res][2], found[res][1]], found[res][3]
         kind = state["nodes"][f"{spot[0]},{spot[1]}"]["kind"]
         what = f"{rules['nodes'][kind]['text']} {d} steps away" + (f", out by the {next(k for k in BUILDABLE if (rules['buildings'].get(k) or {}).get('outpost') == kind)}, where more comes of it" if found[res][4] else "")
+        if state["nodes"][f"{spot[0]},{spot[1]}"].get("fallen"):
+            what = f"cut up a tree the storm felled, {d} steps away (quick work)"
         # what it is good for: a creature knows that the shelter being built waits for wood, and what stone could become
         waits = [f"the {b['kind'].replace('_', ' ')} being {'raised' if b['done'] else 'built'} still needs {lacking(b)[res]} {res}" for b in sorted(state["buildings"].values(), key=lambda b: b["id"])
                  if res in lacking(b)]
         waits += [f"the town wall still needs {p['need'][res]} {res}" for _, p in _wall_open(state, rules) if p["need"].get(res, 0) > 0 and p.get("begun")]
         uses = [f"a {k.replace('_', ' ')}" for k in lacks if res in cost_of(state, rules, k)]
-        becomes = {"reeds": "cloth, and cloth clothes", "clay": "bricks", "ore": "iron, and iron tools that last"}.get(res)
+        becomes = {"reeds": "cloth, and cloth clothes", "clay": "bricks", "ore": "iron, and iron tools that last", "herbs": "a remedy against fever"}.get(res)
         brief = what + (f" ({waits[0]})" if waits else f" (the town needs {res} for {' and '.join(uses[:3])})" if uses else f" ({res} becomes {becomes})" if becomes else "")
         out.append({"id": f"gather:{res}", "text": f"{what} to get {res}", "spot": spot, "group": "material" if res in MATERIALS else res, "short": brief if res in MATERIALS else what, "brief": brief})
     if bot["pack"].get("food", 0) > 0:
@@ -2770,12 +4265,15 @@ def options(state, rules, bid) -> list:
         if _within_call(o, d):
             near.append((d, o["id"], o))
     again, talks = rules.get("talk_again", 0), 0
+    apart = law(state, rules, "apart") if since(rules, "ills", state["tick"]) else None
     for d, _, o in sorted(near, key=lambda x: (not x[2].get("guest"), x[0], x[1]))[:6]:       # (whoever is here from elsewhere first: among many neighbours it would not be offered at all)
         rel, how = knows(bot, o["id"]), stands(bot, o["id"])
         if o.get("guest"):             # whoever comes from elsewhere: said so, whatever else one makes of them
             rel = guest_is(o)
+        if o.get("ill") and since(rules, "ills", state["tick"]):       # (a fever is caught from one another: it is said, and a town that keeps its ill apart does not walk up to them)
+            rel += ", who has a fever"
         just = state["tick"] - bot.get("met", {}).get(o["id"], -10 ** 9) < again      # two who have just talked don't walk up to each other again right away
-        if not just and talks < 4:
+        if not just and talks < 4 and not (apart and o.get("ill")):
             talks += 1
             # (asked on the device with 30 choices of a town: "someone it is sore at" was gone to with odds of 0.25, by chance
             # alone it would have been 0.42; "a bone to pick with" with 0.32. Whoever is sore stays away a little, not for good.)
@@ -2786,6 +4284,14 @@ def options(state, rules, bid) -> list:
             out.append({"id": f"give:{o['id']}", "text": f"give two food to {o['name']}, who is hungry", "group": "give", "short": o["name"], "brief": o["name"]})
         if stage == "adult" and not o.get("guest") and botlib.stage(o, state["tick"], rules) == "adult" and _can_raise(state, rules, bot, o):
             out.append({"id": f"raise:{o['id']}", "text": f"raise a child together with {o['name']}", "group": "family", "short": o["name"], "brief": o["name"]})
+        if stage != "child" and not o.get("guest") and botlib.stage(o, state["tick"], rules) != "child" and _can_wed(state, rules, bot, o):
+            text = f"ask {o['name']}, {rel}, to share a roof from now on as a pair, and to be wed before the town"
+            out.append({"id": f"wed:{o['id']}", "text": text, "group": "wed", "short": f"{o['name']}, {rel}", "brief": o["name"]})
+        work = lesson(state, rules, bot, o) if stage != "child" and not just else ""
+        if work:                       # someone young, and something this one is skilled at: it can show how it is done
+            trade = rules["skills"]["trades"][work]
+            text = f"show {o['name']}, who is young, how the work of a {trade} is done: {bot['name']} is {level(rules, bot, work)[1] or 'practised'} at it, and {o['name']} learns it sooner that way"
+            out.append({"id": f"teach:{o['id']}", "text": text, "group": "teach", "short": f"{o['name']}: the work of a {trade}", "brief": f"{o['name']} (the work of a {trade})", "work": work})
     if stage != "child":
         for b in sorted(state["buildings"].values(), key=lambda b: b["id"]):
             what = b["kind"].replace("_", " ")
@@ -2793,35 +4299,50 @@ def options(state, rules, bid) -> list:
             by = state["bots"].get(job.get("by")) if job and job.get("by") != bid else None
             hard = by and stands(bot, by["id"]) in ("foe", "sore")      # whose work it would be helping
             whose = f", which {by['name']} laid out, {knows(bot, by['id'])}" if hard and not b["done"] else ""
-            if b["kind"] == "house":       # a house is somebody's: "Mina's house", "her own house"
+            if b["kind"] == "house" or lives.own_work(rules, b["kind"]):       # a house is somebody's: "Mina's house", "her own house"; so is somebody's own work
                 mine = bid in (b.get("owners") or ())
                 names = [state["bots"][o]["name"] for o in b.get("owners") or () if o in state["bots"]]
-                what = f"{botlib.pro(bot)['his']} own house" if mine else f"{names[0]}'s house" if names else "the house nobody owns"
+                noun = "house" if b["kind"] == "house" else lives.NAMES[b["kind"]]
+                what = f"{botlib.pro(bot)['his']} own {noun}" if mine else f"{names[0]}'s {noun}" if names else f"the {noun} nobody owns"
                 whose = f" ({by['name']} is {knows(bot, by['id'])})" if hard and not mine else ""
             if job:
                 need = lacking(b)
-                the = "" if b["kind"] == "house" else "the "
-                group = "home" if b["kind"] == "house" and bid in (b.get("owners") or ()) else "work"
+                own = lives.own_work(rules, b["kind"])
+                the = "" if b["kind"] == "house" or own else "the "
+                group = "home" if b["kind"] == "house" and bid in (b.get("owners") or ()) else "ambition" if own and bid in (b.get("owners") or ()) else "work"
                 if need:           # a site waits for its materials first: whoever has some can bring them
                     has = [r for r in sorted(need) if _have(state, bot, r) > 0]
                     if has:
-                        text = f"bring {' and '.join(has)} to {the}{what}, which is being {'raised' if b['done'] else 'built'}{whose}" if b["kind"] == "house" else \
+                        text = f"bring {' and '.join(has)} to {the}{what}, which is being {'raised' if b['done'] else 'built'}{whose}" if b["kind"] == "house" or own else \
+                            f"bring {' and '.join(has)} to the {what}, which the flood has damaged and which is being mended" if job.get("mend") else \
                             f"bring {' and '.join(has)} to the {what} that is being built{whose}"
                         out.append({"id": f"help:{b['id']}", "text": text, "group": group, "short": text, "brief": text})
                 else:
                     part = int(100 * job["progress"] / work_of(rules, b))
-                    text = f"work on raising {what}{whose}" if b["done"] else f"work on {what}, which is unfinished{whose}" if b["kind"] == "house" else f"work on the unfinished {what}{whose}"
+                    text = f"mend the {what}, which the flood has damaged" if job.get("mend") else \
+                        f"work on raising {what}{whose}" if b["done"] else f"work on {what}, which is unfinished{whose}" if b["kind"] == "house" or own else f"work on the unfinished {what}{whose}"
                     out.append({"id": f"help:{b['id']}", "text": text, "group": group, "short": text.replace(whose, "") + f" ({part}% done){whose}" if whose else f"{text} ({part}% done)",
                                 "brief": f"{text} ({part}% done)" if group == "home" else text})
             elif b["kind"] == "field" and (b.get("ready") or not b.get("planted")) and not now["season"] == "winter":
                 if b.get("ready") and room(rules, bot, "food") <= 0 and not any(_room(rules, s, "food") > 0 for s in stores):
                     continue           # nowhere to put a harvest: it stays on the field
+                if upon(state, rules, "flood") and tuple(b["pos"]) in shore(state, rules):
+                    continue           # (it stands under water: nothing is sown there until the flood has gone)
                 job = "harvest a ripe field" if b.get("ready") else "sow an empty field"
                 out.append({"id": f"farm:{b['id']}", "text": job, "group": "field", "short": job, "brief": job})
         own = ("house", "wall")        # (a house is its builder's own affair, and the wall a work beside everything else: neither holds up what the town builds)
         open_sites = sum(1 for b in state["buildings"].values() if not b["done"] and b["kind"] not in own) + sum(1 for k, _ in _claims(state) if k not in own)
+        land = land_of(state, rules)
         for kind in _lacks(state, rules):
             rule, cost = rules["buildings"][kind], cost_of(state, rules, kind)
+            if land and open_sites < 2 and any(_have(state, bot, r) > 0 for r in cost) and kind != "bridge" and not rule.get("outpost") and not rule.get("great"):
+                count = sum(1 for b in state["buildings"].values() if b["kind"] == kind)
+                takes = " and ".join(f"{n} {r}" for r, n in cost.items())
+                for p in _places(state, rules, kind):           # (in a world of 8.0 the builder chooses where: two or three places, each in words)
+                    out.append({"id": f"build:{kind}@{p['pos'][0]},{p['pos'][1]}", "text": f"start building {rule['text']}, {p['why']} (the town has {count})", "group": "build",
+                                "short": f"{rule['text']}, {p['why']} (it takes {takes}; the town has {count or 'none'})", "brief": f"a {kind.replace('_', ' ')}",
+                                "spot": p["pos"], "lean": p["lean"]})
+                continue
             if open_sites < 2 and any(_have(state, bot, r) > 0 for r in cost) and _site_for(state, rules, kind):
                 count = sum(1 for b in state["buildings"].values() if b["kind"] == kind)
                 takes = " and ".join(f"{n} {r}" for r, n in cost.items())       # it brings what it has; the town brings the rest
@@ -2834,6 +4355,15 @@ def options(state, rules, bid) -> list:
                 out.append({"id": f"build:{kind}", "text": f"start building {text} (the town has {count})", "group": "build",
                             "short": f"{text} (it takes {takes}; the town has {count or 'none'})", "brief": f"a {kind.replace('_', ' ')}"})
         out += _own_options(state, rules, bot, dist)
+        out += _care(state, rules, bot, dist)
+        for b in sorted((b for b in state["buildings"].values() if b.get("fire")), key=lambda b: b["id"]):       # something burns: water puts it out
+            d = dist[b["pos"][1] * w + b["pos"][0]]
+            if d >= 0:
+                names = [state["bots"][o]["name"] for o in b.get("owners") or () if o in state["bots"]]
+                what = (f"{botlib.pro(bot)['his']} own house" if bid in (b.get("owners") or ()) else f"{names[0]}'s house" if names else "a house") if b["kind"] == "house" else f"the {b['kind'].replace('_', ' ')}"
+                well = any(q["kind"] == "well" and q["done"] for q in state["buildings"].values())
+                text = f"fetch water{' from the well' if well else ''} and put out the fire at {what}, {d} steps away: it burns, and left alone it burns to the ground"
+                out.append({"id": f"douse:{b['id']}", "text": text, "group": "fire", "short": text, "brief": f"put out the fire at {what}"})
     ways = since(rules, "trails", state["tick"])
     if ways and stage != "child" and age(state, rules) >= ways["pave"].get("age", 0) and _have(state, bot, "stone") >= ways["pave"]["stone"] and _may_pave(state, rules):
         paved, under = state.get("paved") or {}, _under(state, rules)
@@ -2865,7 +4395,7 @@ def options(state, rules, bid) -> list:
         else:
             out.append({"id": "explore", "text": "walk off and look around", "group": "explore"})
     for m in found_places(state) if places and stage != "child" else ():      # the places the town knows of: each is good for something
-        k, (x, y), mid = places["kinds"][m["kind"]], m["pos"], m["id"]
+        k, (x, y), mid = place_rule(rules, m["kind"]), m["pos"], m["id"]
         d = dist[y * w + x]
         if d < 0:
             continue                   # further than one walks in one go
@@ -2885,8 +4415,19 @@ def options(state, rules, bid) -> list:
         elif k.get("node") and (state["nodes"].get(f"{x},{y}") or {}).get("stock", 0) > 0 and room(rules, bot, rules["nodes"][k["node"]]["gives"]) > 0 and m["kind"] == "beetree":
             text = f"take honey from {called}, {d} steps away: {rules['nodes'][k['node']]['per']} food at a time, and it comes back"
             brief = f"take honey from {called} ({d} steps away)"
+        elif m["kind"] in places_mod.KINDS:      # (more places, engine 32) the ruins, the waterfall, the cave, the lily pond
+            text, brief = places_mod.outing(state, rules, bot, m, called, d, fresh)
         if text:
             out.append({"id": f"outing:{mid}", "text": text, "group": "place", "spot": [x, y], "short": text, "brief": brief})
+    ask = wish_for(state, rules, bot) if stage != "child" else ""
+    if ask:                            # whoever believes may ask for what the town is short of: at the shrine, or by the fire where there is none
+        shrine = next((b for b in sorted(state["buildings"].values(), key=lambda b: b["id"]) if b["kind"] == "shrine" and b["done"]), None)
+        spot = _beside(state, rules, dist, shrine["pos"] if shrine else hearth(state))
+        if spot:
+            text = f"ask {whoever(state)} for {watcher(state, rules)['wish']['kinds'][ask]}, aloud, {'at the shrine' if shrine else 'by the fire'}"
+            out.append({"id": f"wish:{ask}", "text": text, "group": "wish", "spot": spot, "short": text, "brief": text})
+    out += lives.options(state, rules, bot, dist)          # (lives of their own: toward what it has set its heart on, fruit, free time)
+    out += tales.options(state, rules, bot, dist)          # (something happens every day: what it can do about what is going on)
     out.append({"id": "idle", "text": "stay here a while and do nothing in particular", "group": "idle"})
     quiet = no_work(state, rules)      # a day of rest, or after dark in a town that lays its work down then: none of that is on offer
     return [o for o in out if not _laid_down(o, quiet)] if quiet else out
@@ -2969,6 +4510,12 @@ def _own_options(state, rules, bot, dist) -> list:
             if empty and (dist[empty["pos"][1] * w + empty["pos"][0]] >= 0 or _towards(state, rules, bot["pos"], empty["pos"])):
                 text = f"move into the house that stands empty: a home for {who}, where {p['he']} rests better than in a shelter"
                 out.append({"id": f"move:{empty['id']}", "text": text, "group": "home", "short": text, "brief": f"move into the house that stands empty, a home for {who}"})
+            elif not empty and sites < rule.get("open", 2) and any(_have(state, bot, r) > 0 for r in rules["buildings"]["house"]["cost"]) and land_of(state, rules):
+                takes = " and ".join(f"{n} {r}" for r, n in rules["buildings"]["house"]["cost"].items())
+                for pl in _places(state, rules, "house", by=bot):       # (in a world of 8.0: where, of two or three places)
+                    text = f"build a house for {who} {pl['why']} (it takes {takes}): a home of {p['his']} own, where {p['he']} rests better than in a shelter, and which can be made finer later"
+                    out.append({"id": f"build:house@{pl['pos'][0]},{pl['pos'][1]}", "text": text, "group": "home", "short": f"a house {pl['why']}", "spot": pl["pos"], "lean": pl["lean"],
+                                "brief": f"build a house for {who}: a home of {p['his']} own, where {p['he']} rests better than in a shelter"})
             elif not empty and sites < rule.get("open", 2) and any(_have(state, bot, r) > 0 for r in rules["buildings"]["house"]["cost"]):
                 spot = _site_for(state, rules, "house", by=bot)
                 if spot:
@@ -3045,7 +4592,7 @@ def _own_options(state, rules, bot, dist) -> list:
 
 def _can_raise(state, rules, a, b) -> bool:
     c = rules["child"]
-    if a.get("sex") and a.get("sex") == b.get("sex"):       # a child has a mother and a father
+    if a.get("sex") and a.get("sex") == b.get("sex") and not (kin(state, rules) and a.get("pair") == b["id"]):       # a she and a he; or two who are wed, whatever they are
         return False
     if any(x.get("pair") in state["bots"] and x["pair"] != y["id"] for x, y in ((a, b), (b, a))):      # and whoever is a pair with someone raises children with that one
         return False
@@ -3066,7 +4613,7 @@ def _can_raise(state, rules, a, b) -> bool:
         - sum(1 for o in state["bots"].values() if o["home"] and kind(o["home"]) != "house")
     for hid in sorted({x["home"] for x in (a, b) if x["home"] and kind(x["home"]) == "house"}):       # and the beds that are free in a house of their own
         beds += rules["buildings"]["house"]["beds"] - sum(1 for o in state["bots"].values() if o["home"] == hid)
-    return len(state["bots"]) + coming < c.get("town_most", 30) and beds - coming > 0 and _bed_for_child(state, rules, a, b) is not None
+    return len(state["bots"]) + coming < town_most(state, rules) and beds - coming > 0 and _bed_for_child(state, rules, a, b) is not None
 
 
 def _bed_for_child(state, rules, a, b):
@@ -3125,6 +4672,8 @@ def command(state, rules, cmd: dict) -> list:
     events = _command(state, rules, cmd)
     if cmd.get("model") and events:
         events[0]["model"] = str(cmd["model"])[:60]
+    if events:
+        tales.counted(state, rules, events)
     return events
 
 
@@ -3189,8 +4738,16 @@ def _command(state, rules, cmd: dict) -> list:
         if meet and meet["open"] and cmd["assembly"] == "hold":
             meet["end"] = max(meet["end"], min(t + 8, meet["t"] + rules["assembly"]["most"]))
         return []
+    if "settle" in cmd:            # a world made from 8.0 on: the founders have chosen where to settle
+        return _found_town(state, rules, cmd)
+    if "ambition" in cmd:          # (lives of their own, engine 30) what someone has set its heart on, of what it was offered
+        return lives.choose(state, rules, cmd)
+    if "tale" in cmd:              # (something happens every day, engine 31) what the town decided about an incident: which ware, where the star-stone lies
+        return tales.answer(state, rules, cmd)
     if "seed" in cmd:              # a world from before: its land gets what a later version added to new ones (reeds, clay, ore), once
         asked = cmd["seed"] if isinstance(cmd["seed"], list) else []
+        if state.get("arriving"):          # (not while the founders of a world of 8.0 have yet to settle: that comes with the founding)
+            asked = [k for k in asked if k not in ("sheep", "marks", "ways")]
         kinds = [k for k in _later(rules) if k in asked and k not in state.get("seeded", [])]
         if kinds:
             mapgen.add(Rng(state["seed"] * 2862933555777941757 + 3037000493), state["rows"], state["nodes"], rules, kinds,
@@ -3203,6 +4760,8 @@ def _command(state, rules, cmd: dict) -> list:
         if "marks" in asked and "marks" not in state.get("seeded", []) and rules.get("marks"):       # and the places nobody knows of yet
             _seed_marks(state, rules, Rng(state["seed"] * 69069 + 5))
             state["seeded"] = list(state.get("seeded", [])) + ["marks"]
+        if "places" in asked:              # (more places, engine 32) a world of 8.0 to 8.3: the four more kinds of place, from now on
+            places.seed(state, rules)
         if "ways" in asked and "ways" not in state.get("seeded", []) and rules.get("crops"):         # and whatever trail or stones ran under a field or a building are taken up
             under = sorted(f"{b['pos'][0]},{b['pos'][1]}" for b in state["buildings"].values() if b["kind"] != "bridge")
             gone = [k for k in under if (state.get("trails") or {}).pop(k, None) is not None] + [k for k in under if (state.get("paved") or {}).pop(k, None) is not None]
@@ -3222,6 +4781,57 @@ def _command(state, rules, cmd: dict) -> list:
     if "admit" in cmd:             # the town's answer to a stranger who asked to stay
         events = []
         _settle(state, rules, str(cmd["admit"]), [str(x) for x in cmd.get("yes") or []][:60], [str(x) for x in cmd.get("no") or []][:60], events)
+        return events
+    if "elect" in cmd:             # the town fills an office: of two candidates the one with more voices holds it for a season
+        key, rule, two = str(cmd["elect"]), offices(state, rules), candidates(state, rules, str(cmd["elect"]))
+        if not rule or election_due(state, rules) != key or [cmd.get("a"), cmd.get("b")] != two:
+            return []
+        there = {b["id"] for b in grown(state, rules)}
+        for_a = [str(x) for x in (cmd.get("for") or []) if str(x) in there][:60]
+        for_b = [str(x) for x in (cmd.get("against") or []) if str(x) in there and str(x) not in for_a][:60]
+        won, lost, yes, no = (two[0], two[1], for_a, for_b) if len(for_a) >= len(for_b) else (two[1], two[0], for_b, for_a)       # (a tie goes to the one who has done more)
+        kind, bot, meet = rule["kinds"][key], state["bots"][won], state["assembly"]
+        was = (state.get("offices") or {}).get(key, {}).get("bot", "")
+        state.setdefault("offices", {})[key] = {"bot": won, "t": t, "until": t + rules["season_days"] * rules["day"]}
+        _feel(bot, "proud", t, 480, f"being chosen as {kind['a']}")
+        _count(state, rules, bot, "elected")
+        text = f"{bot['name']} is {kind['a']}"
+        meet["votes"] = dict({v: 0 for v in no if v in state["bots"]}, **{v: 1 for v in yes if v in state["bots"]})
+        meet["custom"] = {"bot": won, "text": text, "kept": True, "t": t, "office": key}
+        meet["end"] = min(t + rules["assembly"]["after"], meet["t"] + rules["assembly"]["most"])
+        return [dict({"t": t, "k": "elected", "office": key, "name": kind["name"], "bot": won, "other": lost, "yes": len(yes), "no": len(no), "for": yes, "against": no, "does": kind["does"],
+                      "pos": meet["pos"]}, **({"again": True} if was == won else {"was": was} if was in state["bots"] else {}))]
+    if "year" in cmd:              # the year that has ended is given its name (the chronicler's, or a plain one)
+        n, name = cmd.get("year"), clean_name(cmd.get("name"), 60)
+        if not culture(state, rules) or not isinstance(n, int) or isinstance(n, bool) or n < 0 or n >= clock(state, rules)["year"] or not name or str(n) in (state.get("years") or {}):
+            return []
+        state.setdefault("years", {})[str(n)] = name
+        return [{"t": t, "k": "year_named", "year": n, "name": name}]
+    if "hard" in cmd:              # hard times are switched on, made harder or milder, or switched off: from this moment on
+        kinds = since(rules, "hard", t)
+        want = str(cmd["hard"] or "")
+        want = "" if want == "none" else want
+        if not kinds or (want and want not in kinds) or want == (state.get("hard") or ""):
+            return []
+        was, state["hard"] = state.get("hard") or "", want
+        if want:
+            _herbs(state, rules)
+        else:                      # spared from now on: what was coming does not come (a fever that someone has runs its course)
+            state.pop("hard", None)
+            if (state.get("calamity") or {}).get("at", 0) > t:
+                state["calamity"] = None
+        return [{"t": t, "k": "hard", "kind": want, "was": was}]
+    if "deed" in cmd:              # whoever watches the town does something to it: rain, a clear sky, a gift by the fire, a sign
+        deed, what, events = str(cmd["deed"]), str(cmd.get("what") or ""), []
+        if not deed_fits(state, rules, deed, what):
+            _deed(state, rules, deed, what, events)
+        return events
+    if "grant" in cmd:             # ... or answers a wish that waits: with the deed it asked for
+        wish = next((x for x in (state.get("watch") or {}).get("wishes") or () if x["id"] == str(cmd["grant"])), None)
+        events = []
+        if wish and watcher(state, rules) and not deed_fits(state, rules, *GRANTS[wish["kind"]]):
+            _deed(state, rules, *GRANTS[wish["kind"]], events, wish=wish["id"])
+            _answered(state, rules, wish, events)
         return events
     bot = anyone(state, cmd.get("bot")) if "say" in cmd or "bond" in cmd or "wait" in cmd else state["bots"].get(cmd.get("bot"))
     if not bot:
@@ -3245,7 +4855,10 @@ def _command(state, rules, cmd: dict) -> list:
                     task["left"] = max(task["left"], hold + 1)
                     y["pause"] = max(y.get("pause", 0), hold + 1)
         about = {"topic": " ".join(str(cmd["topic"]).split())[:24]} if cmd.get("topic") else {}      # what the talk it opens is about
-        return [dict({"t": t, "k": "say", "bot": bot["id"], "to": to, "text": text, "hold": hold}, **({"voice": voice} if voice else {}), **about)]
+        said = [dict({"t": t, "k": "say", "bot": bot["id"], "to": to, "text": text, "hold": hold}, **({"voice": voice} if voice else {}), **about)]
+        if about.get("topic") == "verse" and loud and culture(state, rules):      # a new verse of the town's song, sung at a feast: it belongs to the song from now on
+            said.append({"t": t, "k": "verse", "bot": bot["id"], "text": text, "feast": (meet or {}).get("name") or ""})
+        return said
     if "wait" in cmd:              # whoever came over stays, and so does the one it talks with; nothing else changes, and nothing is told
         other, task = anyone(state, cmd["wait"]), bot["task"]
         if other and task and task["kind"] in ("talk", "give") and task["arg"] == other["id"] and task.get("met"):
@@ -3296,6 +4909,8 @@ def _command(state, rules, cmd: dict) -> list:
     if "note" in cmd:
         kind, text = str(cmd.get("kind") or "thought")[:20], " ".join(str(cmd["note"]).split())[:400]
         ev = {"t": t, "k": "note", "bot": bot["id"], "kind": kind, "text": text}
+        if kind == "ambition" and lives.part(state, rules) and bot.get("ambition") and not bot["ambition"].get("words") and text:
+            bot["ambition"]["words"] = text[:240]       # (lives of their own) in its own words, from now on told with it
         other, lean = state["bots"].get(kind.partition(":")[2]) if kind.startswith("opinion:") else None, cmd.get("lean")
         if other and other is not bot and isinstance(lean, (int, float)) and not isinstance(lean, bool):
             lean = max(-1.0, min(1.0, float(lean)))        # what it has come to think of the other colours how it likes it: fond (1) to cross (-1)
@@ -3318,25 +4933,55 @@ def _command(state, rules, cmd: dict) -> list:
                 return []
             text = text or "We give up our custom: “" + old["text"].rstrip(".!") + ".”"
             kept = yes > no
-            more = {"drop": drop, "was": old["text"], "does": law_text(rules, drop, "does", old.get("colour", "")), "ended": [drop] if kept else []}
+            more = {"drop": drop, "was": old["text"], "does": law_text(rules, drop, "does", old.get("colour", ""), old.get("name", "")), "ended": [drop] if kept else []}
             why = f"{{}} wanted to keep a custom {botlib.pro(bot)['he']} wanted gone"
             if kept:
                 del state["laws"][drop]
+                if old.get("name"):        # the name it gave whoever watches is given up with it: they are nameless again
+                    _watch(state)["name"] = ""
             else:
                 old["voted"] = t           # it stays, and is not voted on again for a while
         elif key:                  # a custom of the catalogue: it counts from the moment the town takes it up
             if not fits(state, rules, key):
                 return []
             colour = law_colour(state, rules, key, bot["id"])
-            text = text or law_text(rules, key, "text", colour)
+            name = (whose_name(cmd.get("name")) or watcher_names(state, rules, bot["id"])) if cat["kinds"][key].get("name") else ""      # (a name for whoever watches: the proposer's own)
+            if cat["kinds"][key].get("carve"):         # a line for the stone: the proposer's own words, or plain ones that say what happened
+                name = carved(cmd.get("line")) or carve_line(state, rules)
+                text = text or law_text(rules, key, "text", "", name)
+            elif cat["kinds"][key].get("feast"):       # a feast of the town's own: for the oldest moment it remembers that has none
+                name = occasion(state, rules)["why"]
+            text = text or law_text(rules, key, "text", colour, name)
             kept = yes > no
-            more = dict({"law": key, "does": law_text(rules, key, "does", colour)}, **({"colour": colour} if colour else {}))
-            if kept:
+            more = dict({"law": key, "does": law_text(rules, key, "does", colour, name)}, **({"colour": colour} if colour else {}), **({"name": name} if name else {}),
+                        **({"work": key, "a": cat["kinds"][key]["a"]} if cat["kinds"][key].get("work") else {}))
+            if kept and cat["kinds"][key].get("work"):      # a great work is decided on: from now on someone can mark out its place, and everyone builds
+                state["works"] = dict(state.get("works") or {}, wanted=key, t=t, by=bot["id"])
+                state["works"].setdefault("done", {})
+            elif cat["kinds"][key].get("carve"):           # carved, or not: either way the matter is settled for this time
+                if kept:
+                    state.setdefault("stone", []).append({"t": t, "by": bot["id"], "text": name, "why": state["carve"]["why"]})
+                    more["carved"] = name
+                else:
+                    state.setdefault("tried", {})[key] = t
+                state["carve"] = None
+            elif cat["kinds"][key].get("feast"):
+                m = occasion(state, rules)
+                if kept:
+                    state.setdefault("own_feasts", []).append({"name": f"the feast of {m['short']}", "why": m["why"], "on": (m["t"] // rules["day"]) % year_days(rules), "t": t, "by": bot["id"]})
+                    more["feast"] = f"the feast of {m['short']}"
+                else:
+                    state.setdefault("tried", {})["feastday:" + m["why"]] = t
+            elif kept:
                 have = state.setdefault("laws", {})
                 more["ended"] = [o for o in cat["kinds"][key].get("drops", ()) if o in have]      # (to welcome strangers ends sending them on)
                 for o in more["ended"]:
                     del have[o]
-                have[key] = dict({"t": t, "by": bot["id"], "text": text}, **({"colour": colour} if colour else {}))
+                have[key] = dict({"t": t, "by": bot["id"], "text": text}, **({"colour": colour} if colour else {}), **({"name": name} if name else {}))
+                if name:
+                    _watch(state)["name"] = name
+            elif cat["kinds"][key].get("first"):
+                state.setdefault("tried", {})[key] = t     # (an evening's own matter that the town said no to: it rests for some days)
         else:                      # one of the proposer's own making: words the town lives by, and the models read
             kept = bool(text) and yes > no and text not in state["customs"]
             if kept:
@@ -3367,6 +5012,18 @@ def _command(state, rules, cmd: dict) -> list:
         state["visioned"] = day
         bot["vision"] = [text, t]
         return [{"t": t, "k": "vision", "bot": bot["id"], "text": text, "pos": list(bot["pos"])}]
+    if "painted" in cmd:           # a painting of the town by one of them (the picture itself is kept beside the world: record.keep_picture)
+        if not culture(state, rules) or not isinstance(cmd["painted"], int) or isinstance(cmd["painted"], bool):
+            return []
+        return [{"t": t, "k": "painted", "bot": bot["id"], "picture": cmd["painted"], "words": " ".join(str(cmd.get("words") or "").split())[:300], "with": str(cmd.get("with") or "")[:60],
+                 "when": " ".join(str(cmd.get("when") or "").split())[:40], "pos": list(bot["pos"])}]
+    if "trade" in cmd:             # a young one that has come of age takes up a trade: whoever chooses for it has chosen
+        work = str(cmd["trade"])
+        if not kin(state, rules) or bot["id"] not in (state.get("of_age") or []) or work not in trades_open(state, rules):
+            return []
+        events = []
+        _take_trade(state, rules, bot, work, events)
+        return events
     if "name" in cmd and cmd.get("dog"):       # the dog, named by whoever it has taken to
         q, name = (state.get("beasts") or {}).get(cmd["dog"]), clean_name(cmd["name"], 16)
         if not q or q.get("kind") != "dog" or q.get("owner") != bot["id"] or not name or q.get("name"):
@@ -3409,11 +5066,12 @@ def _command(state, rules, cmd: dict) -> list:
                                                                                                              if 0 <= point[0] + dx < w_ and 0 <= point[1] + dy < h_ and dist_[(point[1] + dy) * w_ + point[0] + dx] >= 0), default=-1) < 0:
                 return [{"t": t, "k": "refused", "bot": bot["id"], "intent": intent}]
             opts[intent] = dict(opts[intent], spot=point)
-        elif intent in opts and kind_ == "build":         # here: if a building of that kind can stand here by the world's own test
+        elif kind_ == "build" and (intent in opts or any(o.startswith(intent + "@") for o in opts)):         # here: if a building of that kind can stand here by the world's own test
             site = _site_for(state, rules, arg_, at=point) if arg_ in rules["buildings"] else None
             if not site:
                 return [{"t": t, "k": "refused", "bot": bot["id"], "intent": intent}]
-            opts[intent] = dict(opts[intent], spot=site)
+            base = opts.get(intent) or opts[next(o for o in sorted(opts) if o.startswith(intent + "@"))]
+            opts[intent] = dict(base, spot=site)
     if intent not in opts and since(rules, "choices", t):      # chosen a moment ago, from what was on offer then: carried out if it still can be
         late = _late(state, rules, bot, intent)
         if late:
@@ -3421,12 +5079,15 @@ def _command(state, rules, cmd: dict) -> list:
     if intent not in opts:
         return [{"t": t, "k": "refused", "bot": bot["id"], "intent": intent}]
     kind, _, arg = intent.partition(":")
+    if kind == "build":
+        arg = arg.partition("@")[0]          # (in a world of 8.0 a place is chosen with it: "build:field@12,30"; the place is the option's spot)
     dist, prev = reach(state, rules, bot["pos"])
     task = {"kind": kind, "arg": arg, "path": [], "left": 0, "wait": 0}
     if kind == "gather":
         spot = opts[intent]["spot"]
         node = state["nodes"][f"{spot[0]},{spot[1]}"]["kind"]
-        task.update(path=_way(state, prev, spot), spot=spot, left=_takes(state, rules, bot, WORK.get(node, ""), rules["nodes"][node]["time"]), got=0)
+        quick = 2 if state["nodes"][f"{spot[0]},{spot[1]}"].get("fallen") else 1      # (a tree already down is cut up in half the time)
+        task.update(path=_way(state, prev, spot), spot=spot, left=_takes(state, rules, bot, WORK.get(node, ""), rules["nodes"][node]["time"] // quick), got=0)
     elif kind == "make":           # to the workplace, and there for as long as the thing takes; the materials are taken when it is done
         what, _, rest = arg.partition(":")
         rule = rules["tiers"][rest] if what in rules["tools"] else rules["make"][what]
@@ -3469,8 +5130,11 @@ def _command(state, rules, cmd: dict) -> list:
     elif kind == "attend":         # to its place in the ring round the fire, and there until the assembly is over
         spot = opts[intent]["spot"]
         task.update(path=_towards(state, rules, bot["pos"], spot), spot=spot, left=1)
-    elif kind in ("talk", "give", "raise"):
+    elif kind in ("talk", "give", "raise", "teach"):
         other = anyone(state, arg)
+        if kind == "teach":         # a talk with a purpose: the two stand together, and one shows the other
+            task.update(kind="talk", teach=opts[intent]["work"])
+            kind = "talk"
         if kind == "raise" and since(rules, "choices", t):
             state["child_asked"] = t                   # asked, whatever the answer: the next one in this town not before some days have passed
         if kind == "raise" and not cmd.get("consent"):
@@ -3523,15 +5187,43 @@ def _command(state, rules, cmd: dict) -> list:
                 break
         state["rng"] = rng.s
         task["left"] = 5
+    elif kind == "wed":             # asked, and answered: if it is a yes, the two are promised, and the wedding is held when the bell next rings in the evening
+        other = state["bots"][arg]
+        bot.setdefault("asked", {})[arg] = t
+        if not cmd.get("consent"):
+            _feel(bot, "hurt", t, 240, other["name"])
+            return [{"t": t, "k": "declined", "bot": bot["id"], "by": arg, "intent": intent}]
+        state["wedding"] = {"a": bot["id"], "b": arg, "t": t, "tries": 0}
+        _bond(bot, other, like=0.05)
+        for x, y in ((bot, other), (other, bot)):
+            _feel(x, "joyful", t, 480, y["name"])
+        bot["idle"] = 0
+        return [{"t": t, "k": "choose", "bot": bot["id"], "intent": intent}, {"t": t, "k": "promised", "bot": bot["id"], "other": arg, "pos": list(bot["pos"])}]
+    elif kind == "douse":           # to the fire with water, bucket after bucket (quicker where a well stands)
+        b, v = state["buildings"][arg], rules["calamities"]["kinds"]["fire"]
+        well = any(q["kind"] == "well" and q["done"] for q in state["buildings"].values())
+        task.update(path=_way(state, prev, b["pos"])[:-1], left=v["well"] if well else v["bucket"])
+    elif kind == "tend":            # to the bedside of whoever is ill, and there for a while
+        other = state["bots"][arg]
+        near = dist[other["pos"][1] * state["size"][0] + other["pos"][0]] >= 0
+        task.update(path=_way(state, prev, other["pos"])[:-1] if near else _towards(state, rules, bot["pos"], other["pos"]), left=rules["ills"]["sit"])
+    elif kind == "wish":            # to the shrine, or to the fire, and there for as long as the asking takes
+        task.update(path=_way(state, prev, opts[intent]["spot"]), spot=list(opts[intent]["spot"]), left=watcher(state, rules)["wish"]["stay"])
     elif kind == "outing":          # out to a place the town knows of
         m = state["marks"][arg]
-        place = rules["marks"]["kinds"][m["kind"]]
+        place = place_rule(rules, m["kind"])
         if place.get("node"):      # something to fetch there: that is gathering, at that place
             node = state["nodes"][f"{m['pos'][0]},{m['pos'][1]}"]["kind"]
             task = {"kind": "gather", "arg": rules["nodes"][node]["gives"], "path": _way(state, prev, m["pos"]), "left": _takes(state, rules, bot, WORK.get(node, ""), rules["nodes"][node]["time"]), "wait": 0,
                     "spot": list(m["pos"]), "got": 0}
         else:
             task.update(path=_way(state, prev, m["pos"]), spot=list(m["pos"]), left=place.get("stay", 10))
+            if m["kind"] == "waterfall" and clock(state, rules)["season"] == "summer":
+                task["swim"] = True        # (more places, engine 32: in summer one swims in the pool under the waterfall)
+    elif kind in ("leisure", "pick"):      # (lives of their own) something for free time, or fruit from an orchard
+        lives.start(state, rules, bot, task, opts[intent], prev)
+    elif kind in tales.TASKS:              # (something happens every day) something done about an incident
+        tales.start(state, rules, bot, task, opts[intent], prev)
     bot["task"], bot["idle"] = task, 0
     ev = {"t": t, "k": "choose", "bot": bot["id"], "intent": intent}
     if cmd.get("odds"):
@@ -3570,7 +5262,7 @@ def _finish(state, rules, bot, rng, events):
             rule = rules["nodes"][node["kind"]]
             x, y = task["spot"]
             more = rules["outposts"]["more"] if any(k == node["kind"] and abs(q[0] - x) <= rules["outposts"]["reach"] and abs(q[1] - y) <= rules["outposts"]["reach"] for q, k in outposts(state, rules)) else 0
-            n = min(rule["per"] + more, node["stock"], room(rules, bot, res))      # (near an outpost more comes of it)
+            n = min(rule["per"] + more + tales.more(state, rules, node["kind"]), node["stock"], room(rules, bot, res))      # (near an outpost more comes of it; in a time of plenty too)
             node["stock"] -= n
             bot["pack"][res] = bot["pack"].get(res, 0) + n
             task["got"] += n
@@ -3589,12 +5281,13 @@ def _finish(state, rules, bot, rng, events):
                         events.append({"t": t, "k": "catch", "bot": bot["id"], "size": size, "pos": list(bot["pos"])})
             if node["stock"] == 0:
                 node["back"] = t + rule["regrow"] if rule["regrow"] else 0
+                node.pop("fallen", None)           # (a felled tree that has been cut up: a stump, and in time a tree again)
                 young = law(state, rules, "replant")       # a town that plants a tree for every one it fells: near it the forest comes back sooner
                 if young and node["kind"] == "tree" and max(abs(x - state["center"][0]), abs(y - state["center"][1])) <= young["near"]:
                     node["back"] = t + int(rule["regrow"] * young["regrow"])
                     done["planted"] = True
             elif task["got"] < rules["gather_batch"] * (2 if more else 1) and room(rules, bot, res) > 0 and not (task.get("reflex") and task["got"] >= 2):      # (near an outpost a walk brings twice the load)
-                task["left"], again = _takes(state, rules, bot, work, rule["time"]), True       # (a starving one doesn't stay to fill its pouch: it eats)
+                task["left"], again = _takes(state, rules, bot, work, rule["time"] // (2 if node.get("fallen") else 1)), True       # (a starving one doesn't stay to fill its pouch: it eats)
         done.update(got=task["got"], res=arg)
     elif kind == "pave":
         ways, key = rules["trails"], f"{task['spot'][0]},{task['spot'][1]}"
@@ -3648,6 +5341,51 @@ def _finish(state, rules, bot, rng, events):
         night = clock(state, rules)["night"]
         if (sleeps_on(state, rules, bot) or bot["energy"] < (97 if night else 90)) and bot["hunger"] < 90:
             task["left"], again = 10, True
+        elif bot.get("ill") and bot["hunger"] < 75:        # with a fever it stays down, until hunger gets it up
+            task["left"], again = 20, True
+    elif kind == "douse":          # a bucket on the fire, and back for the next while it burns
+        b, v = state["buildings"].get(arg), rules["calamities"]["kinds"]["fire"]
+        f = (b or {}).get("fire")
+        if f:
+            f["heat"] = round(f["heat"] - v["douse"], 2)
+            f["by"] = [k for k in f["by"] if k != bot["id"]] + [bot["id"]]
+            if f["heat"] > 0:
+                well = any(q["kind"] == "well" and q["done"] for q in state["buildings"].values())
+                task["left"], again = v["well"] if well else v["bucket"], True
+    elif kind == "tend":           # at the bedside: the fever passes sooner for a while, a remedy halves what is left of it, and whoever is hungry is given to eat
+        other, rule = state["bots"].get(arg), rules["ills"]
+        fever = (other or {}).get("ill")
+        if fever and abs(other["pos"][0] - bot["pos"][0]) + abs(other["pos"][1] - bot["pos"][1]) > 3:
+            if _go_on(state, rules, bot, other["pos"]):        # (it has got up and gone somewhere: after it)
+                task["left"] = rule["sit"]
+                return
+            fever = None
+        if fever:
+            fever["sat"], fever["sat_at"] = t + rule["sat_for"], t
+            fever["by"] = [b for b in fever.get("by", []) if b != bot["id"]] + [bot["id"]]
+            ev = {"t": t, "k": "tended", "bot": bot["id"], "other": other["id"], "pos": list(other["pos"])}
+            if _have(state, bot, "remedy") > 0 and not fever.get("remedy"):
+                _spend(state, bot, "remedy", 1)
+                fever["left"], fever["remedy"] = round(fever["left"] * rule["remedy"], 2), True
+                ev["remedy"] = True
+            food = min(rule["food"], bot["pack"].get("food", 0) - 1, room(rules, other, "food")) if other["hunger"] >= 50 else 0
+            if food > 0:                               # (it keeps one for itself)
+                bot["pack"]["food"] -= food
+                other["pack"]["food"] = other["pack"].get("food", 0) + food
+                _count(state, rules, bot, "gifts")
+                ev["food"] = food
+            _bond(bot, other, k=0.05, like=0.06)
+            other["social"] = round(min(100.0, other["social"] + rules["needs"]["talk_social"]), 3)
+            _count(state, rules, bot, "tended")
+            for _ in range(rule.get("practice", 1)):
+                _used(state, rules, bot, "heal", events)
+            _feel(other, "grateful", t, 240, bot["name"])
+            events.append(ev)
+            fever_on = ills(state, rules)
+            if fever_on and not law(state, rules, "apart") and not _spared(state, rules, bot) and rng.random() < fever_on["catch"] * 0.5 * hard(state, rules)["ill"]:
+                _fall_ill(state, rules, bot, "caught", events, by=other)       # (whoever sits with the ill may catch it)
+        else:
+            done["missed"] = True
     elif kind in ("talk", "give"):
         other = anyone(state, arg)
         if other and task.get("met"):
@@ -3683,6 +5421,20 @@ def _finish(state, rules, bot, rng, events):
             for x, y in ((bot, other), (other, bot)):
                 x["social"] = min(100.0, x["social"] + rules["needs"]["talk_social"] * double)
                 x.setdefault("met", {})[y["id"]] = t
+            fever_on = ills(state, rules) if not other.get("guest") and bool(bot.get("ill")) != bool(other.get("ill")) else None
+            if fever_on:                                   # one of the two has a fever: the other may have caught it
+                sick, well = (bot, other) if bot.get("ill") else (other, bot)
+                if not _spared(state, rules, well) and rng.random() < fever_on["catch"] * hard(state, rules)["ill"]:
+                    _fall_ill(state, rules, well, "caught", events, by=sick)
+            if task.get("teach") and kin(state, rules) and not other.get("guest"):      # shown how the work is done: the young one is the better at it for that
+                work, rule = task["teach"], kin(state, rules)["teach"]
+                was = level(rules, other, work)[1]
+                other.setdefault("skill", {})[work] = other.get("skill", {}).get(work, 0) + rule["gives"]
+                bot.setdefault("taught", {})[other["id"]] = t
+                other["shown"] = t
+                _count(state, rules, bot, "taught")
+                _bond(bot, other, like=0.04)
+                events.append(dict({"t": t, "k": "taught", "bot": bot["id"], "other": other["id"], "work": work, "pos": list(other["pos"])}, **({"level": level(rules, other, work)[1]} if level(rules, other, work)[1] != was else {})))
             if other.get("guest") == "trader" and news_of(other):       # what the trader told: it has news to tell now
                 bot["heard"] = [news_of(other), t, other["name"]]
                 other["told"] = (other.get("told") or []) + [bot["id"]]
@@ -3706,6 +5458,11 @@ def _finish(state, rules, bot, rng, events):
             best = max(((p.get("skill") or {}).get(w, 0), w) for p in (bot, other) for w in sorted((since(rules, "skills", t) or {}).get("trades", {}))) if since(rules, "skills", t) else (0, "")
             if best[0] >= rules["skills"]["levels"][0][0] if best[1] else False:      # what a parent is practised at, the child has watched from the first day
                 child["skill"] = {best[1]: rules["skills"]["child"]}
+            taught = work_done(state, rules, "school") if since(rules, "skills", t) else None
+            if taught:                 # and where there is a school, every child learns a trade: its parents', or one the town has few of
+                trades = sorted(rules["skills"]["trades"])
+                trade = best[1] if best[0] >= rules["skills"]["levels"][0][0] and best[1] else trades[rng.randint(0, len(trades) - 1)]
+                child["skill"] = {trade: max(taught["child"], (child.get("skill") or {}).get(trade, 0))}
             if bot.get("sex"):         # (a town whose past is played again from before they were she and he: as it was)
                 shes = sum(1 for o in state["bots"].values() if o.get("sex") == "she")
                 lean = 0.5 + 0.15 * (1 if 2 * shes < len(state["bots"]) else -1 if 2 * shes > len(state["bots"]) else 0)      # chance, leaning a little to whichever the town has fewer of
@@ -3744,7 +5501,8 @@ def _finish(state, rules, bot, rng, events):
                 plan["parts"][first]["begun"] = True
                 bot["task"] = {"kind": "wall", "arg": str(first), "path": _towards(state, rules, bot["pos"], plan["parts"][first]["tiles"][0]), "left": 1, "wait": 0}
                 return
-        elif building_at(state, site[0], site[1]) or (arg == "bridge" and (_bridge_site(state, rules) or {}).get("foot") != site) or (arg == "house" and house_of(state, bot)):
+        elif building_at(state, site[0], site[1]) or (arg == "bridge" and (_bridge_site(state, rules) or {}).get("foot") != site) or (arg == "house" and house_of(state, bot)) \
+                or (lives.own_work(rules, arg) and not lives.wants_site(state, rules, bot, arg)):
             done["missed"] = True          # (something stands there by now; or its mate has marked out a house for the two of them meanwhile)
         else:
             hid = f"h{state['next']}"
@@ -3759,6 +5517,8 @@ def _finish(state, rules, bot, rng, events):
             elif arg == "house":           # its builder's own, and of whoever it has a child with
                 mate = partner(state, bot)
                 b.update(owners=[bot["id"]] + ([mate["id"]] if mate and not house_of(state, mate) else []), level=1)
+            elif lives.own_work(rules, arg):     # (lives of their own) its maker's work
+                lives.begun(state, rules, bot, b)
             if arg != "bridge" and since(rules, "crops", t):          # the trail that ran here is gone: something stands on it now
                 was = (state.get("trails") or {}).pop(f"{site[0]},{site[1]}", 0)
                 if was >= (since(rules, "trails", t) or {}).get("trail", 10 ** 9):
@@ -3777,7 +5537,26 @@ def _finish(state, rules, bot, rng, events):
         elif job:
             total = work_of(rules, b)
             stay = _labour(state, rules, bot, task, job, total, events, done, {"building": b["id"], "kind": b["kind"]})
-            if job["progress"] >= total and b["done"]:      # a house raised by a step: finer from now on
+            if job["progress"] >= total and b["done"] and (rules["buildings"].get(b["kind"]) or {}).get("great"):      # a stage of a great work is finished: the next one begins, or it stands
+                b["level"] = job["level"]
+                del b["up"]
+                stages = len(works(state, rules)["stages"]) if works(state, rules) else b["level"]
+                _stage(state, rules, b, bot["id"], t) if b["level"] < stages else None
+                events.append({"t": t, "k": "work", "bot": bot["id"], "building": b["id"], "kind": b["kind"], "level": b["level"], "of": stages, "pos": b["pos"], "done": b["level"] >= stages,
+                               "a": (rules["laws"]["kinds"].get(b["kind"]) or {}).get("a", "a great work"), "does": (rules["laws"]["kinds"].get(b["kind"]) or {}).get("does", "")})
+                _feel(bot, "proud", t, 480 if b["level"] >= stages else 240, law_text(rules, b["kind"], "a") if b["kind"] in rules["laws"]["kinds"] else b["kind"])
+                if b["level"] >= stages:   # it stands: kept with a feast the next time the bell rings, and what it changes holds from now on
+                    state.setdefault("works", {}).setdefault("done", {})[b["kind"]] = t
+                    great_a = (rules["laws"]["kinds"].get(b["kind"]) or {}).get("a", "a great work")
+                    _moment(state, rules, f"{great_a} was finished", "the " + great_a.split(" ", 1)[1].split(" at ")[0])
+                    _count(state, rules, bot, "lasting")
+                    if since(rules, "feasts", t):
+                        state["feast_due"] = "the feast for the " + law_text(rules, b["kind"], "a").partition(" ")[2] if b["kind"] in rules["laws"]["kinds"] else "the feast for the great work"
+            elif job["progress"] >= total and b["done"] and job.get("mend"):      # what the flood damaged is whole again
+                del b["up"]
+                events.append({"t": t, "k": "mended", "bot": bot["id"], "building": b["id"], "kind": b["kind"], "pos": b["pos"]})
+                _feel(bot, "proud", t, 240, b["kind"].replace("_", " "))
+            elif job["progress"] >= total and b["done"]:      # a house raised by a step: finer from now on
                 b["level"] = job["level"]
                 del b["up"]
                 events.append({"t": t, "k": "raised", "bot": bot["id"], "building": b["id"], "level": b["level"], "pos": b["pos"], "owners": list(b.get("owners") or ())})
@@ -3785,12 +5564,21 @@ def _finish(state, rules, bot, rng, events):
             elif job["progress"] >= total:
                 b["done"] = True
                 b.pop("work", None)
-                more = {"span": len(b["span"]), "to": b["to"], "far": b["far"]} if b["kind"] == "bridge" else {"owners": list(b.get("owners") or ())} if b["kind"] == "house" else {}
+                more = {"span": len(b["span"]), "to": b["to"], "far": b["far"]} if b["kind"] == "bridge" else {"owners": list(b.get("owners") or ())} if b["kind"] == "house" or lives.own_work(rules, b["kind"]) else {}
                 events.append(dict({"t": t, "k": "built", "bot": bot["id"], "building": b["id"], "kind": b["kind"], "pos": b["pos"]}, **more))
+                if lives.own_work(rules, b["kind"]):    # (lives of their own) somebody's work stands: named after its maker, and what it set its heart on has come true
+                    lives.built(state, rules, b, bot, events)
+                if b["kind"] == "monument" and culture(state, rules) and not stone_lines(state) and not state.get("carve"):
+                    state["carve"] = {"t": 0, "why": f"{state['name']} was founded"}       # (the first line it carves: for its founding)
                 if b["kind"] in ("monument", "bridge"):    # something that will stand when they are gone: whoever laid it out, and whoever finished it
                     for who in {bot["id"], b.get("by")} & set(state["bots"]):
                         _count(state, rules, state["bots"][who], "lasting")
                 _feel(bot, "proud", t, 240, b["kind"].replace("_", " "))
+                if (rules["buildings"].get(b["kind"]) or {}).get("great") and works(state, rules):      # the first storey of a great work stands: its second stage begins at once
+                    b["level"] = 1
+                    if state.get("works", {}).get("wanted") == b["kind"]:
+                        state["works"]["wanted"] = ""
+                    _stage(state, rules, b, bot["id"], t)
                 if b["kind"] == "shelter" and not bot["home"]:
                     bot["home"] = b["id"]
                 elif b["kind"] == "house":
@@ -3894,12 +5682,19 @@ def _finish(state, rules, bot, rng, events):
                 if stand == len(wall["parts"]):         # the ring is closed
                     wall["closed"] = True
                     ev["closed"] = True
+                    _moment(state, rules, "the town's wall was closed", "the wall")
                     _feel(bot, "proud", t, 480, "the town's wall")
                 events.append(ev)
             elif stay:
                 task["left"], again = 10, True
         else:
             done["missed"] = True
+    elif kind in ("leisure", "pick"):    # (lives of their own) what came of an hour of free time, or of taking fruit
+        if lives.finish(state, rules, bot, task, done, events, rng):
+            return
+    elif kind in tales.TASKS:            # (something happens every day) what came of something done about an incident
+        if tales.finish(state, rules, bot, task, done, events):
+            return
     elif kind == "explore":            # whoever looks around sometimes comes back with something to eat, except in winter
         if task.get("spot") and bot["pos"] != task["spot"] and _go_on(state, rules, bot, task["spot"]):
             task["left"] = 5           # (not there yet: the next stretch)
@@ -3921,21 +5716,40 @@ def _finish(state, rules, bot, rng, events):
                 if f"{x // n},{y // n}" not in seen:
                     seen[f"{x // n},{y // n}"] = t
                     done["new"] = True
+            lives.explored(state, rules, bot)
             _look(state, rules, bot, events, far=rules["marks"]["find"] + 2)
+    elif kind == "wish":
+        rule = watcher(state, rules)
+        if not rule or bot["pos"] != task.get("spot") or wish_for(state, rules, bot) != arg:       # (someone else has asked today meanwhile, or the town no longer lacks it)
+            done["missed"] = True
+        else:
+            w = _watch(state)
+            wid, w["next"] = f"w{w['next']}", w["next"] + 1
+            at = "shrine" if any(b["kind"] == "shrine" and b["done"] and max(abs(b["pos"][0] - bot["pos"][0]), abs(b["pos"][1] - bot["pos"][1])) <= 1 for b in state["buildings"].values()) else "fire"
+            w["wishes"].append({"id": wid, "bot": bot["id"], "kind": arg, "t": t, "until": t + rule["wish"]["wait"]})
+            w["wished"], bot["wished"] = t // rules["day"], t
+            if arg == "sign":
+                w["signed"] = t // rules["day"]
+            bot["pause"] = max(bot.get("pause", 0), 6)      # (it stands there a moment longer: what it asked is still in the air)
+            events.append({"t": t, "k": "wish", "bot": bot["id"], "wish": wid, "kind": arg, "what": rule["wish"]["kinds"][arg], "at": at, "pos": list(bot["pos"])})
     elif kind == "outing":
         m = (state.get("marks") or {}).get(arg)
         if not m or bot["pos"] != m["pos"]:
             done["missed"] = True
         else:
-            place = rules["marks"]["kinds"][m["kind"]]
+            place = place_rule(rules, m["kind"])
             bot.setdefault("been", {})[arg] = t
             done["place"] = m["kind"]
+            bath = work_done(state, rules, "bathhouse") if m["kind"] == "spring" else None
             if place.get("rest"):
-                bot["energy"] = round(min(100.0, bot["energy"] + place["rest"]), 3)
+                bot["energy"] = round(min(100.0, bot["energy"] + place["rest"] * (bath or {}).get("rest", 1)), 3)
+            if bath:                       # (in a bathhouse the warm water mends, too)
+                bot["health"] = round(min(100.0, bot["health"] + bath["heal"]), 3)
+                done["bath"] = True
             if place.get("warm"):          # the warmth of the water stays in the bones for hours: the cold does not bite meanwhile
                 bot["warm"] = t + place["warm"]
             if place.get("glad"):
-                _feel(bot, "delighted", t, place["glad"], {"spring": "a bath in the hot spring", "greattree": "a while under the giant tree"}.get(m["kind"], "the view from up there"))
+                _feel(bot, "delighted", t, place["glad"], {"spring": "a bath in the hot spring", "greattree": "a while under the giant tree"}.get(m["kind"]) or places.glad(state, rules, m["kind"]) or "the view from up there")
             if place.get("sight"):         # from up there every part of the land within sight counts as looked at, and what lies in it is found
                 n, seen, new = rules["marks"]["block"], state.setdefault("seen", {}), 0
                 for bx, by, _ in _blocks(state, rules):
@@ -3950,6 +5764,8 @@ def _finish(state, rules, bot, rng, events):
                     due["seen"] = bot["id"]            # a pack in the hills, hours before dark: the town will know
                     _feel(bot, "afraid", t, 180)
                     events.append({"t": t, "k": "sighted", "bot": bot["id"], "mark": arg, "pos": list(m["pos"])})
+            if m["kind"] in places.KINDS:      # (more places, engine 32) what the first to look round finds; a swim; two together
+                places.visited(state, rules, bot, m, done, events)
             events.append({"t": t, "k": "visited", "bot": bot["id"], "mark": arg, "kind": m["kind"], "pos": list(m["pos"])})
     elif kind == "farm":
         b = state["buildings"].get(arg)
@@ -3961,7 +5777,12 @@ def _finish(state, rules, bot, rng, events):
         elif b and b["done"]:
             _used(state, rules, bot, "farm", events)
             if b.get("ready"):
-                n = left = b.pop("crop", None) or rules["buildings"]["field"]["yield"]      # what stands on the field
+                whole = "crop" not in b
+                n = left = b.pop("crop", None) or int(rules["buildings"]["field"]["yield"] * (work_done(state, rules, "mill") or {}).get("yield", 1))      # what stands on the field (half as much again where a mill grinds it)
+                share = law(state, rules, "offering") if whole else None
+                if share and n > share["share"] and any(q["kind"] == "shrine" and q["done"] for q in state["buildings"].values()):
+                    n = left = n - share["share"]          # the town's custom: a share of every harvest is left at the shrine
+                    events.append({"t": t, "k": "offered", "bot": bot["id"], "n": share["share"]})
                 fits = min(left, room(rules, bot, "food"))
                 if fits:
                     bot["pack"]["food"] = bot["pack"].get("food", 0) + fits
@@ -4090,6 +5911,8 @@ def step(state, rules) -> list:
     w = state["size"][0]
     if now["minute"] == 0:
         events.append({"t": t, "k": "day", "day": now["day"], "season": now["season"], "year": now["year"]})
+        if culture(state, rules) and not stone_lines(state) and not state.get("carve") and _monument(state):
+            state["carve"] = {"t": 0, "why": f"{state['name']} was founded"}      # (a monument with nothing carved into it: its first words are for the founding; also in a town from before)
     winter = now["season"] == "winter"
     sky = weather(state, rules)
     falls, storm, cold = sky["sky"] in ("rain", "storm", "snow"), sky["sky"] == "storm", sky["cold"]
@@ -4098,7 +5921,7 @@ def step(state, rules) -> list:
         was = weather(state, rules, t - 1)["sky"]
         if was != sky["sky"] and not weather(state, rules, t - 1).get("none"):
             events.append({"t": t, "k": "sky", "sky": sky["sky"], "was": was})
-        if storm:              # a storm undoes some of the work on whatever stands unfinished; behind a closed wall it undoes nothing
+        if storm and not sky.get("blizzard"):              # a storm undoes some of the work on whatever stands unfinished; behind a closed wall it undoes nothing (a blizzard is snow, not a gale)
             for hid in sorted(state["buildings"]):
                 b = state["buildings"][hid]
                 job, work = job_of(b), work_of(rules, b)
@@ -4111,10 +5934,14 @@ def step(state, rules) -> list:
                 if lost > 0:
                     part["progress"] = round(part["progress"] - lost, 2)
                     events.append({"t": t, "k": "storm", "building": "", "kind": "wall", "lost": int(round(100 * lost / part["work"]))})
+            tales.storm(state, rules, events)          # (something happens every day: now and then a storm fells a stretch of forest)
     if t % 60 == 0:   # once an hour: has the camp become a village, the village a town? has someone's dream come true? has someone earned a byname?
         _grow(state, rules, events)
         _dreams(state, rules, events)
+        _wishes(state, rules, events)
         _titles(state, rules, events)
+        _fevers(state, rules, events, rng)
+        lives.hourly(state, rules, events)
     if t % 20 == 0 and (state.get("wall") or {}).get("parts"):      # a wall never cuts ground off: looked at once, and again whenever a bridge is marked out
         spans = sum(1 for b in state["buildings"].values() if b["kind"] == "bridge")
         if state["wall"].get("bridges") != spans:
@@ -4124,18 +5951,22 @@ def step(state, rules) -> list:
         _lay_down(state, rules)
     if t % 20 == 0:   # things grow back, fields ripen; rain helps what grows
         rain = sky["sky"] in ("rain", "storm") and not winter
+        dry = upon(state, rules, "drought")
+        slow = rules["calamities"]["kinds"]["drought"]["grow"] if dry else 1
         for key in sorted(state["nodes"]):
             n = state["nodes"][key]
             rule = rules["nodes"][n["kind"]]
             if n["stock"] == 0 and n["back"]:
                 if rain and rule.get("rain", n["kind"] == "berries"):
                     n["back"] -= 10
+                elif dry and rule.get("rain", n["kind"] == "berries"):       # (and what the rain helps comes back half as fast without any)
+                    n["back"] += 10
                 if t >= n["back"] and (rule["winter"] or not winter):
                     n["stock"], n["back"] = rule["stock"], 0
                     state["nodes_v"] += 1
         for b in state["buildings"].values():
             if b["kind"] == "field" and b["done"] and b.get("planted") and not b.get("ready") and not winter:
-                b["grown"] = b.get("grown", 0) + (30 if rain else 20)
+                b["grown"] = b.get("grown", 0) + int((30 if rain else 20) * slow)
                 if b["grown"] >= rules["buildings"]["field"]["grow"]:
                     b["ready"] = True
     rule, meet = since(rules, "assembly", t), state.get("assembly")
@@ -4158,19 +5989,24 @@ def step(state, rules) -> list:
         # The bell: every evening once the town has a meeting place, every third evening in the middle of the town before that; and on a feast day
         place = next((state["buildings"][k] for k in sorted(state["buildings"]) if state["buildings"][k]["kind"] == "meeting_place" and state["buildings"][k]["done"]), None)
         feast = feast_today(state, rules)
-        if len(grown(state, rules)) >= rule["least"] and (place or feast or now["day"] % rule["every"] == 0) and not storm:       # (nobody is called out into a storm)
+        wed = wedding_due(state, rules, now=True) if not feast else None      # (a feast day comes first: the wedding is held the evening after; and not while one of the two lies ill)
+        if len(grown(state, rules)) >= rule["least"] and (place or feast or wed or now["day"] % rule["every"] == 0) and not storm:       # (nobody is called out into a storm)
             state["assembly"] = {"t": t, "pos": list(place["pos"] if place else state["center"]), "site": place["id"] if place else "", "open": 0, "end": 0, "came": [], "votes": {}}
             if feast:
                 state["assembly"].update(kind="feast", name=feast)
                 state.pop("feast_due", None)
-            ear = rule.get("earshot") if since(rules, "marks", t) else None       # (since they walk far to look around: whoever is too far out does not hear the bell)
+            elif wed:                  # a wedding is a feast the town keeps for two
+                feast = f"the wedding of {state['bots'][wed['a']]['name']} and {state['bots'][wed['b']]['name']}"
+                state["assembly"].update(kind="feast", name=feast, wedding=[wed["a"], wed["b"]])
+            ear = rule.get("earshot") if since(rules, "marks", t) and not (in_office(state, rules, "speaker") or {}).get("word") else None       # (since they walk far to look around: whoever is too far out does not hear the bell; a speaker sends word)
             away = sorted(k for k, b in state["bots"].items() if ear and abs(b["pos"][0] - state["assembly"]["pos"][0]) + abs(b["pos"][1] - state["assembly"]["pos"][1]) > ear)
             if away:
                 state["assembly"]["far"] = away
             for bot in state["bots"].values():         # work stops: everyone chooses anew, and going there is one of the choices
                 if bot["task"] and bot["task"]["kind"] in STOPS and not bot["task"].get("reflex") and bot["id"] not in away:
                     bot["task"] = None
-            events.append(dict({"t": t, "k": "bell", "pos": state["assembly"]["pos"], "site": state["assembly"]["site"]}, **({"kind": "feast", "name": feast} if feast else {})))
+            events.append(dict({"t": t, "k": "bell", "pos": state["assembly"]["pos"], "site": state["assembly"]["site"]}, **({"kind": "feast", "name": feast} if feast else {}),
+                               **({"wedding": state["assembly"]["wedding"]} if state["assembly"].get("wedding") else {})))
     elif meet and rule:
         kind = meet.get("kind", "")
         here = [k for k in sorted(state["bots"]) if attending(state, state["bots"][k])]
@@ -4182,7 +6018,10 @@ def step(state, rules) -> list:
         if not meet["open"]:
             coming = [k for k in voices if k not in here and state["bots"][k]["task"] and state["bots"][k]["task"]["kind"] == "attend"]
             enough = len(there) >= least and len(there) * 2 >= len(voices) and not coming and t - meet["t"] >= rule.get("gather", 0)
-            if enough or t - meet["t"] >= wait:
+            couple = [k for k in meet.get("wedding") or () if k in state["bots"]]
+            if couple and not all(k in here for k in couple) and t - meet["t"] < most - 30 and any(state["bots"][k]["task"] and state["bots"][k]["task"]["kind"] == "attend" for k in couple if k not in here):
+                pass                       # a wedding waits for the two whose wedding it is, while they are on their way
+            elif enough or t - meet["t"] >= wait:
                 if len(there) >= least:        # half of them are there and nobody else is on the way, or it is time: it begins
                     meet["open"] = t
                     meet["end"] = t + (graves["length"] if kind == "funeral" else rules["feasts"]["length"] if kind == "feast" else rule["length"])
@@ -4191,18 +6030,21 @@ def step(state, rules) -> list:
                     _disperse(state, rules, events)
         elif t >= meet["end"] or t - meet["t"] >= most or len(there) < least:
             _disperse(state, rules, events)
-        elif kind == "feast":              # whoever comes late to a feast still gets something to eat
+        elif kind == "feast" and meet.get("open"):              # whoever comes late to a feast still gets something to eat
             _feed(state, rules, meet, here)
     _wolves(state, rules, events, rng, storm)
     _sheep(state, rules, events, rng)
     _guests(state, rules, events, rng, storm)
+    _calamities(state, rules, events, rng, now, falls)
     if state.get("beasts"):
         _dogs(state, rules, events)
+    tales.turn(state, rules, events)                   # (something happens every day: the storyteller's morning, and what is going on)
     cost = taken = shores = None
     roofs = {(b["pos"][0], b["pos"][1]) for b in state["buildings"].values() if b["done"] and b["kind"] in ROOFS}
     hidden = bool(since(rules, "marks", t)) and any(not m.get("found") for m in (state.get("marks") or {}).values())       # is there still something on the land that nobody knows of?
     sound = law(state, rules, "dusk")["rest"] if after_dark(state, rules) else 1       # (a town that lays its work down when it gets dark sleeps the better for it)
     springs = {tuple(m["pos"]) for m in found_places(state, "spring")} if since(rules, "marks", t) else set()
+    caves = places.dry(state, rules)                    # (more places, engine 32: in a cave nobody gets wet)
     for bid in sorted(state["bots"]):
         bot = state["bots"][bid]
         task = bot["task"]
@@ -4210,7 +6052,7 @@ def step(state, rules) -> list:
         resting = bool(task) and not task["path"] and task["kind"] == "rest"
         age = botlib.stage(bot, t, rules)
         child = age == "child"
-        roofed = (bot["pos"][0], bot["pos"][1]) in roofs or (bool(task) and task["kind"] == "outing" and not task["path"] and tuple(bot["pos"]) in springs)       # (in the hot spring nobody is cold or wet)
+        roofed = (bot["pos"][0], bot["pos"][1]) in roofs or (bool(task) and task["kind"] == "outing" and not task["path"] and (tuple(bot["pos"]) in springs or tuple(bot["pos"]) in caves))       # (in the hot spring nobody is cold or wet; in a cave, not wet)
         bot["hunger"] = round(min(100.0, bot["hunger"] + needs["hunger_per_tick"] * (0.6 if resting else 1) * (0.7 if child else 1)), 3)
         if bot["hunger"] >= 65 and t % 20 == 0:
             _count(state, rules, bot, "hungry")
@@ -4229,11 +6071,14 @@ def step(state, rules) -> list:
         warm, dry = _warmth(rules, bot) if bot.get("wear") else (1.0, False)       # less so in a cloak or a scarf; and a cloak or a hat keeps the rain off
         if bot["hunger"] >= 100:
             bot["health"] = round(bot["health"] - needs["starve_damage"], 3)
-        elif bot["hunger"] < 60 and bot["health"] < 100 and not bitten:
+        elif bot["hunger"] < 60 and bot["health"] < 100 and not bitten and not bot.get("ill"):
             bot["health"] = round(min(100.0, bot["health"] + needs["heal"]), 3)
         if bitten:
-            bot["health"] = round(bot["health"] - needs.get("cold_damage", 0.03) * force.get("cold", 1.0) * (1.5 if age == "elder" else 1) * warm, 3)
+            deep = rules["calamities"]["kinds"]["blizzard"]["cold"] if storm and sky.get("blizzard") else 1       # (in a blizzard the cold bites harder)
+            bot["health"] = round(bot["health"] - needs.get("cold_damage", 0.03) * force.get("cold", 1.0) * (1.5 if age == "elder" else 1) * warm * deep, 3)
             bot["chilled"] = t
+        if bot.get("ill") and rules.get("ills"):       # a fever: it passes with rest, and wears down whoever stays on its feet or goes hungry
+            _mend(state, rules, bot, events, resting, roofed, age == "elder")
         if bot["said"] and t - bot["said"][0] > (bot["said"][3] + 2 if len(bot["said"]) > 3 else 40):
             bot["said"] = None
         if bot.get("feel") and t >= bot["feel"][1]:
@@ -4278,6 +6123,8 @@ def step(state, rules) -> list:
                 if other["task"] and other["task"]["kind"] == "talk" and other["task"]["arg"] == bid and not other["task"].get("met"):
                     other["task"] = None   # it was on its way over for the very same talk: that is this one
                 more = {"thing": task["thing"]} if task.get("thing") else {}
+                if task.get("teach"):      # one shows the other how a piece of work is done
+                    more["teach"] = task["teach"]
                 if other.get("guest"):     # someone from elsewhere: what there is to hear from them
                     more.update(guest=other["guest"], told=news_of(other) if other["guest"] == "trader" else past_of(state, rules, other))
                 events.append(dict({"t": t, "k": "greet", "a": bid, "b": other["id"], "gift": task["kind"] == "give"}, **more))
@@ -4303,6 +6150,10 @@ def step(state, rules) -> list:
                     cost = _costs(state, rules)
                 nx, ny = task["path"][0]
                 task["wait"] = cost[ny * w + nx] or 1
+                if bot.get("ill") and rules.get("ills"):       # with a fever every step is slow
+                    task["wait"] = int(task["wait"] * rules["ills"]["slow"] + 0.5)
+                if task.get("slow"):                           # (a footrace: the slower runners lose a step now and then)
+                    tales.on_step(bot, task)
             task["wait"] -= 1
             if task["wait"] <= 0:
                 bot["pos"] = task["path"].pop(0)
@@ -4318,13 +6169,21 @@ def step(state, rules) -> list:
         task["left"] -= 1
         if task["left"] <= 0:
             _finish(state, rules, bot, rng, events)
+    weak = (rules.get("ills") or {}).get("hungry", 101)
     for bot in state["bots"].values():   # nobody dies of anything but hunger or old age: whoever has eaten in time, and
         if bot["health"] <= 0 and bot["hunger"] < 100:       # whoever is only cold, hangs on by a thread
-            bot["health"] = 1.0
+            if not (bot.get("ill") and (bot["hunger"] >= weak or botlib.stage(bot, t, rules) == "elder")):      # (but a fever takes the old, and whoever goes hungry with it)
+                bot["health"] = 1.0
+    if now["minute"] == 0 and watcher(state, rules) and (state.get("watch") or {}).get("deeds"):      # what the town believes fades a little with every day on which nothing comes
+        fade = rules["watcher"]["belief"]["fade"] * (0 if law(state, rules, "offering") else (law(state, rules, "ourselves") or {}).get("fade", 1))
+        for bid in sorted(state["bots"]):
+            if state["bots"][bid].get("belief"):
+                _moved(state["bots"][bid], -fade)
     if now["minute"] == 0:   # once a day: stored food spoils a little; old age, and those who starved; old grudges fade
         for s in _stores(state):
             if s["goods"].get("food", 0) > 0:
-                s["goods"]["food"] -= int(s["goods"]["food"] * rules["spoil_per_day"] + rng.random())
+                keeps = (work_done(state, rules, "mill") or {}).get("spoil", 1) * (in_office(state, rules, "keeper") or {}).get("spoil", 1)      # (flour and bread keep; and so does what a keeper looks after)
+                s["goods"]["food"] -= int(s["goods"]["food"] * rules["spoil_per_day"] * keeps + rng.random())
         for hid in sorted(state["buildings"]):          # a site nobody has touched for five days is given up
             b = state["buildings"][hid]
             if not b["done"] and t - b.get("touched", b["since"]) > 5 * rules["day"]:
@@ -4333,22 +6192,33 @@ def step(state, rules) -> list:
                     if o["task"] and o["task"].get("arg") == hid:
                         o["task"] = None
                 events.append({"t": t, "k": "abandoned", "building": hid, "kind": b["kind"]})
-            elif b["done"] and b.get("up") and t - b["up"].get("touched", b["up"]["since"]) > 5 * rules["day"]:      # and so is the raising of a house (the house stays as it was)
+            elif b["done"] and b.get("up") and not b["up"].get("mend") and not (rules["buildings"].get(b["kind"]) or {}).get("great") and t - b["up"].get("touched", b["up"]["since"]) > 5 * rules["day"]:      # and so is the raising of a house (the house stays as it was; a great work waits for as long as it takes)
                 del b["up"]
                 for o in state["bots"].values():
                     if o["task"] and o["task"]["kind"] == "help" and o["task"].get("arg") == hid:
                         o["task"] = None
                 events.append({"t": t, "k": "abandoned", "building": hid, "kind": b["kind"], "raising": True})
         life = rules["life"]
+        rite = (kin(state, rules) or {}).get("of_age")
+        for bid in [k for k in state.get("of_age") or [] if k in state["bots"]] if rite else ():      # whoever came of age yesterday and was given no trade takes one by itself
+            work = trade_for(state, rules, state["bots"][bid])
+            if work:
+                _take_trade(state, rules, state["bots"][bid], work, events)
+        if rite:
+            state["of_age"] = [k for k in sorted(state["bots"], key=lambda k: int(k[1:])) if state["bots"][k].get("parents") and not state["bots"][k].get("guest")
+                               and botlib.age_days(state["bots"][k], t, rules) == life["adult_days"] and trades_open(state, rules)]      # (born in the town: the founders and whoever came were grown already)
         for bid in sorted(state["bots"]):
             bot = state["bots"][bid]
             days = botlib.age_days(bot, t, rules)
             old = days >= life["old_days"] and rng.random() < 0.004 + 0.05 * (days - life["old_days"]) / max(1, life["max_days"] - life["old_days"])
             if bot["health"] <= 0 or old or days >= life["max_days"]:
                 starved = bot["health"] <= 0
-                why = ("hunger and cold" if t - bot.get("chilled", -10 ** 9) < rules["day"] else "hunger") if starved else "old age"
+                fever = starved and bool(bot.get("ill")) and bot["hunger"] < 100
+                why = "a fever" if fever else ("hunger and cold" if t - bot.get("chilled", -10 ** 9) < rules["day"] else "hunger") if starved else "old age"
+                starved = starved and not fever
                 state["gone"][bid] = dict({"id": bid, "name": bot["name"], "born": bot["born"], "died": t, "why": why, "parents": bot["parents"], "hue": bot["hue"]},
-                                          **({"sex": bot["sex"]} if bot.get("sex") else {}))
+                                          **({"sex": bot["sex"]} if bot.get("sex") else {}),
+                                          **({"shape": bot["shape"], "look": bot.get("look"), **{k: bot[k] for k in ("came", "trade") if bot.get(k) is not None}} if kin(state, rules) else {}))      # (its face, for the families)
                 del state["bots"][bid]
                 for b in state["buildings"].values():       # what was its own is its own no longer (see _households)
                     if bid in (b.get("owners") or ()):
@@ -4373,6 +6243,11 @@ def step(state, rules) -> list:
                     dead["food"] = sum(1 for key, n in state["nodes"].items() if n["stock"] > 0 and rules["nodes"][n["kind"]]["gives"] == "food"
                                        and dist[int(key.partition(",")[2]) * w + int(key.partition(",")[0])] >= 0) + sum(1 for s in _stores(state) if s["goods"].get("food", 0) > 0)
                 events.append(dead)
+                first = lambda o: not o.get("parents") and o.get("came") is None       # (whoever was there on the first day)
+                if kin(state, rules) and first(bot) and not state.get("founders_gone") and not any(first(o) for o in state["bots"].values()):
+                    state["founders_gone"] = t         # the last of those who founded the town: a day the chronicle marks
+                    _moment(state, rules, f"{bot['name']}, the last of the founders, died", f"{bot['name']}")
+                    events.append({"t": t, "k": "founders", "bot": bid, "name": bot["name"], "sex": bot.get("sex", ""), "day": t // rules["day"] + 1, "alive": len(state["bots"])})
         died = sorted((g for g in state["gone"].values() if g["died"] == t), key=lambda g: g["id"])
         if died and since(rules, "funerals", t):        # a stone for each (and for whoever died before the town had a graveyard), and a burial in the morning
             known = {g["id"] for g in state.get("graves") or []}
@@ -4408,5 +6283,12 @@ def step(state, rules) -> list:
             for kind in [k for k, v in sorted((bot.get("wear") or {}).items()) if t >= v[1]]:
                 del bot["wear"][kind]
                 events.append({"t": t, "k": "wornout", "bot": bid, "what": kind})
+    tales.counted(state, rules, events)                # (what happened, for the storyteller to weigh tomorrow morning)
     state["rng"] = rng.s
     return events
+
+
+from . import lives  # noqa: E402  (lives of their own, engine 30: it builds on what is above, and is called from it)
+from . import tales  # noqa: E402  (something happens every day, engine 31: the same)
+from . import places  # noqa: E402  (more places on the land, engine 32: the same)
+places_mod = places

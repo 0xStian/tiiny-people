@@ -10,7 +10,8 @@ from . import engine
 from . import progress
 
 KINDS = ("site", "built", "born", "died", "joined", "turned", "gave", "bitten", "wolves", "taken", "storm", "raid", "titled", "dream", "pair", "declined", "bond",
-         "made", "chronicle", "catch", "trade", "feast", "custom", "funeral", "herded")
+         "made", "chronicle", "catch", "trade", "feast", "custom", "funeral", "herded",
+         "ill", "recovered", "calamity", "burnt", "doused", "wed", "of_age", "founders", "verse", "painted", "year_named")
 WEAK, DANGER, HUNGRY = 60.0, 30.0, 80.0        # health below which someone was weak, and was close to death; hunger from which someone went hungry
 
 
@@ -237,6 +238,48 @@ def facts(record, state, rules, lows=None) -> list:
     fish = state.get("fish") or {}
     if fish.get("best") and fish.get("by") in names:
         add("sum", f"The biggest fish anyone here has caught: {fish['best']} cm, by {n(fish['by'])}.", bot=fish["by"])
+    held = [(kind["name"], engine.holder(state, rules, key), (state.get("offices") or {}).get(key)) for key, kind in ((engine.offices(state, rules) or {}).get("kinds") or {}).items()]
+    for name, b, o in held:            # who holds which office, since when
+        if b:
+            add("sum", f"The town's {name} is {b['name']}, chosen at the assembly {on(o['t'])} for a season.", o["t"], b["id"])
+    for kind in engine.works_done(state, rules):       # its great works, and what each changes
+        law = rules["laws"]["kinds"][kind]
+        add("sum", f"The town has built {law['a']}, a great work. {law['does'].replace('Once it stands, ', 'Since it stands, ')}", (state.get("works") or {}).get("done", {}).get(kind))
+    under = engine.work_under_way(state, rules)
+    if under:
+        b = engine.work_of_town(state, rules, under)
+        add("sum", f"The town has decided to build {rules['laws']['kinds'][under]['a']}, a great work" + (f": stage {(b.get('level', 1) if b['done'] else 0) + 1} of {len(rules['works']['stages'])} is being built." if b else ", and has not marked out its place yet."))
+    if engine.watcher(state, rules) and (state.get("watch") or {}).get("deeds"):       # what the town makes of whoever watches it
+        yes, grown = engine.believers(state, rules)
+        name, most = engine.watcher_name(state), sorted(engine.grown(state, rules), key=lambda b: (-engine.belief(b), int(b["id"][1:])))[:3]
+        add("sum", f"{yes} of the {grown} grown inhabitants believe that someone watches over the town" + (f", and the town calls that someone {name}" if name else ", and the town has no name for that someone")
+            + (f". Those who believe it most: {_list(b['name'] for b in most if engine.belief(b) > 0)}." if any(engine.belief(b) > 0 for b in most) else "."), (state["watch"].get("last") or {}).get("t"))
+    if rules.get("ills"):              # hard times: who lies ill now, and who has been ill; what has come down on the town
+        sick = engine.the_ill(state)
+        if sick:
+            add("sum", f"Ill with a fever just now: {_list(b['name'] for b in sick)}.", min(b["ill"]["t"] for b in sick))
+        had = {}
+        for e in record.events(0, t, kinds=["ill"], limit=20000):
+            had.setdefault(e["bot"], []).append(e)
+        if had:
+            most = sorted(had.items(), key=lambda kv: (-len(kv[1]), kv[0]))[:4]
+            add("sum", f"Fevers in the town so far: {sum(len(v) for v in had.values())}, " + _list(f"{n(k)} {len(v)} time{'s' if len(v) > 1 else ''}" for k, v in most)
+                + (" and others" if len(had) > 4 else "") + ".", next(iter(had.values()))[0]["t"])
+        for e in record.events(0, t, kinds=["calamity", "burnt", "doused"], limit=200):
+            what = {"flood": "the water came over its banks", "drought": "a drought began", "blizzard": "a blizzard came down on the town"}.get(e.get("kind")) if e["k"] == "calamity" else None
+            if e["k"] in ("burnt", "doused"):
+                whose = n(e["owners"][0]) + "'s house" if e.get("owners") else "a shelter"
+                what = f"{whose} caught fire and burnt to the ground" if e["k"] == "burnt" else f"{whose} caught fire, and {_list(n(b) for b in e.get('by') or []) or 'the rain'} put it out"
+            if what:
+                add("sum", f"{on(e['t'])[:1].upper() + on(e['t'])[1:]} {what}.", e["t"])
+    if engine.kin(state, rules):       # families: who is wed to whom, who has come of age, the founders
+        for e in record.events(0, t, kinds=["wed", "of_age", "founders"], limit=2000):
+            if e["k"] == "wed":
+                add("who", f"{n(e['bot'])} and {n(e['other'])} were wed {on(e['t'])}" + (" before the whole town." if e.get("name") else "."), e["t"], e["bot"])
+            elif e["k"] == "of_age":
+                add("who", f"{n(e['bot'])} came of age {on(e['t'])} and took up the trade of a {e['name']}.", e["t"], e["bot"])
+            else:
+                add("sum", f"The last of those who founded the town, {e['name']}, died {on(e['t'])}.", e["t"], e["bot"])
     dog = next((q for q in engine._beasts(state, "dog") if q.get("owner")), None) if engine.since(rules, "dog", t) else None
     if dog:
         add("sum", f"The town has a dog{', ' + dog['name'] + ',' if dog.get('name') else ''} that stays with {n(dog['owner'])}.", dog.get("since"), dog["owner"])
@@ -259,8 +302,21 @@ def facts(record, state, rules, lows=None) -> list:
             elif node["state"] in ("doing", "locked") and not node["key"].startswith("trade:"):
                 add("first", f"{br['name']}: {node['name']} is " + ("under way" + (f" ({round(node['p'] * 100)}%)" if node.get("p") is not None else "") if node["state"] == "doing" else "not yet possible: it needs " + _list(node.get("needs", []))) + ".")
     for m in engine.found_places(state) if engine.since(rules, "marks", t) else ():
-        word = rules["marks"]["kinds"][m["kind"]]
+        word = engine.place_rule(rules, m["kind"])
         add("first", f"{n(m['found']['by'])} found {word['a']} out on the land {on(m['found']['t'])}" + (f"; it is called {m['name']}" if m.get("name") else "") + ".", m["found"]["t"], m["found"]["by"])
+
+    # -- what the town has made its own (engine 28): its stone, its song, its years, its feasts, its paintings
+    if engine.culture(state, rules):
+        for x in engine.stone_lines(state):
+            add("ours", f"Carved into the town's stone {on(x['t'])}, as {n(x['by'])} proposed: “{x['text']}”", x["t"], x["by"])
+        for e in of("verse"):
+            add("ours", f"{n(e['bot'])} sang a new verse of the town's song {on(e['t'])}" + (f", at {e['feast']}" if e.get("feast") else "") + f": “{e['text'].replace(chr(10), ' / ')}”", e["t"], e["bot"])
+        for e in of("year_named"):
+            add("ours", f"The year {e['year'] + 1} of the town is remembered as {e['name']}.", e["t"])
+        for f in state.get("own_feasts") or []:
+            add("ours", f"The town keeps {f['name']} every year, for on that day {f['why']}; {n(f['by'])} proposed it {on(f['t'])}.", f["t"], f["by"])
+        for e in of("painted"):
+            add("ours", f"{n(e['bot'])} painted the town {on(e['t'])}" + (f": “{e['words']}”" if e.get("words") else "."), e["t"], e["bot"])
 
     # -- the chronicle: what its chronicler wrote of each day
     for e in of("chronicle"):

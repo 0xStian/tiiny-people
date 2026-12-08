@@ -83,6 +83,16 @@ function tool(g, kind, y0, dir, swing, tier) {
   const head = HEADS[tier];
   if (kind === 'basket') { g.fillStyle = '#a07a3c'; g.fillRect(-1, 0, 7, 4.5); line(g, [-1, 0, 2.5, -3.5, 6, 0], '#7a5a2a', 1); oval(g, 1.5, 0, 1.3, 1.3, '#c22f4b'); oval(g, 4, -0.3, 1.3, 1.3, '#c22f4b'); g.restore(); return; }
   if (kind === 'rod') { g.rotate(0.9); line(g, [0, 0, 0, -17], '#7a5a3a', 1.3); if (head) { oval(g, 0, -3, 1.6, 1.6, head[0]); line(g, [0, -17, 0, -14.5], head[0], 1.6); } g.rotate(-0.9); const [tx, ty] = [13.3, -10.6]; line(g, [tx, ty, tx + 1, ty + 13 + swing], 'rgba(255,255,255,.85)', 0.7); oval(g, tx + 1, ty + 13 + swing, 1, 1, '#d0455e'); g.restore(); return; }
+  if (kind === 'lute') {                // (something happens every day) a bard's lute, strummed
+    g.rotate(-0.55); oval(g, 1, 2, 4.4, 5.2, '#b07a3c'); oval(g, 1, 2, 1.3, 1.3, '#4a2f18'); line(g, [1, -2.5, 1, -14], '#7a5a3a', 1.6); g.fillStyle = '#5a3c20'; g.fillRect(-0.4, -16, 2.8, 2.5);
+    line(g, [0.3, -14, 0.3 + swing * 0.3, 5], 'rgba(255,240,200,.75)', 0.4); line(g, [1.7, -14, 1.7 + swing * 0.3, 5], 'rgba(255,240,200,.75)', 0.4); g.restore(); return; }
+  if (kind === 'lantern') {             // a lantern held out in the dark
+    line(g, [0, 4, 0, -2], '#6b4a2b', 1.2); g.fillStyle = '#4a3a2a'; g.fillRect(-2.4, -8, 4.8, 6); oval(g, 0, -5, 1.7, 2.1, '#ffd77a'); line(g, [-2.4, -8, 0, -10, 2.4, -8], '#4a3a2a', 0.8);
+    const r = g.createRadialGradient(0, -5, 0, 0, -5, 14); r.addColorStop(0, 'rgba(255,215,120,.45)'); r.addColorStop(1, 'rgba(255,215,120,0)'); g.fillStyle = r; g.beginPath(); g.arc(0, -5, 14, 0, 7); g.fill();
+    g.restore(); return; }
+  if (kind === 'torch') {               // a burning brand, for the blighted bushes
+    line(g, [0, 3, 0, -9], '#6b4a2b', 1.8); const f = swing * 0.8;
+    poly(g, [-2.4, -9, 0 + f, -15.5, 2.4, -9], '#ff9a3a'); poly(g, [-1.2, -9, 0.4 + f, -13, 1.2, -9], '#ffe27a'); g.restore(); return; }
   if (kind === 'stake') { line(g, [7, 7, 7, 0], '#7a5a3a', 2); g.rotate(0.2 + (swing + 1) * 0.45); line(g, [0, 0, 0, -9], '#6b4a2b', 1.6); g.fillStyle = '#8a857c'; g.fillRect(-2.5, -11.5, 5.5, 3.5); g.restore(); return; }
   g.rotate(0.1 + (swing + 1) * 0.5);       // away from the body and back: never across the face
   line(g, [0, 1, 0, -10], '#6b4a2b', 1.6);
@@ -108,6 +118,9 @@ function load(g, what, y0, dir) {
   else if (what === 'wool') { for (const [dx, dy, r] of [[-2, 3, 3], [2, 3.4, 2.8], [0, 0.6, 3]]) oval(g, x + dx, y0 + dy, r, r * 0.85, '#f1ede3'); }
   else if (what === 'cloth') { g.fillStyle = '#d9534f'; g.beginPath(); g.roundRect(x - 4.5, y0 + 0.5, 9, 5, 2.4); g.fill(); line(g, [x - 4.5, y0 + 3, x + 4.5, y0 + 3], '#f6ead0', 0.9); }
   else if (what === 'bricks') { for (const [dx, dy] of [[-2.4, 3], [2.4, 3], [0, 0]]) { g.fillStyle = '#b8694b'; g.fillRect(x + dx - 2.3, y0 + dy, 4.6, 2.7); } }
+  else if (what === 'water') { g.fillStyle = '#8a6a45'; g.beginPath(); g.moveTo(x - 4, y0 - 1); g.lineTo(x + 4, y0 - 1); g.lineTo(x + 3, y0 + 6); g.lineTo(x - 3, y0 + 6); g.closePath(); g.fill(); oval(g, x, y0 - 1, 4, 1.4, '#5fa8d8'); line(g, [x - 4, y0 - 1, x, y0 - 5, x + 4, y0 - 1], '#5a4a3a', 0.8); }
+  else if (what === 'herbs') { for (const dx of [-2, 0, 2]) line(g, [x + dx, y0 + 6, x + dx * 1.6, y0 - 2], '#4f9a4a', 1.4); oval(g, x - 3, y0 - 2, 1.4, 1.3, '#b58ad8'); oval(g, x + 3, y0 - 1.6, 1.4, 1.3, '#f4f0ff'); }
+  else if (what === 'remedy') { g.fillStyle = '#7a4f2a'; g.beginPath(); g.roundRect(x - 2.5, y0 + 1, 5, 5.5, 1.6); g.fill(); g.fillStyle = '#c9b48a'; g.fillRect(x - 1.2, y0 - 0.6, 2.4, 1.8); }
   else if (what === 'iron') { g.fillStyle = '#8e9aa6'; g.fillRect(x - 4.5, y0 + 2.5, 9, 2.6); g.fillStyle = '#cfd8e0'; g.fillRect(x - 4.5, y0 + 2.5, 9, 0.9); }
 }
 
@@ -146,9 +159,12 @@ function hat(g, shape, y0, hue, dir) {
 
 /* What someone from elsewhere has on the back: a trader its packs (a bedroll on top, a pot at the side), a stranger
    a bundle on a stick over the shoulder. Drawn behind the body. */
-function packs(g, kind, y0, dir, sway) {
+function packs(g, kind, y0, dir, sway, moving = true) {
   const x = -10.5 * dir;                // (far enough back to show behind every shape of body)
-  if (kind === 'trader') {
+  if (kind === 'bard' && !moving) return;                       // (something happens every day: a bard plays its lute, rather)
+  if (kind === 'bard') {                // a bard's lute on its back, as it walks
+    g.save(); g.translate(x, y0 - 2); g.rotate(0.5 * dir); oval(g, 0, 3, 4.2, 5, '#b07a3c'); oval(g, 0, 3, 1.2, 1.2, '#4a2f18'); line(g, [0, -1.5, 0, -12], '#7a5a3a', 1.6); g.restore(); return; }
+  if (kind === 'trader' || kind === 'peddler') {
     g.fillStyle = '#7d5a34'; g.beginPath(); g.roundRect(x - 5.5, y0 - 5.5, 11, 15, 3); g.fill();
     g.fillStyle = '#946c40'; g.beginPath(); g.roundRect(x - 4.5, y0 - 0.5, 9, 6.5, 2); g.fill();                 // a pocket
     line(g, [x - 5.5, y0 + 1.8, x + 5.5, y0 + 1.8], '#5f4326', 1);
@@ -166,7 +182,8 @@ function packs(g, kind, y0, dir, sway) {
    What it wears comes with the creature itself (b.wear). */
 export function drawCreature(g, b, o = {}) {
   const look = lookOf(b), t = o.t || 0, dir = o.dir || 1, old = b.stage === 'elder';
-  const sat = old ? 24 : 66, light = b.low != null && b.low < 20 ? 43 : 56, col = `hsl(${b.hue} ${sat}% ${light}%)`, dark = `hsl(${b.hue} ${sat}% ${light - 20}%)`, pale = `hsl(${b.hue} ${sat}% ${light + 17}%)`;
+  const sat = (old ? 24 : 66) * (o.ill ? 0.45 : 1), light = (b.low != null && b.low < 20 ? 43 : 56) + (o.ill ? 7 : 0);       // (a fever: pale)
+  const col = `hsl(${b.hue} ${sat}% ${light}%)`, dark = `hsl(${b.hue} ${sat}% ${light - 20}%)`, pale = `hsl(${b.hue} ${sat}% ${light + 17}%)`;
   const wear = wearing(b);
   if (o.asleep && !o.bust) {
     oval(g, 0, 1, 12, 4, 'rgba(0,0,0,.2)');
@@ -174,6 +191,7 @@ export function drawCreature(g, b, o = {}) {
     oval(g, 0, -4.5, 12, 7 + breathe, col); oval(g, 5 * dir, -5.5, 5.2, 4.2, pale);
     if (wear.cloak != null) { g.fillStyle = cloth(wear.cloak, 40); g.beginPath(); g.ellipse(-2.5 * dir, -5, 9.5, 6.4 + breathe, 0, Math.PI, 0); g.closePath(); g.fill(); }      // it sleeps under its cloak
     line(g, [5 * dir - 3.4, -6, 5 * dir - 1, -6], '#2a2420', 1); line(g, [5 * dir + 1, -6, 5 * dir + 3.4, -6], '#2a2420', 1);
+    if (o.ill) { g.fillStyle = '#d9cbe6'; g.beginPath(); g.ellipse(-2 * dir, -4.2, 9.8, 5.6 + breathe, 0, Math.PI, 0); g.closePath(); g.fill(); g.fillStyle = '#f4f2ee'; g.fillRect(5 * dir - 3, -10.2, 6, 1.8); }      // under a blanket, a cloth on its brow
     return;
   }
   const step = o.moving ? Math.sin(o.stride != null ? o.stride : t / 90 + b.hue) : 0, swing = o.tool ? Math.sin(t / 150 + b.hue) : 0;
@@ -192,7 +210,7 @@ export function drawCreature(g, b, o = {}) {
   if (o.carry) load(g, o.carry, y0, dir);
   const flap = o.moving ? Math.sin((o.stride != null ? o.stride : t / 90) * 0.5) * 1.2 : Math.sin(t / 800 + b.hue) * 0.4;
   if (wear.cloak != null) cloakBehind(g, b.shape, y0, wear.cloak, flap);
-  if (o.pack && !o.bust) packs(g, o.pack, y0, dir, flap);
+  if (o.pack && !o.bust) packs(g, o.pack, y0, dir, flap, !!o.moving);
   ears(g, look.ears, b.shape, y0, col, dark, t, b.hue);
   g.fillStyle = col; body(g, b.shape, y0);
   if (look.belly === 0) oval(g, 1.5 * dir, y0 + 5, 5.5, 4.6, pale);
@@ -203,6 +221,7 @@ export function drawCreature(g, b, o = {}) {
   if (wear.cloak != null) cloakFront(g, b.shape, y0, wear.cloak, dir);
   if (wear.scarf != null) scarf(g, b.shape, y0, wear.scarf, dir, flap);
   if (wear.hat != null) hat(g, b.shape, y0, wear.hat, dir);
+  if (o.wreath) for (let i = 0; i < 7; i++) { const a = Math.PI * (0.05 + i * 0.15); oval(g, Math.cos(a) * 6.4 * (i % 2 ? 1 : 0.96), y0 - 9.2 - Math.sin(a) * 2.2, 1.7, 1.5, ['#f6c4d4', '#ffffff', '#f2c94c'][i % 3]); }      // a wreath of flowers, at its wedding
   if (o.tool) tool(g, o.tool, y0, dir, swing, o.tier);
   if (shiver) g.restore();
 }
@@ -235,6 +254,14 @@ export function emote(g, kind, x, y, t) {
     oval(g, x, ly, 7.2, 7.2, 'rgba(255,253,246,.96)'); g.strokeStyle = '#3f8f3a'; g.lineWidth = 1.2; g.beginPath(); g.arc(x, ly, 7.2, 0, 7); g.stroke();
     g.fillStyle = '#4aa544'; g.beginPath(); g.moveTo(x - 4, ly + 3.4); g.quadraticCurveTo(x - 4.4, ly - 3.8, x + 4, ly - 3.8); g.quadraticCurveTo(x + 4.2, ly + 3.4, x - 4, ly + 3.4); g.fill();
     line(g, [x - 3.6, ly + 3.2, x + 2.6, ly - 2.6], '#e8f6e2', 1);
+  } else if (kind === 'ill') {       // a fever: a drop of sweat, and a little wavy heat over it
+    const wy = y + up;
+    poly(g, [x - 2, wy - 1, x, wy - 6, x + 2, wy - 1], '#7fb8e0'); oval(g, x, wy, 2.6, 2.6, '#7fb8e0'); oval(g, x - 0.8, wy - 0.6, 0.8, 0.8, 'rgba(255,255,255,.8)');
+    for (const dx of [-5, 5]) { g.strokeStyle = 'rgba(214,96,70,.85)'; g.lineWidth = 1; g.beginPath(); g.moveTo(x + dx, wy + 2); g.quadraticCurveTo(x + dx + 1.6, wy - 1, x + dx, wy - 3); g.quadraticCurveTo(x + dx - 1.6, wy - 5, x + dx, wy - 7); g.stroke(); }
+  } else if (kind === 'wish') {      // it asks whoever watches for something: a small star that brightens and dims
+    const wy = y - 2 + up, r = 5 + Math.sin(t / 210) * 0.9, q = r * 0.3;
+    oval(g, x, wy, r * 1.5, r * 1.5, 'rgba(255,226,140,.22)');
+    poly(g, [x, wy - r, x + q, wy - q, x + r, wy, x + q, wy + q, x, wy + r, x - q, wy + q, x - r, wy, x - q, wy - q], '#ffe08a', 'rgba(120,90,20,.6)', 0.8);
   } else if (kind === 'nay') {       // a vote against it: a red cross on a white disc
     const ly = y - 1 + up;
     oval(g, x, ly, 7.2, 7.2, 'rgba(255,253,246,.96)'); g.strokeStyle = '#b8402c'; g.lineWidth = 1.2; g.beginPath(); g.arc(x, ly, 7.2, 0, 7); g.stroke();

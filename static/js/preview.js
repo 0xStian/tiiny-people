@@ -1,7 +1,7 @@
 /* A still picture of a world that isn't running: the land, what grows on it, and its founders where they start.
    Used behind the welcome page and in the world maker. It draws with the very pieces the game draws with. */
 import { TW, TH, iso, uniso } from './iso.js';
-import { drawTile, drawNode } from './models.js';
+import { drawTile, drawNode, drawStake } from './models.js';
 import { lookOf } from './weather.js';
 import { drawCreature } from './creature.js';
 
@@ -26,6 +26,7 @@ export function drawPreview(cv, look, cam, t = 0, still = false) {
     const n = look.nodeAt.get(x + ',' + y);
     if (n) things.push([x + y, () => drawNode(g, x, y, n[2], n[3], L, t)]);
   }
+  for (const s of (look.frame.arriving && look.frame.arriving.sites) || []) things.push([s.x + s.y + 0.6, () => drawStake(g, s.x, s.y, s.n, still ? '' : s.why, t, z)]);      // a world of 8.0: where its founders may settle
   if (!still) {
     const spot = {};
     for (const b of look.frame.bots) {       // several on one tile stand side by side

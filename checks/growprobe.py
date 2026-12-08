@@ -20,7 +20,7 @@ print("loaded before:", [m.split("/")[-1] for m in before], "| loading:", pendin
 if busy or pending:
     sys.exit("the Tiiny is in use: not now")
 tmp = tempfile.mkdtemp()
-rules = host.rules_for({"bots": 10, "season": "summer"})
+rules = host.rules_for({"classic": True, "bots": 10, "season": "summer"})
 rec, state = record.Record.create(os.path.join(tmp, "probe.db"), 3, rules, "Outward")
 cx, cy = state["center"]
 t0 = state["tick"] = rules["day"] * 12 + 600                  # ten in the morning of the thirteenth day

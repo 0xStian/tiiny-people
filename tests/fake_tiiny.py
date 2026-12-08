@@ -12,12 +12,14 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 DECISION, CHAT, EMBED, BIG = "PelaAI/KnowLine-4B-Gen5.5", "Qwen/Qwen3-8B", "Qwen/Qwen3-Embedding-0.6B", "Other/Big-Model"
 VOICE, CLONE, NAMED = "Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign", "Qwen/Qwen3-TTS-12Hz-1.7B-Base", "Supertone/supertonic-3"
+PAINTER, ADD_ON = "Tongyi-MAI/Z-Image-Turbo", "fal/FLUX.2-klein-4B-Background-Remove"       # picture models: the plain one, and an add-on for one job that takes less room
 NAMES = ("F1", "F2", "F3", "F4", "F5", "M1", "M2", "M3", "M4", "M5")       # the voices the last one has, as the real one answered when asked
 MODELS = [{"id": DECISION, "type": "Text Classification", "npu_usage": 17}, {"id": CHAT, "type": "Text Generation", "npu_usage": 28},
           {"id": EMBED, "type": "Text Embedding", "npu_usage": 1}, {"id": BIG, "type": "Text Generation", "npu_usage": 90},
           {"id": "Other/Small-Chat", "type": "Text Generation", "npu_usage": 20},
           {"id": CLONE, "type": "Text-to-Speech", "npu_usage": 5, "supported": ["Voice Clone"]}, {"id": VOICE, "type": "Text-to-Speech", "npu_usage": 5, "supported": ["Voice Design"]},
-          {"id": NAMED, "type": "Text-to-Speech", "npu_usage": 0, "supported": ["Custom Voice"]}]
+          {"id": NAMED, "type": "Text-to-Speech", "npu_usage": 0, "supported": ["Custom Voice"]},
+          {"id": PAINTER, "type": "Text-to-Image", "npu_usage": 23}, {"id": ADD_ON, "type": "Text-to-Image", "npu_usage": 19}]
 SHOP = [{"model_id": "Other/Tiny-Voice", "type": "Text-to-Speech", "npu_usage": "0", "params": "82M", "supported": ["Custom Voice"], "tags": [{"size": 263000000}]},       # in the store, not on the device
         {"model_id": "Other/Fine-Chat", "type": "Text Generation", "npu_usage": "27", "params": "20B", "supported": ["Reasoning"], "tags": [{"size": 13000000000}]},
         {"model_id": "Other/Picture-Words", "type": "Text Generation", "npu_usage": "19", "params": "7B", "supported": ["Prompt Enhance"], "tags": [{"size": 5000000000}]},
@@ -64,9 +66,50 @@ MUSINGS = ("The wood smells good when it is wet.", "My feet know this path bette
            "The water looks colder than yesterday.", "A few more berries and the basket is full.", "That cloud is shaped like a fish.", "It is quiet without the others about.")
 
 
+def painting(prompt: str, w: int, h: int) -> bytes:
+    """A picture as a picture model sends it (a PNG of the size asked for): a sky over land, in colours that come from
+    the words, so that two prompts give two pictures."""
+    import struct
+    c = zlib.crc32(prompt.encode())
+    sky, land = bytes(((c >> 16) & 255, (c >> 8) & 255, 200)), bytes((90, (c & 127) + 80, 60))
+    rows = b"".join(b"\x00" + (sky if y < h * 0.55 else land) * w for y in range(h))
+    chunk = lambda kind, data: struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xffffffff)
+    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(rows, 6)) + chunk(b"IEND", b"")
+
+
 def words_for(prompt: str, turn: int = 0) -> str:
     """What a chat model might write for each of the town's prompts (society.py), with the untidiness models add.
     `turn`: for a talk, another exchange each time (0: always the same one)."""
+    if "sings the new verse" in prompt:                         # a verse of the town's song, at a feast (as models write one: with a line of its own before it)
+        return ("Here is the new verse:\nWe sang beside the fire tonight,\nand every face was warm and bright." if "The verse before went" in prompt
+                else "Here is the new verse:\nWe raised our roofs against the rain,\nand stood together through the pain.")
+    if "Four short lines about this town" in prompt:             # a wandering bard's song by the fire (engine 31; with a line of its own before it, as models write one)
+        return ("Here is my song:\nThey came from afar with nothing but hope,\nand built by the water with timber and rope.\n"
+                "The winters were long but the fire burned bright,\nand that is the town that I sing of tonight.")
+    if "is a peddler, and has just set up" in prompt:           # what an incident asks to be said (engine 31)
+        return "Seeds and honey, and a cat for your mice! Come and see, good people!"
+    if "has searched the forest in the dark for" in prompt:
+        return "There you are, little one. Come, they are waiting for you at home."
+    if "has just won the footrace" in prompt:
+        return "My legs are made of wind today!"
+    if "Now everyone knows: it was" in prompt:
+        return "I told you it was not me. Let us say no more about it."
+    if "has found the star that fell" in prompt:
+        return "It is warm, like a coal from the sky."
+    if "followed an old map out to" in prompt:
+        return "The old ones left this for us to find."
+    if "has set " in prompt and "heart on something, for the days to come" in prompt:      # what someone thinks of the ambition it has chosen (engine 30)
+        return "I have wanted this since the day we came, and now I will do it."
+    if "has just finished what" in prompt and "had set" in prompt:     # the maker of a work, when it stands
+        return "There it stands, and every board of it is mine."
+    if "have chosen where their town is to stand" in prompt:    # a founder, when the founders have chosen where to settle (engine 29)
+        return "Here we stay, all of us. The water is close and the wood is near."
+    if "propose to carve?" in prompt:                           # words for the town's stone
+        return "I propose we carve: “Here we stood together, and the stone remembers.”"
+    if "Name this year" in prompt:                              # the chronicler names a year that has ended
+        return "The Year of the Long Rain."
+    if "paints a picture of" in prompt:                         # how one of them would paint the town
+        return "I paint the houses with thatch roofs and the wall around them, seen from the hill. The fire burns in the middle of the town."
     if "A voice that" in prompt and "cannot see" in prompt:      # a question of whoever watches the town
         return "I am well, thank you. The store is nearly full, and I like that."
     if "What has been said so far:" in prompt and "say now?" in prompt:      # the other's answer in a talk whose one side is typed by whoever leads an inhabitant
@@ -81,6 +124,26 @@ def words_for(prompt: str, turn: int = 0) -> str:
         return "I remember that day well. " + (told.group(1) if told else "We built a great deal.")
     if "A dog came to the town with the trader" in prompt:
         return "Bramble."
+    if "says {his} vow" in prompt or "and says her vow to" in prompt or "and says his vow to" in prompt or "says its vow to" in prompt:      # a vow at a wedding
+        who = re.search(r"It is the wedding of (\w+) and (\w+)", prompt)
+        if "has just said to" in prompt:                            # the second one, who has heard the first
+            return f"I will keep your fire burning through every winter, {who.group(2) if who else 'friend'}."
+        return f"I will share my roof and my bread with you, {who.group(2) if who else 'friend'}, as long as I live."
+    if "to be chosen? One sentence" in prompt:                 # one of the two who stand for an office
+        who = re.search(r"Two stand for it, (\w+) and (\w+)\.", prompt)
+        return f"I will hear everyone out, {who.group(2) if who else 'friends'} too, and say plainly what was decided."
+    built = re.search(r"wants to propose a custom to everyone: that the town build (.+?),", prompt)
+    if built:
+        return f"We build {built.group(1)}, all of us together."
+    if "speaks aloud all the same" in prompt:                   # a wish, spoken to whoever watches over the town
+        return "Whoever you are, hear me: we are short of it. Send it to us, I ask you."
+    if "gives thanks, aloud" in prompt:
+        return "Thank you, whoever you are: you heard me."
+    if "call whoever watches over the town" in prompt:          # the name the town gives them (as a model answers: with quotation marks and a full stop)
+        return "“The Quiet Eye.”"
+    called = re.search(r"wants to propose a custom to everyone: that whoever watches over the town be called (.+?) from now on", prompt)
+    if called:
+        return f"We call the one who watches over us {called.group(1)} from now on."
     if "Introduce" in prompt:
         who = re.search(r"Introduce (\w+) to someone who has never met (her|him|it)\b", prompt)
         name, he = (who.group(1), {"her": "she", "him": "he"}.get(who.group(2), "it")) if who else ("Korvi", "it")
@@ -205,6 +268,7 @@ class FakeTiiny:
         self.counted = {}                  # app -> [prompt tokens, completion tokens, requests]: the device's own statistics (chat only)
         self.passwords = []                # every password that was tried on it
         self.new = False                   # a device nobody has set up yet
+        self.painted = []                  # what its picture model was asked to paint (the prompts)
         self.requests, self.lock = [], threading.RLock()
         fake = self
 
@@ -230,7 +294,7 @@ class FakeTiiny:
             def reply(self, status, obj):
                 data = obj if isinstance(obj, bytes) else json.dumps(obj).encode()
                 self.send_response(status)
-                self.send_header("Content-Type", "audio/wav" if isinstance(obj, bytes) else "application/json")
+                self.send_header("Content-Type", ("image/png" if obj[:4] == b"\x89PNG" else "audio/wav") if isinstance(obj, bytes) else "application/json")
                 self.send_header("Content-Length", str(len(data)))
                 self.end_headers()
                 self.wfile.write(data)
@@ -402,6 +466,12 @@ class FakeTiiny:
                 self.pending[mid] = time.monotonic() + self.load_time
                 self._settle()
             return 200, {"ok": True}
+        if path == "/v1/image/generate":       # a picture model paints what it is told, at the size it is asked for
+            mid = (body or {}).get("model")
+            if mid not in self.running:
+                return 404, {"error": {"message": f'"{mid}" is not loaded.'}}
+            self.painted.append(body.get("prompt") or "")
+            return 200, painting(body.get("prompt") or "", int(body.get("width") or 1024), int(body.get("height") or 1024))
         if path in ("/v1/systemone", "/v1/chat/completions", "/v1/embeddings", "/v1/audio/speech"):
             mid = (body or {}).get("model")
             if mid not in self.running:

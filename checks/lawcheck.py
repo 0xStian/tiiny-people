@@ -28,7 +28,7 @@ def prepare(name, minute, laws, want="", rest=False, asleep=False):
     on offer at the assembly; `rest`: and which is the day of rest."""
     data = f"{out}/{name.lower().replace(' ', '-')}"
     shutil.rmtree(data, ignore_errors=True); os.makedirs(data, exist_ok=True)
-    rules = host.rules_for({"bots": 10, "season": "summer", "weather": "none", "wolves": "none"})
+    rules = host.rules_for({"classic": True, "bots": 10, "season": "summer", "weather": "none", "wolves": "none"})
     rec, state = record.Record.create(os.path.join(data, "town.db"), 7, rules, name.split(" ")[0])
     day = rules["day"]
     state["age"] = 1

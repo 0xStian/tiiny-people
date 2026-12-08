@@ -327,8 +327,10 @@ class Voices(Served):
             t.voice(f"x{i}", {"stage": "adult", "describe": "", "take": 0})
         pairs = list(town.record.voices(NAMED).values())
         self.assertEqual(len(pairs), len(set(pairs)))
-        # another voice, if someone asks for it
+        # another voice, if someone asks for it (a line it has just said keeps its sound; how it sounds is made anew)
+        t.keep_voice(f"{a}-1", b"just said"); t.keep_voice(f"{a}@sample", b"how it sounded")
         t.another_voice(a)
+        self.assertEqual((t.voices.get(f"{a}-1"), f"{a}@sample" in t.voices), (b"just said", False))
         new = t.voice(a, self.how(town, a))
         self.assertNotEqual((new["name"], new["rate"]), (mine[a]["name"], mine[a]["rate"]))
         self.assertEqual(new["name"][0], mine[a]["name"][0])                        # another one of hers, or of his

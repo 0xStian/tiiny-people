@@ -51,8 +51,10 @@ class Worlds(Base):
         self.assertEqual((usual["map"], usual["start"]["bots"], usual["life"], usual["nodes"]), ({"size": 64, "water": 0.5, "forest": 0.5, "rock": 0.5, "shape": "valley"}, 10, RULES["life"], RULES["nodes"]))
         self.assertEqual(host.rules_for("nonsense")["start"]["bots"], 10)
         self.assertEqual(host.rules_for({"bots": 500, "map": {"size": 4}})["start"]["bots"], 16)
-        # the usual choices give the land a world has always had
-        self.assertEqual(engine.new_world(21, usual)["rows"], engine.new_world(21, RULES)["rows"])
+        # the usual choices give a land of its own (8.0); without it, the land a world has always had
+        self.assertTrue(usual["start"]["land"])
+        self.assertNotEqual(engine.new_world(21, usual)["rows"], engine.new_world(21, RULES)["rows"])
+        self.assertEqual(engine.new_world(21, dict(usual, start=dict(usual["start"], land=False)))["rows"], engine.new_world(21, RULES)["rows"])
         self.assertEqual(host.slug("  Riverside by the Lake! "), "riverside-by-the-lake")
         self.assertEqual(host.slug("../../etc"), "etc")
         self.assertEqual(host.slug(""), "world")
@@ -300,6 +302,8 @@ class Lobby(Base):
         self.assertEqual((self.call("/api/app")[1]["world"], self.call("/api/app")[1]["name"]), ("riverside", "Riverside"))
         self.until(lambda: self.call("/api/world")[1]["last"] > 400, "it never ran")
         self.assertEqual(len(self.call("/api/frame")[1]["bots"]), 4)
+        status, away, _ = self.call("/api/away?from=0")                                    # (8.3) while you were away: the headlines of a stretch of time
+        self.assertEqual((status, sorted(away)), (200, ["chronicle", "from", "heads", "more", "to"]))
         self.assertEqual(self.call("/api/pace", {"pace": 0.5})[1]["pace"], 0.5)
         self.assertEqual(self.call("/api/worlds/close", {})[1]["ok"], True)
         self.assertEqual(self.call("/api/world")[0], 409)

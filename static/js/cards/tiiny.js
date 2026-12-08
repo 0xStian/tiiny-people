@@ -11,14 +11,18 @@ let me = null;
 const short = m => String(m || '').split('/').pop();
 const ROLE = {decision: ['Decides', 'every choice an inhabitant makes', 'choices'], chat: ['Writes', 'plans, talk, thoughts, names', 'things written'],
   embedding: ['Remembers', 'what comes to mind, by meaning', 'memories'], voice: ['Speaks', 'what is said aloud', 'lines spoken']};
-const DOES = {decision: 'decides', chat: 'writes', embedding: 'remembers', voice: 'speaks', copier: 'speaks each line in its speaker’s own voice'};
+const DOES = {decision: 'decides', chat: 'writes', embedding: 'remembers', voice: 'speaks', copier: 'speaks each line in its speaker’s own voice', picture: 'paints a picture'};
 const PURPOSE = {choice: 'choices', which: 'second questions', consent: 'asked to raise a child', vote: 'votes on a custom', propose: 'which custom to propose', answer: 'answers to your questions', tale: 'stories by the fire', plan: 'plans', talk: 'talks', reflect: 'evening thoughts',
   custom: 'proposals', name: 'names for buildings', child: 'names for children', found: 'words at a new site', bio: 'portraits', chronicle: 'the chronicle', memory: 'memories stored',
   recall: 'looked up by meaning', speech: 'lines spoken aloud', judge: 'talks weighed', alike: 'lines compared by meaning', saga: 'lives told', muse: 'passing thoughts',
-  debate: 'what is called out at the assembly'};
+  debate: 'what is called out at the assembly', dispute: 'quarrels had out before the town', plea: 'what a stranger asks of the town', present: 'newborns shown to the town', toast: 'toasts at a feast',
+  eulogy: 'words at a grave', town: 'answers of the town', wish: 'wishes spoken aloud', thanks: 'thanks for what came', stand: 'words of those who stand for an office', elect: 'voices for an office', vows: 'vows at a wedding', trade: 'trades chosen on coming of age',
+  verse: 'verses of the town’s song', carve: 'words for the stone', year: 'names for the years', paint: 'paintings of the town'};
 const ONE = {choice: 'a choice', which: 'which one', consent: 'a yes or no', vote: 'a vote', propose: 'which custom', answer: 'an answer to you', tale: 'a story by the fire', plan: 'a plan', talk: 'a talk', reflect: 'an evening thought', custom: 'a proposal',
   name: 'a name', child: 'a child’s name', found: 'words at a new site', bio: 'a portrait', chronicle: 'the chronicle', memory: 'a memory', recall: 'a look into memory', speech: 'a voice',
-  judge: 'a talk weighed', alike: 'a line compared', saga: 'a life told', muse: 'a passing thought', debate: 'the assembly’s answers'};
+  judge: 'a talk weighed', alike: 'a line compared', saga: 'a life told', muse: 'a passing thought', debate: 'the assembly’s answers', dispute: 'a quarrel had out', plea: 'a stranger’s plea', present: 'a newborn shown',
+  toast: 'a toast', eulogy: 'words at a grave', town: 'an answer of the town', wish: 'a wish', thanks: 'thanks for what came', stand: 'words of one who stands for an office', elect: 'a voice for an office', vows: 'a vow', trade: 'a trade chosen',
+  verse: 'a verse', carve: 'words for the stone', year: 'a year’s name', paint: 'a painting'};
 const WRITING = {saga: b => `the story of ${b}’s life`, talk: b => `what ${b} says`, plan: b => `${b}’s plan`, reflect: b => `what ${b} makes of the day`, custom: b => `a custom ${b} proposes`, name: b => `a name ${b} gives`,
   found: b => `what ${b} says at the new site`, bio: b => `a portrait of ${b}`, chronicle: () => 'the day’s chronicle', muse: b => `what goes through ${b}’s mind`, assembly: b => `the assembly: what ${b} proposes, and what the others call out`};
 const BUDGETS = [[15000, 'Calm'], [30000, 'Normal'], [60000, 'Lively']];

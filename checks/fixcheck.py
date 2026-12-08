@@ -23,7 +23,7 @@ idle = lambda n: {"kind": "idle", "arg": "", "path": [], "left": n, "wait": 0}
 def prepare(name, season, minute, day=2, wolves="none", outposts=True, free=False):
     data = f"{out}/{name.lower()}"
     shutil.rmtree(data, ignore_errors=True); os.makedirs(data, exist_ok=True)
-    rules = host.rules_for({"bots": 10, "season": season, "weather": "none", "wolves": wolves})
+    rules = host.rules_for({"classic": True, "bots": 10, "season": season, "weather": "none", "wolves": wolves})
     rec, state = record.Record.create(os.path.join(data, f"{name.lower()}.db"), 7, rules, name)
     t = state["tick"] = day * rules["day"] + minute
     state["age"] = 2

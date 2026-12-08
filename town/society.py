@@ -28,6 +28,7 @@ import traceback
 from . import bots as botlib
 from . import engine
 from . import minds
+from . import places
 from . import scheduler as schedlib
 from .memory import Memory, likeness, pack
 from .tiiny import Unavailable
@@ -129,10 +130,59 @@ TOAST = ("\n\nIt is {feast}.{why} The whole town has come together round the fir
          "What does {name} say? One or two short sentences in {his} own manner.")
 FEASTS = {"harvest": " The harvest is in, and the store is full for the winter.", "long night": " It is the longest night of the winter, and from now on the days grow again.",
           "thaw": " The snow is going, and spring is here.", "new": " The place has grown: it is {age} now."}
+VOWS = ("\n\nIt is the wedding of {name} and {other}: the whole town has come together round the fire to see the two of them share a roof from today on. "
+        "{name} turns to {other} and says {his} vow to {other_him}, aloud, so that everyone hears it. What does {name} say? One sentence in {his} own manner, to {other}, beginning with “I”.")
 EULOGY = ("\n\n{dead} died in the night, of {why}, {days} days old.{facts} This morning those who knew {dead_him} stand at the grave. {name}, {rel}, says a few words of farewell, aloud. "
           "What does {name} say? One or two short sentences in {his} own manner, with something true about {dead} in them.")
+# Their own culture (engine 28): a verse for the town's song at a feast, the words for its stone, a name for a year that has ended, a painting of the town
+VERSE = ("\n\nIt is {feast}. The whole town has come together round the fire to eat, sing and be merry. The town has a song of its own: at every feast a verse is added to it, "
+         "about what has happened since the feast before. {name} sings the new verse. What has happened since then: {happened}{last} "
+         "What does {name} sing? Two short lines about the one thing in it that mattered most to {him}, in simple words; the last words of the two lines rhyme. "
+         "Only the two lines, one below the other.")      # (asked "two short lines that rhyme … about what happened", 3 of 6 rhymed on a Tiiny and most crammed in all of it: 6 of 6 this way)
+CARVE = ("\n\nThe town has gathered round the fire for its assembly. Its stone stands by the meeting place, and into it the town carves what it wants remembered. "
+         "Now this is to be carved: {why}, on day {day}. {name} wants to propose the words for it. What words does {name} propose to carve? "
+         "A single line of at most twelve words, plain and solemn, as words carved in stone are. Only the line.")
+YEAR = ("The year {n} of {town} has ended. What the town remembers of it:\n{facts}\n\nThe town names each year after what it remembers it by. "
+        "Name this year: “the year of” and at most four words more. Only the name.")      # (asked for "a few words", one name in three ran to seven words more)
+PAINT = ("\n\nIt is {when}. {name} paints a picture of {town} on a board, with the colours {he} has made from berries, clay and soot.{view} "
+         "What is in the picture? Two sentences in {his} own manner: what {he} paints, from where it is seen, and what is in the middle of it. No names.")
+OWN_FEAST = " It is a feast the town keeps every year since it decided so, for on this day {why}."
+SIGHTS = {"lighthouse": "a lighthouse at the water's edge", "mill": "a mill with a bakery", "school": "a school", "bathhouse": "a bathhouse at the hot spring",
+          "monument": "a stone monument", "shrine": "a shrine", "bridge": "a bridge over the water", "meeting_place": "a meeting place with a fire", "well": "a well",
+          "healer": "a healer's hut", "smithy": "a smithy", "kiln": "a kiln", "weaver": "a weaver's hut", "pen": "a sheep pen"}
+# Whoever watches the town (engine 25): a wish spoken aloud, thanks for what came, and the name the town gives
+WISH = ("\n\n{name} has come {where} to ask {someone} for {what}. Nobody has ever seen {whom}; {name} speaks aloud all the same, as to someone who listens. "
+        "What does {name} say? One or two short sentences in {his} own manner: {he} says “you” to the one {he} asks, and says what {he} asks for.")
+THANKS = ("\n\n{name} asked {someone} for {what}, aloud, and now it has come: {came}. {name} looks up and gives thanks, aloud. "
+          "What does {name} say? One short sentence in {his} own manner, in which {he} says “you” to the one {he} thanks.")
+WHOSE = ("\n\nThe town has gathered round the fire for its assembly. Most of them believe by now that someone watches over the town, though nobody has ever seen who. "
+         "The town has no name for that someone. {name} wants to propose one tonight. What does {name} call whoever watches over the town? "
+         "Answer with the name alone: two or three words, beginning with “the”.")
+# An office to fill (engine 26): what each of the two who stand for it says to the town
+SPEECH = ("\n\nThe town has gathered round the fire for its assembly. Tonight it chooses its {office} for the season to come. {task} "
+          "Two stand for it, {name} and {other}. What speaks for {name}: {record}. {name} steps forward. What does {name} say to the town, to be chosen? "
+          "One sentence in {his} own manner, to everyone, beginning with “I”.")       # (what speaks for the one who speaks: on a Tiiny one who stood for speaker offered to carry stones for the store)
+MAKES = {"sure": "is certain that {someone} watches over the town, and answers", "yes": "believes that {someone} watches over the town",
+         "wonders": "wonders whether someone watches over the town", "no": "thinks it was chance and nothing more", "": "does not know what to make of it"}
 YOU_MADE = re.compile(r"\b(?:did you (?:make|made)|you(?:['’]ve| have)? made|you make|is (?:that|this) yours)\b", re.I)
+AMBITION = ("\n\n{name} has set {his} heart on something, for the days to come: to {text}. What does {name} think to {himself} about it, "
+            "and why does it matter to {him}? One short sentence, as {he} would think it, in {his} own manner.")
+FULFILLED = ("\n\n{name} has just finished what {he} had set {his} heart on: {work}. Those nearby stop to look at it. "
+             "What does {name} say aloud? One short sentence in {his} own manner.")
+FOUNDING = ("\n\n{name} and the others have walked into this land from {side}, and have chosen where their town is to stand: {why}. "
+            "{name} looks round the place where they will live from now on. What does {name} say aloud to the others? One short sentence in {his} own manner.")
 FOUND = "\n\n{name} has just marked out the place where {what} will stand. What does {name} say aloud about it? One short sentence."
+# (something happens every day, engine 31) what is said about an incident: one short sentence by whoever it is about, and a wandering bard's song
+SONG = ("\n\n{name} is a wandering bard. Tonight {he} sits by the fire of {town} with the town round {him}, and sings of its past, as {he} has heard it told today:\n{facts}\n\n"
+        "What does {name} sing? Four short lines about this town and its people, in simple words, using only what is told above; the last words of the first two lines rhyme, "
+        "and so do the last words of the other two. Only the four lines, one below the other.")
+TOLD_WORDS = {"patter": "\n\n{name} is a peddler, and has just set up {his} cart by the store of {town}, with {wares} to sell. What does {name} call out, to make the town want {his} wares? One or two short sentences in {his} own manner.",
+              "kid": "\n\n{name} has searched the forest in the dark for {child}, a child of the town who had been lost since the afternoon, and has found {child_him} at last. What does {name} say to {child}? One short sentence in {his} own manner.",
+              "won": "\n\nIt is {feast}. {name} has just won the footrace, out from the fire and back, with the whole town looking on. What does {name} call out? One short sentence in {his} own manner.",
+              "cleared": "\n\nFood went missing from the store, and some in the town thought {name} had taken it. Now everyone knows: it was {thief}. What does {name} say to those who thought it of {him}? One short sentence in {his} own manner.",
+              "star": "\n\n{name} has found the star that fell from the sky last night: a warm, glittering stone in the grass to the {way}. What does {name} say aloud? One short sentence in {his} own manner.",
+              "hoard": "\n\n{name} followed an old map out to the {way} with the others, and has found {relic} that the people who lived here long ago left behind. What does {name} say aloud to the others? One short sentence in {his} own manner."}
+WARE_WORDS = {"seedlings": "seedlings of berry bushes", "bees": "a hive of bees", "cat": "a cat that keeps mice out of a store", "tool": "a fine iron tool"}
 MUSE = ("\n\n{name} is {doing}. {facet}\nWhat goes through {name}'s mind at this moment? Write only the thought itself, as {name} thinks it: a few plain words "
         "in {his} own manner, twelve at the most. Not “{name} thinks”, nothing said to anyone, no plan for the day.")
 THINKS_THAT = r"(?:thinks|thought|wonders|muses|says to (?:it|him|her)self|tells (?:it|him|her)self)"      # how a model introduces a thought it was asked to write bare
@@ -184,6 +234,9 @@ def about(state, rules, bid, lately: str = "") -> str:
         lines.append(f"{p['He']} has a dog" + (f", {dog['name']}," if dog.get("name") else "") + f" that follows {p['him']} everywhere.")
     if bot.get("vision"):
         lines.append(f"Last night {name} had a dream that is still with {p['him']}: “{bot['vision'][0]}”")
+    sky = minds.sky_told(state, rules, bot)
+    if sky:
+        lines.append(sky)
     if lately:
         lines.append(f"Lately {name} {lately}.")
     lines.append(minds.body(bot))
@@ -426,13 +479,16 @@ LOOSE_ENDS = frozenset("and or of the a an for to in on at by with from under ov
 # a hearth are anybody's words. And a name is more than what the thing is: of twenty shelters the writer named for a
 # town without a past, seven were “The New Shelter” and one “A new shelter” (`nameless`).
 KIND_WORDS = {"bridge": ("bridge",), "store": ("store", "storehouse"), "well": ("well",), "kiln": ("kiln",), "pen": ("pen", "fold"), "shelter": ("shelter",), "workshop": ("workshop",),
-              "smithy": ("smithy", "forge"), "weaver": ("weaver", "loom"), "monument": ("monument",), "field": ("field",), "wall": ("wall", "tower", "gate"),
+              "smithy": ("smithy", "forge"), "weaver": ("weaver", "loom"), "monument": ("monument",), "shrine": ("shrine",), "healer": ("healer", "remedy"), "field": ("field",), "wall": ("wall", "tower", "gate"),
               "jetty": ("jetty", "pier"), "lodge": ("lodge",), "quarry": ("quarry",), "crag": ("crag",)}
 # The places out on the land: what each is called when a name has to say it is no such thing, and the words that only
 # say what it is. (A spring, a tree, a stone are anybody's words: a shelter may be "The Spring Nest".)
-PLACES = {"spring": "hot spring", "stones": "ring of standing stones", "greattree": "giant tree", "beetree": "bee tree", "crag": "crag"}
+PLACES = {"spring": "hot spring", "stones": "ring of standing stones", "greattree": "giant tree", "beetree": "bee tree", "crag": "crag",
+          "ruins": "old ruins", "waterfall": "waterfall", "cave": "cave", "pond": "lily pond"}          # (the last four: more places, engine 32)
 PLACE_WORDS = {"spring": ("hot", "warm", "spring", "springs"), "stones": ("standing", "stones", "stone", "ring", "circle"), "greattree": ("giant", "great", "tree"),
-               "beetree": ("bee", "bees", "tree", "honey"), "crag": ("lookout", "crag", "rock")}
+               "beetree": ("bee", "bees", "tree", "honey"), "crag": ("lookout", "crag", "rock"),
+               "ruins": ("old", "ruin", "ruins", "ruined", "house"), "waterfall": ("water", "waterfall", "falls", "fall"), "cave": ("cave", "cavern", "hole"),
+               "pond": ("lily", "lilies", "pond", "pool")}
 
 
 def misnamed(name: str, kind: str) -> str:
@@ -518,6 +574,13 @@ def aloud(text: str, name: str) -> str:
     return " ".join(p for p in parts if TO_SOMEONE.search(p))
 
 
+def addressed(text: str, name: str) -> bool:
+    """Is this something `name` says to someone, and not something told about it? It speaks as “I”, “you” or “we”, or
+    at least does not speak of itself by name. (“Why does the sky hide its face? Give water to the fields.” is a wish
+    as good as any: a Tiiny wrote it, and a rule that asked for a “you” had left it out.)"""
+    return bool(text) and (bool(TO_SOMEONE.search(text)) or not re.search(r"\b" + re.escape(name) + r"\b", text))
+
+
 def says(text: str, gist: str) -> bool:
     """Does a sentence say what it was asked to say: does it share a word that carries meaning with the gist of it?
     (Words of four letters and more once their ending is off: "painted" and "paint", "resting" and "rest",
@@ -549,8 +612,14 @@ def own_words(text: str, pick: dict) -> str:
     text = (text or "").strip()
     if text and not WHOLE.search(text) and len(text.split()) <= 18:
         text += "."
-    ok = text.startswith("We") and bool(WHOLE.search(text)) and (bool(GIVES_UP.search(text)) if pick.get("drop") else says(text, pick["gist"]))
+    ok = bool(re.match(r"[Ww]e\b", text)) and bool(WHOLE.search(text)) and (bool(GIVES_UP.search(text)) if pick.get("drop") else says(text, pick["gist"]))      # (“we”: some of them write without capitals, and that is their manner)
     return text if ok else pick["text"]
+
+
+def _names(names: dict, ids) -> str:
+    """Several inhabitants by name, in a list: "Mira, Tob and Lin"."""
+    got = [names[i] for i in ids if i in names]
+    return got[0] if len(got) == 1 else ", ".join(got[:-1]) + " and " + got[-1] if got else ""
 
 
 def echoes(new: str, old: str) -> bool:
@@ -559,9 +628,77 @@ def echoes(new: str, old: str) -> bool:
     return bool(wa and wb) and len(wa & wb) / min(len(wa), len(wb)) >= 0.8
 
 
+def verse_of(text) -> str:
+    """A verse as a model wrote it: two lines, one below the other, without quotation marks, numbers or a heading;
+    "" when it is not two lines of a song."""
+    lines = []
+    for raw in re.split(r"\n+|\s+/\s+", str(text or "")):
+        line = re.sub(r"^\s*(?:\d+[.)]|[-*•]|verse\s*\d*:)\s*", "", raw, flags=re.I).strip(" “”\"'*_")
+        if line and not line.endswith(":"):        # ("Here is the new verse:")
+            lines.append(line)
+    if len(lines) == 1:                            # both lines on one: parted at the comma nearest the middle
+        one = lines[0]
+        cuts = [m.end() for m in re.finditer(r"[,;] ", one)]
+        if cuts:
+            mid = min(cuts, key=lambda c: abs(c - len(one) / 2))
+            lines = [one[:mid].strip(), one[mid:].strip()]
+    lines = lines[:2]
+    if len(lines) < 2 or any(len(x) > 90 or len(x.split()) < 3 for x in lines):
+        return ""
+    return "\n".join(x[:1].upper() + x[1:] for x in lines)
+
+
+def song_of(text) -> str:
+    """A bard's song as a model wrote it: two to four lines, one below the other, without quotation marks, numbers or a
+    heading; "" when it is no song."""
+    lines = []
+    for raw in re.split(r"\n+|\s+/\s+", str(text or "")):
+        line = re.sub(r"^\s*(?:\d+[.)]|[-*•]|(?:verse|line|song)\s*\d*:)\s*", "", raw, flags=re.I).strip(" “”\"'*_")
+        if line and not line.endswith(":") and len(line) <= 90 and len(line.split()) >= 3:
+            lines.append(line[:1].upper() + line[1:])
+    return "\n".join(lines[:4]) if len(lines) >= 2 else ""
+
+
+def carved_line(text) -> str:
+    """Words for the town's stone as a model proposed them: the words alone, in whole sentences, as many as fit in sixteen
+    words ("We built it. We remember. We endure."); none that asks a question. "" otherwise. (Asked at an assembly on a
+    Tiiny, seventeen of seventeen gave words that could stand, several of them as short sentences in a row; once, in a
+    running town, the answer ran on into a story of nineteen words.)"""
+    words = re.sub(r"^(?:I propose(?: that)?(?: we carve)?|We carve|Let us carve|Carve)\b[^:“\"]{0,30}[:,]?\s*", "", tidy(text, 4), flags=re.I).strip(" “”\"'")
+    kept = []
+    for part in re.split(r"(?<=[.!?…])\s+", words):
+        if kept and len(" ".join(kept + [part]).split()) > 16:
+            break
+        kept.append(part)
+    line = engine.carved(" ".join(kept))
+    return line[:1].upper() + line[1:] if line and not line.endswith("?") and 3 <= len(line.split()) <= 16 else ""
+
+
+def year_words(text) -> str:
+    """A year's name as the chronicler gave it: "the year of …", one to six words after that; "" otherwise."""
+    name = engine.clean_name(tidy(text, 1, spoken=False), 60)
+    found = re.match(r"^(?:the\s+)?year\s+of\s+(.+)$", name, re.I)
+    rest = found.group(1).strip() if found else ""
+    return f"the year of {rest}" if rest and len(rest.split()) <= 6 else ""
+
+
+def town_view(state, rules) -> str:
+    """What stands in the town, as someone who paints it would see it: its great works first, then its wall, then the
+    rest (a sentence for the painter; measured on a Tiiny, without it all eight paintings showed a meadow and a fire)."""
+    kinds = collections.Counter(b["kind"] for b in state["buildings"].values() if b["done"])
+    out = [SIGHTS[k] for k in ("lighthouse", "mill", "school", "bathhouse") if kinds.get(k)]
+    if (state.get("wall") or {}).get("closed"):
+        out.append("a wall with gates and towers round it")
+    homes = kinds.get("house", 0) + kinds.get("shelter", 0)
+    out += [SIGHTS[k] for k in ("monument", "shrine", "bridge") if kinds.get(k)]
+    out += ([f"{'many' if homes > 8 else 'a few'} houses with roofs of thatch"] if homes else []) + (["fields"] if kinds.get("field") else [])
+    out += [SIGHTS[k] for k in ("meeting_place", "well", "healer", "smithy", "kiln", "weaver", "pen") if kinds.get(k)]
+    return f" What stands in the town: {', '.join(out[:9])}." if out else ""
+
+
 class Thoughts:
-    KEEP = {"talk": 40, "assembly": 30, "toast": 40, "eulogy": 30, "found": 40, "plan": 300, "muse": 30, "reflect": 300, "name": 600, "chronicle": 700, "bio": 5000, "saga": 1400, "tale": 40, "reply": 40, "judged": 90}   # ticks after which a thought comes too late
-    FIRST = {"talk": 1, "assembly": 1, "toast": 1, "eulogy": 1, "found": 1, "plan": 2, "name": 3, "muse": 3, "reflect": 4, "chronicle": 5, "bio": 6, "saga": 7, "tale": 1, "reply": 0, "judged": 2}                # what is asked first when several wait
+    KEEP = {"talk": 40, "assembly": 30, "toast": 40, "vows": 40, "eulogy": 30, "found": 40, "wish": 40, "thanks": 60, "plan": 300, "muse": 30, "reflect": 300, "name": 600, "chronicle": 700, "bio": 5000, "saga": 1400, "tale": 40, "reply": 40, "judged": 90, "year": 700, "paint": 600, "founding": 120, "ambition": 240, "fulfilled": 90, "song": 240, "told": 90}   # ticks after which a thought comes too late
+    FIRST = {"talk": 1, "assembly": 1, "toast": 1, "vows": 1, "eulogy": 1, "found": 1, "wish": 1, "thanks": 1, "plan": 2, "name": 3, "muse": 3, "reflect": 4, "chronicle": 5, "bio": 6, "saga": 7, "tale": 1, "reply": 0, "judged": 2, "year": 5, "paint": 0, "founding": 1, "ambition": 3, "fulfilled": 1, "song": 1, "told": 1}                # what is asked first when several wait
     MUSE_EVERY = 12.0      # seconds, at the least, between two passing thoughts of whoever is being followed
     MUSE_BUDGET = 0.6      # the part of the hour's budget beyond which no passing thought is written: plans and talk come first
     PART = 4               # two who talk and are further apart than this have parted: what was still to be said stays unsaid
@@ -613,6 +750,9 @@ class Thoughts:
         self.doing = None                      # the thought that is being had right now: {"kind", "bot"}
         self.told = set()                      # bots that have been introduced (their one-sentence portrait)
         self.chronicled = None
+        self.named_year, self.painted_on = None, None      # the last year asked a name for, and the day of the last season's painting
+        self.painting = None                   # who paints the town just now: {"bot", "name", "since"} (the town stands still meanwhile: minds.OnTiiny.pending)
+        self.paint_why = ""                    # why the last painting came to nothing, for the page
         self.voices = collections.OrderedDict()   # the sound of the latest spoken lines, by the key their say command carries
         self.voicing = threading.RLock()       # a voice is made once, whoever asks for it first (the town's own talk, or someone who wants to hear it)
         self.takes = dict(record.setting("voice_takes", {}) or {})      # bot -> which voice of its own it has (it gets another when someone asks)
@@ -768,7 +908,7 @@ class Thoughts:
                 told = minds.custom_told(e, mine=True)
                 self.memory.add(tick, e["bot"], "event", told + ("" if told.endswith("”") else "."), 0.7)
             elif k == "discovered" and e["bot"] in state["bots"]:       # a place nobody knew of: its finder remembers it, and names it
-                what = rules["marks"]["kinds"][e["kind"]]["a"]
+                what = engine.place_rule(rules, e["kind"])["a"]
                 where = f"to the {e['way']} of the town" if e.get("way") else "not far from the town"
                 self.memory.add(tick, e["bot"], "event", f"From the crag I saw {what} {where}, which nobody knew of." if e.get("how") == "crag" else f"I found {what} {where}, where nobody had been before me.", 0.8)
                 self._add("name", tick, bot=e["bot"], name=names[e["bot"]], mark=e["mark"], thing=e["kind"], what=what, where=where, sit=self._sit(state, rules, e["bot"]), taken=taken_names(state))
@@ -786,8 +926,63 @@ class Thoughts:
                 self.memory.add(tick, e["bot"], "event", f"I had a dream: “{e['text']}”", 0.8)
             elif k == "sighted" and e["bot"] in state["bots"]:
                 self.memory.add(tick, e["bot"], "event", "From the crag I saw a pack of wolves in the hills: they will come at nightfall.", 0.9)
+            elif k == "elected":   # an office was filled: whoever was chosen remembers it, and so does whoever stood against it
+                if e["bot"] in state["bots"]:
+                    self.memory.add(tick, e["bot"], "event", f"The town chose me as its {e['name']}: {e['yes']} were for me, {e['no']} for {names.get(e['other'], 'the other')}.", 0.9)
+                if e["other"] in state["bots"]:
+                    self.memory.add(tick, e["other"], "event", f"I stood to be the town's {e['name']}, and the town chose {names.get(e['bot'], 'someone else')}.", 0.6, e["bot"])
+            elif k == "work" and e["bot"] in state["bots"]:
+                self.memory.add(tick, e["bot"], "event", f"I laid the last stone of {e['a']}: it stands." if e["done"] else f"I finished a stage of {e['a']}: {e['level']} of {e['of']}.", 0.8 if e["done"] else 0.5)
+            elif k == "ill" and e["bot"] in state["bots"]:          # hard times (7.2): what stays with whoever lived through them
+                self.memory.add(tick, e["bot"], "event", f"I fell ill with a fever{', caught from ' + names[e['from']] if e.get('from') in names else ' after a cold night' if e['why'] == 'cold' else ''}.", 0.7, e.get("from"))
+            elif k == "recovered" and e["bot"] in state["bots"]:
+                self.memory.add(tick, e["bot"], "event", "The fever has passed." + (f" {_names(names, e['by'])} sat with me." if e.get("by") else ""), 0.6)
+                for b in e.get("by") or ():
+                    if b in state["bots"]:
+                        self.memory.add(tick, b, "event", f"I sat with {names[e['bot']]} through a fever, and it has passed.", 0.6, e["bot"])
+            elif k == "wed":
+                for x, y in ((e["bot"], e["other"]), (e["other"], e["bot"])):
+                    if x in state["bots"]:
+                        self.memory.add(tick, x, "event", f"{names.get(y, 'Someone')} and I were wed before the whole town, round the fire." if e.get("name") else f"{names.get(y, 'Someone')} and I share a roof now.", 0.9, y)
+            elif k == "of_age" and e["bot"] in state["bots"]:
+                self.memory.add(tick, e["bot"], "event", f"I came of age and took up the trade of a {e['name']}.", 0.8)
+            elif k == "taught" and e["other"] in state["bots"] and e.get("level"):
+                self.memory.add(tick, e["other"], "event", f"{names.get(e['bot'], 'Someone')} showed me how the work is done, and I am {e['level']} at it now.", 0.6, e["bot"])
+            elif k == "omen" or (k == "calamity" and e["kind"] != "fire"):
+                text = rules["calamities"]["kinds"][e["kind"]]["omen"] if k == "omen" else {"flood": "The water came over its banks.", "drought": "No rain fell, day after day.", "blizzard": "A blizzard came: it snowed without a break."}[e["kind"]]
+                for bid in sorted(state["bots"]):
+                    if botlib.stage(state["bots"][bid], tick, rules) != "child" or k == "calamity":
+                        self.memory.add(tick, bid, "event", text, 0.6 if k == "calamity" else 0.4)
+            elif k in ("burnt", "doused"):
+                whose = _names(names, e.get("owners") or []) or "a shelter"
+                for bid in set(e.get("by") or ()) | set(e.get("owners") or ()) | set(e.get("lived") or ()):
+                    if bid in state["bots"]:
+                        mine = bid in (e.get("owners") or ()) or bid in (e.get("lived") or ())
+                        self.memory.add(tick, bid, "event", (("My house" if mine else f"The house of {whose}" if e.get("owners") else "A shelter") + (" burnt down in the night." if k == "burnt" else " caught fire in the night, and we put it out.")), 0.9 if mine else 0.6)
+            elif k == "deed":      # something was done to the town from outside it: whoever saw it does not forget that
+                for bid in e.get("saw", []):
+                    if bid in state["bots"]:
+                        self.memory.add(tick, bid, "event", f"I saw it myself: {minds.happened(e)}.", 0.8)
+            elif k in ("wish", "granted", "unanswered") and e["bot"] in state["bots"]:
+                asker, whom = state["bots"][e["bot"]], engine.whoever(state)
+                where = "at the shrine" if e.get("at") == "shrine" else "by the fire"
+                self.memory.add(tick, e["bot"], "event", f"I asked {whom} for {e['what']}, aloud, {where}." if k == "wish" else
+                                f"I asked {whom} for {e['what']}, and it came." if k == "granted" else f"I asked {whom} for {e['what']}, and nothing came.", 0.9 if k == "granted" else 0.7)
+                if k != "unanswered" and botlib.stage(asker, tick, rules) != "child":
+                    deed = next((d for d in events if d["k"] == "deed" and d.get("wish") == e["wish"]), None)      # (the deed that answered it; or it came by itself: who can tell?)
+                    came = minds.happened(deed) if deed else {"rain": "rain is falling", "clear": "the sky has cleared"}.get(e["kind"], "it is there")
+                    waits = f" {names[e['bot']]} has asked {whom} for {e['what']}, and waits for an answer."      # (it is asking now: told that it has asked, a Tiiny wrote “I asked before. Show me now.”)
+                    self._add("wish" if k == "wish" else "thanks", tick, bot=e["bot"], name=names[e["bot"]], sit=self._sit(state, rules, e["bot"]).replace(waits, ""), what=e["what"], came=came,
+                              where="to the shrine" if e.get("at") == "shrine" else "to the fire", someone=whom, named=bool(engine.watcher_name(state)),
+                              how=voice_how(asker, botlib.stage(asker, tick, rules), self.takes.get(e["bot"], 0)))
             elif k == "visited" and e["bot"] in state["bots"] and e["kind"] in ("spring", "greattree", "crag"):
                 self.memory.add(tick, e["bot"], "event", {"spring": "I bathed in the hot spring.", "greattree": "I sat a while under the giant tree.", "crag": "I looked out over the land from the crag."}[e["kind"]], 0.35)
+            elif k == "visited" and e["bot"] in state["bots"] and e["kind"] in places.KINDS:       # (more places, engine 32)
+                done = next((d for d in events if d["k"] == "done" and d.get("bot") == e["bot"] and d.get("what") == "outing"), {})
+                mine = {"ruins": "I looked round the old ruins.", "cave": "I went into the cave with a torch.", "pond": "I sat by the lily pond" + (f" with {', '.join(names.get(o, 'someone') for o in done['with'])}." if done.get("with") else ".")}
+                self.memory.add(tick, e["bot"], "event", mine.get(e["kind"]) or ("I swam in the pool under the waterfall." if done.get("swam") else "I sat by the waterfall and listened to the water."), 0.35)
+            elif k == "relic" and e["bot"] in state["bots"]:
+                self.memory.add(tick, e["bot"], "event", f"In the cave I found {e['what']}. Who made them, and when?" if e["kind"] == "cave" else f"In the old ruins I found {e['what']}. Who left it there?", 0.8)
             elif k == "built":
                 self.memory.add(tick, e["bot"], "event", f"I finished the {e['kind'].replace('_', ' ')}.", 0.5)
                 self.planned.pop(e["bot"], None)           # that is done: what next?
@@ -821,6 +1016,28 @@ class Thoughts:
                 if facts:
                     season = rules["seasons"][((e["day"] - 1) // rules["season_days"] + rules.get("first_season", 0)) % len(rules["seasons"])]
                     self._add("chronicle", tick, day=e["day"] - 1, town=state["name"], season=season, facts=facts)
+            elif k == "ambition" and e["bot"] in state["bots"] and e.get("what") in ("chosen", "fulfilled"):      # (lives of their own) what someone has set its heart on; and the day it stands
+                who = state["bots"][e["bot"]]
+                if e["what"] == "chosen":
+                    self.memory.add(tick, e["bot"], "event", f"I have set my heart on this: to {e['text']}.", 0.8)
+                    self._add("ambition", tick, bot=e["bot"], name=who["name"], text=e["text"], sit=self._sit(state, rules, e["bot"]))
+                else:
+                    self.memory.add(tick, e["bot"], "event", f"I did what I had set my heart on: to {e['text']}.", 0.9)
+                    if e.get("name"):            # a work stands: its maker says something to those who come to look
+                        self._add("fulfilled", tick, bot=e["bot"], name=who["name"], work=e["name"], sit=self._sit(state, rules, e["bot"]),
+                                  how=voice_how(who, botlib.stage(who, tick, rules), self.takes.get(e["bot"], 0)))
+            elif k == "tale":                    # (something happens every day) what stays with whoever was in it, and what is said
+                self._incident(state, rules, e, names)
+            elif k == "joined" and e.get("family"):      # a family of travellers was taken in with whoever asked for it
+                for f in e["family"]:
+                    if f in state["bots"]:
+                        self.memory.add(tick, f, "event", f"We came to {self.town} as a family of travellers, and the town took us in.", 0.9)
+            elif k == "founded":                 # the founders have chosen where the town is to stand: the one who likes company best says so
+                speaker = max(sorted(state["bots"].values(), key=lambda b: int(b["id"][1:])), key=lambda b: b["traits"]["sociable"])
+                for b in state["bots"].values():
+                    self.memory.add(tick, b["id"], "event", f"We came into this land from {e['from']} and founded our town {e['why']}.", 0.9)
+                self._add("founding", tick, bot=speaker["id"], name=speaker["name"], sit=self._sit(state, rules, speaker["id"]), side=e["from"], why=e["why"],
+                          how=voice_how(speaker, botlib.stage(speaker, tick, rules), self.takes.get(speaker["id"], 0)))
             elif k == "born":
                 a, b = (e["parents"] + ["", ""])[:2]
                 for p, o in ((a, b), (b, a)):
@@ -840,6 +1057,17 @@ class Thoughts:
                 for me, other in ((e["bot"], e["other"]), (e["other"], e["bot"])):
                     if me in state["bots"]:
                         self.memory.add(tick, me, "event", f"I {'quarrelled' if e.get('quarrel') else 'made up'} with {names.get(other, 'someone')}." + (f" {e['why']}" if e.get("why") else ""), 0.8, other)
+        rule = engine.culture(state, rules)
+        if rule:
+            year = engine.year_due(state, rules)
+            if year is not None and self.named_year != year:      # a year has ended: the chronicler names it (where it can't, the minds give it a plain name half a day on)
+                self.named_year = year
+                self._add("year", tick, n=year, town=state["name"], facts=self._year_facts(state, rules, year, names))
+            if day > 0 and day % rules["season_days"] == 0 and now["minute"] >= rule["paint"]["at"] and self.painted_on != day and getattr(self.sched, "paints", "") is not None:
+                self.painted_on = day                  # the morning after a season has ended (once the Tiiny has been looked at): one of them paints the town, where it can
+                if self.paints(seasons=True) and not self.record.events(today, tick, kinds=["painted"], limit=1):
+                    ended = rules["seasons"][((day - 1) // rules["season_days"] + rules.get("first_season", 0)) % len(rules["seasons"])]
+                    self._paint(state, rules, f"the end of the {ended}")
         follow = self.watched()                    # whoever is being followed and has been at one thing for long (a field takes hours): a thought now and then all the same
         if follow in state["bots"] and not (state["bots"][follow]["task"] and state["bots"][follow]["task"]["kind"] == "rest"):
             self._muse(state, rules, follow, busy=True)
@@ -917,6 +1145,17 @@ class Thoughts:
                       dispute={"a": A["id"], "b": B["id"], "A": A["name"], "B": B["name"], "why": rift["why"], "ends": rift["ends"], "cards": [card(A, stage(A)), card(B, stage(B))],
                                "how": {A["id"]: how(A), B["id"]: how(B)}, "a_he": botlib.pro(A)["he"], "b_he": botlib.pro(B)["he"]})
             return
+        office = engine.election_due(state, rules)
+        if office:                 # an office to fill: that is the evening's matter. Each of the two says why, and everyone who stands there is for one of them
+            a, b = (state["bots"][x] for x in engine.candidates(state, rules, office))
+            kind = rules["offices"]["kinds"][office]
+            one = lambda c, o: {"id": c["id"], "name": c["name"], "sit": self._sit(state, rules, c["id"]), "how": how(c), "for": minds.stands_for(state, rules, office, c["id"]), "other": o["name"]}
+            self._add("assembly", tick, key=meet["t"], bot=a["id"], name=a["name"], sit="", customs=[], how=how(a), shown=shown,
+                      election={"office": office, "name": kind["name"], "does": kind["does"], "task": kind.get("task") or kind["does"], "a": one(a, b), "b": one(b, a)},
+                      voters=[{"id": v["id"], "name": v["name"], "sit": minds.situation(state, rules, v["id"]), "rel": {a["id"]: engine.knows(v, a["id"]), b["id"]: engine.knows(v, b["id"])}}
+                              for v in there if v["id"] not in (a["id"], b["id"])])
+            return
+        who = engine.keen(state, rules, there, engine.offers(state, rules, who["id"]), self.rng.choice) or who       # (an evening's own matter, a great work or a name for whoever watches: put before the town by one who is for it)
         mine = next((b for b in there if b["id"] == engine.led(state)), None)      # whoever watches the town leads one of those who stand there: that one's vote is theirs, and they may propose a custom in their own words
         self._add("assembly", tick, key=meet["t"], bot=who["id"], name=who["name"], sit=self._sit(state, rules, who["id"]), customs=list(state["customs"]), how=how(who), shown=shown,
                   led=mine["id"] if mine else "", led_name=mine["name"] if mine else "", led_how=how(mine) if mine else None,
@@ -937,10 +1176,54 @@ class Thoughts:
                 facts.append(text if skies[sky] < 5 or sky in ("storm", "fog") else text.replace(".", " for most of the day."))
         for e in self.record.events(start, start + rules["day"] - 1, kinds=["site", "built", "named", "born", "died", "custom", "abandoned", "meet", "storm", "bond", "dispersed", "made", "gave", "skilled", "age",
                                                                               "raised", "moved", "wall", "paved", "dream", "pair", "catch", "feast", "funeral",
-                                                                              "wolves", "bitten", "raid", "taken", "guest", "trade", "joined", "turned", "lambs", "herded", "discovered", "sighted", "titled", "dog"], limit=900):
+                                                                              "wolves", "bitten", "raid", "taken", "guest", "trade", "joined", "turned", "lambs", "herded", "discovered", "sighted", "titled", "dog",
+                                                                              "deed", "wish", "granted", "unanswered", "elected", "work",
+                                                                              "ill", "recovered", "omen", "calamity", "over", "burnt", "doused", "wed", "of_age", "founders", "hard", "tale", "relic"], limit=900):
             k = e["k"]
             if k == "meet":
                 talks, gifts = talks + 1, gifts + bool(e.get("gift"))
+            elif k == "tale":            # (something happens every day) an incident, as the chronicle tells it
+                text = engine.tales.fact(e, n)
+                if text:
+                    facts.append(text)
+            elif k == "relic":           # (more places, engine 32) what was found in the old ruins, or in the cave
+                facts.append(f"{n(e['bot'])} went into the cave with a torch and found {e['what']}." if e["kind"] == "cave" else f"{n(e['bot'])} found {e['what']} in the old ruins.")
+            elif k == "elected":
+                facts.append(f"The town chose {n(e['bot'])} as its {e['name']}, {e['yes']} to {e['no']} over {n(e['other'])}.")
+            elif k == "ill":
+                facts.append(f"{n(e['bot'])} fell ill with a fever" + (f", caught from {n(e['from'])}." if e.get("from") else "."))
+            elif k == "recovered":
+                facts.append(f"{n(e['bot'])}'s fever passed after {e['days']} days" + (f"; {', '.join(n(b) for b in e['by'])} had sat with {botlib.pro(state['bots'].get(e['bot']) or {})['him']}" if e.get("by") else "")
+                             + (", and a remedy helped." if e.get("remedy") else "."))
+            elif k == "omen":
+                facts.append(f"An omen: {e['text'][:1].lower() + e['text'][1:]}")
+            elif k == "calamity" and e["kind"] != "fire":
+                facts.append({"flood": f"The water came over its banks" + (f": {e['fields']} fields were lost" if e.get("fields") else "") + (f", {e['paved']} stretches of paved way washed out" if e.get("paved") else "")
+                              + (f", and {e['bridges']} bridges need mending." if e.get("bridges") else "."),
+                              "drought": "A drought began: no rain falls.", "blizzard": "A blizzard came down on the town."}[e["kind"]])
+            elif k == "over" and e["kind"] != "fire":
+                facts.append({"flood": "The water went back.", "drought": "The drought ended" + (": the rain came at last." if e.get("by") else "."), "blizzard": "The blizzard passed."}[e["kind"]])
+            elif k in ("burnt", "doused"):
+                whose = (n(e["owners"][0]) + "'s house") if e.get("owners") else "a shelter"
+                facts.append(f"In the night {whose} caught fire" + (", and burnt to the ground." if k == "burnt" else f"; {', '.join(n(b) for b in e['by'])} put it out." if e.get("by") else "; the rain put it out."))
+            elif k == "wed":
+                facts.append(f"{n(e['bot'])} and {n(e['other'])} were wed before the whole town." if e.get("name") else f"{n(e['bot'])} and {n(e['other'])} share a roof now.")
+            elif k == "of_age":
+                facts.append(f"{n(e['bot'])} came of age and took up the trade of a {e['name']}.")
+            elif k == "founders":
+                facts.append(f"{e['name']}, the last of those who founded the town, died. None of them is left.")
+            elif k == "hard" and (e["kind"] and not e.get("was") or not e["kind"]):
+                facts.append("From this day on, times are hard: fevers come, and calamities." if e["kind"] else "From this day on the town is spared hard times.")
+            elif k == "work":
+                facts.append(f"{e['a'][:1].upper() + e['a'][1:]} stands, finished: {n(e['bot'])} laid the last stone. {e.get('does', '').replace('Once it stands, ', 'From now on ')}".strip() if e["done"]
+                             else f"Stage {e['level']} of {e['of']} of {e['a'].partition(' ')[2]} was finished.")
+            elif k == "deed":
+                text = minds.happened(e)
+                facts.append(text[:1].upper() + text[1:] + ". Nobody in the town knows how.")
+            elif k == "wish":
+                facts.append(f"{n(e['bot'])} asked whoever watches over the town for {e['what']}, aloud, {'at the shrine' if e.get('at') == 'shrine' else 'by the fire'}.")
+            elif k in ("granted", "unanswered"):
+                facts.append(f"{n(e['bot'])} had asked for {e['what']}, and " + ("it came." if k == "granted" else "nothing came."))
             elif k == "wolves":
                 if e.get("what") == "came":
                     facts.append(f"In the night {e['n']} wolves came out of the dark.")
@@ -958,7 +1241,8 @@ class Thoughts:
                 (took, tn), (gave, gn) = next(iter(e["took"].items())), next(iter(e["gave"].items()))
                 facts.append(f"The trader took {tn} {took} from the store and left {gn} {gave} for it.")
             elif k == "joined":
-                facts.append(f"The assembly took in {e['name']}, who had come as a stranger: {e['yes']} for it, {e['no']} against. {botlib.pro(e)['He']} lives in the town now.")
+                facts.append(f"The assembly took in {e['name']}, who had come as a stranger" + (f" with {botlib.pro(e)['his']} family" if e.get("family") else "") + f": {e['yes']} for it, {e['no']} against. "
+                             + ("They live in the town now." if e.get("family") else f"{botlib.pro(e)['He']} lives in the town now."))
             elif k == "turned":
                 facts.append(f"The stranger {e['name']} walked on: " + ("nobody had given an answer." if e.get("unasked") else f"the assembly said no ({e['yes']} for, {e['no']} against)."))
             elif k == "lambs":
@@ -1022,7 +1306,7 @@ class Thoughts:
                 facts.append(f"A dog that came with the trader took to {n(e['bot'])}, and stayed.")
             elif k == "discovered":
                 where = f"to the {e['way']} of the town" if e.get("way") else "not far from the town"
-                facts.append(f"{n(e['bot'])} {'saw from the crag' if e.get('how') == 'crag' else 'found'} {rules['marks']['kinds'][e['kind']]['a']} {where}, which nobody had known of.")
+                facts.append(f"{n(e['bot'])} {'saw from the crag' if e.get('how') == 'crag' else 'found'} {engine.place_rule(rules, e['kind'])['a']} {where}, which nobody had known of.")
             elif k == "sighted":
                 facts.append(f"From the crag {n(e['bot'])} saw a pack of wolves in the hills, hours before dark.")
             elif k == "born":
@@ -1031,7 +1315,7 @@ class Thoughts:
                 facts.append(f"{e['name']} died of {e['why']}.")
             elif k == "custom":
                 facts.append(minds.custom_told(e, n(e["bot"])) + f" ({e['yes']} for, {e['no']} against)." +
-                             (f" From then on: {e['does']}" if e.get("law") and e.get("kept") and e.get("does") else ""))        # (a custom that counts: the chronicler knows what it changed)
+                             (f" {e['does']}" if e.get("work") and e.get("kept") else f" From then on: {e['does']}" if e.get("law") and e.get("kept") and e.get("does") else ""))        # (a custom that counts: the chronicler knows what it changed)
             elif k == "abandoned":
                 facts.append(f"The unfinished {kind(e)} was given up.")
             elif k == "storm":
@@ -1064,6 +1348,7 @@ class Thoughts:
                     "raised": f"{w['his']} house was raised by a step", "moved": f"{w['he']} moved into a house that stood empty", "heir": f"a house came down to {w['him']}",
                     "wall": f"{w['he']} " + ("set the last stone of the town's wall" if e.get("what") == "closed" else "marked out a wall round the town"),
                     "child": f"{w['his']} child {e.get('name')} was born, with {' and '.join(n(p) for p in e.get('with', []))}", "declined": f"{n(e.get('other'))} turned {w['him']} down when {w['he']} asked to raise a child",
+                    "granted": f"{w['he']} asked whoever watches over the town for {e.get('what')}, and it came",
                     "said_no": f"{w['he']} turned {n(e.get('other'))} down", "custom": (f"the town {'gave up' if e.get('kept') else 'kept'} a custom {w['he']} wanted gone: “{e.get('was')}”" if e.get("drop") else
                                f"the town {'took up' if e.get('kept') else 'voted down'} the custom {w['he']} proposed: “{e.get('text')}”")}.get(k)
             if text:
@@ -1416,8 +1701,11 @@ class Thoughts:
         if not told:
             return
         self.told_tale = day
-        one = told[self.rng.next() % len(told)]
         teller = min(grown, key=lambda b: (b["born"], b["id"]))
+        mourned = {g["died"] // rules["day"] for g in state["gone"].values() if teller["bonds"].get(g["id"], {}).get("k", 0) >= 0.3}
+        of_them = [e for e in told if e["day"] in mourned] if engine.kin(state, rules) else []
+        pick = self.rng.next()
+        one = of_them[pick % len(of_them)] if of_them and pick % 2 == 0 else told[pick % len(told)]       # (every other evening the oldest tells of a day on which someone it knew died)
         others = [b for b in sorted(up, key=lambda b: b["id"]) if b is not teller]
         self.last_tale = one["day"]
         self._add("tale", tick, bot=teller["id"], name=teller["name"], sit=card(teller, botlib.stage(teller, tick, rules)) + " " + minds.when(state, rules), day=one["day"] + 1, text=one["text"],
@@ -1471,6 +1759,15 @@ class Thoughts:
         add = lambda weight, kind, text, lines=4: out.append((weight, kind, text, lines))
         if engine.wolves_about(state):
             add(8, "wolves", "Wolves are about tonight: they have been heard howling. The two talk about it, in low voices.", 3)
+        wonder = minds.deed_words(state, rules)
+        if wonder:                 # something was done to the town from outside it, today or yesterday: what each of the two makes of it
+            someone = engine.watcher_name(state) or "someone"
+            makes = lambda bot: "is a child, and wants to know who did that" if botlib.stage(bot, tick, rules) == "child" else MAKES[engine.believes(state, rules, bot)].format(someone=someone)
+            ma, mb = makes(A), makes(B)
+            add(9 if wonder.startswith("Today") else 4, "a wonder", f"{wonder} " + (f"{An} {ma}, and so does {Bn}." if ma == mb else f"{An} {ma}; {Bn} {mb}.") + " The two talk about it.", 4)
+        mine = next((x for x in engine.wishes(state, rules) if x["bot"] == a), None)
+        if mine:
+            add(5, "a wish", f"{An} has asked {engine.whoever(state)} for {mine['what']}, aloud, and waits for an answer. {An} tells {Bn} about it.", 3)
         heard = A.get("heard")
         if heard and tick - heard[1] < 2 * day and not (B.get("heard") and B["heard"][0] == heard[0]):       # what the trader told
             # (it is what is on its mind until it has told someone: at an even weight, the one who had heard it in a town on the device
@@ -1480,7 +1777,9 @@ class Thoughts:
         if engine.since(rules, "marks", tick):
             way = lambda m: (lambda word: f"to the {word} of the town" if word else "close to the town")(engine.compass(state["center"], m["pos"]))
             good = {"spring": "Its water is warm: a bath there takes the cold out of the bones.", "stones": "Who set them there, and what for?", "greattree": "Under it, it is quiet as nowhere else.",
-                    "beetree": "There is honey in it.", "crag": "From up there one sees over the whole land."}
+                    "beetree": "There is honey in it.", "crag": "From up there one sees over the whole land.",
+                    "ruins": "Who lived there, so long ago?", "waterfall": "The water falls over the rock into a pool.", "cave": "It goes far back into the rock.",
+                    "pond": "Lilies float on the water, and reeds grow round it."}
             for m in engine.found_places(state):
                 if m["found"]["by"] == a and tick - m["found"]["t"] < 3 * day:       # (told at an even weight it would be kept for itself, as the trader's news was)
                     told = any(e.get("topic") == "a find" for e in self.record.events(m["found"]["t"] + 1, tick, kinds=["say"], bot=a, own=True, limit=200))
@@ -1896,9 +2195,9 @@ class Thoughts:
             self.had[bid] = (self.had.get(bid, []) + [kept["name"]])[-(len(schedlib.voices_of(self.sched.model("voice"), schedlib.voice_sex(kept["name"]))) - 1):]
             self.record.set_setting("voice_had", self.had)
         self.record.drop_voice(bid)
-        with self.cond:
-            for key in [k for k in self.voices if k.startswith(bid + "-") or k.startswith(bid + "@")]:
-                del self.voices[key]
+        with self.cond:                # how it sounds (its sample) and a line of the past spoken anew are in the new voice from now on; a line it has just
+            for key in [k for k in self.voices if k.startswith(bid + "@")]:      # said keeps the sound it was said in: the page may be fetching it this moment
+                del self.voices[key]   # (it was dropped too, and a page that asked for it a moment later got "not found": check_page, 2026-12-08)
 
     FLOOR = 8.0      # seconds a talk keeps the word after its last line has sounded: the answer is still being written
 
@@ -2107,6 +2406,140 @@ class Thoughts:
             return 0.1
         return round(0.05 * (closer - apart), 2)
 
+    def _think_ambition(self, j):
+        text = tidy(self._chat(j["sit"] + AMBITION.format(name=j["name"], text=j["text"], **self._pro(j["bot"])), 50, purpose="ambition", bot=j["bot"]), 1, spoken=False)
+        if text and text[-1] not in ".!?…”\"'":
+            text += "."                    # (a whole sentence the model left without its full stop, not one cut short: on a Tiiny 6 of 22 came so, 2026-12-08)
+        if text:
+            self.done.append({"bot": j["bot"], "note": text, "kind": "ambition", "model": self._by()})
+
+    def _think_fulfilled(self, j):
+        text = aloud(self._chat(j["sit"] + FULFILLED.format(name=j["name"], work=j["work"], **self._pro(j["bot"])), 40, sentences=1, purpose="fulfilled", bot=j["bot"]), j["name"])
+        text = self._right(text) if text else text
+        if text:
+            self._heard(j["bot"], "all", text)
+            self.done.append(dict({"bot": j["bot"], "say": text, "to": "all", "topic": j["work"], "model": self._by()}, **self._voiced(j["bot"], text, j.get("how", ""), "all")))
+
+    def _incident(self, state, rules, e, names):
+        """An incident (tales.py): what stays with whoever was in it, and the words it asks for."""
+        tick, w, n = state["tick"], e["what"], lambda b: names.get(b, "someone")
+        mem = lambda bid, text, weight, about=None: self.memory.add(tick, bid, "event", text, weight, about) if bid in state["bots"] else None
+        kind = e["kind"]
+        speak = lambda bid, what, to="", topic="", **fill: self._add("told", tick, bot=bid, name=engine.anyone(state, bid)["name"], what=what, to=to, topic=topic or kind,
+                                                                    sit=self._scene(state, rules, bid), fill=dict(fill, town=self.town, name=engine.anyone(state, bid)["name"], **self._pro(bid)),
+                                                                    how=self._how(state, rules, bid)) if engine.anyone(state, bid) else None
+        if kind == "bard" and w == "sang":
+            for b in e.get("there") or ():
+                mem(b, f"{e['name']}, a wandering bard, sang of our town's past by the fire.", 0.6)
+            g = engine.anyone(state, e["bot"])
+            if g:
+                self._add("song", tick, bot=e["bot"], name=g["name"], sit=self._scene(state, rules, e["bot"]), facts=self._history(state, rules), how=self._how(state, rules, e["bot"]))
+        elif kind == "peddler" and w == "offers" and engine.anyone(state, e["bot"]):
+            speak(e["bot"], "patter", wares=" and ".join(WARE_WORDS.get(x, x) for x in e.get("wares") or ()) or "wares from far away")
+        elif kind == "peddler" and w == "bought" and e.get("ware"):
+            mem(e["bot"], f"I bought {WARE_WORDS.get(e['ware'], e['ware'])} from {e.get('name') or 'a peddler'} for the town.", 0.6)
+        elif kind == "lost" and w == "found":
+            kid = e.get("child")
+            mem(e["bot"], f"I found {e['name']} in the forest, lost and cold, and brought the child home.", 0.9, kid)
+            mem(kid, f"I got lost in the forest, and {n(e['bot'])} found me.", 0.9, e["bot"])
+            for p in (state["bots"].get(kid) or {}).get("parents") or ():
+                if p != e["bot"]:
+                    mem(p, f"My child {e['name']} was lost in the forest; {n(e['bot'])} found {e['name']}.", 0.9, e["bot"])
+            if kid in state["bots"]:
+                speak(e["bot"], "kid", to=kid, topic="the lost child", child=e["name"], child_him=botlib.pro(state["bots"][kid])["him"])
+        elif kind == "lost" and w == "home":
+            mem(e["bot"], "I got lost in the forest, and found my way home alone at dawn.", 0.8)
+        elif kind == "bear" and w == "driven":
+            for b in e.get("by") or ():
+                mem(b, "We drove a bear away from the berry bushes, shouting and waving: " + minds._list(n(o) for o in e["by"] if o != b) + " and I.", 0.8)
+        elif kind == "bear" and w == "swiped":
+            mem(e["bot"], "A bear went for me at the berry bushes when I came too close alone.", 0.8)
+        elif kind == "star" and w == "fell":
+            for b in e.get("saw") or ():
+                mem(b, "I saw a star fall from the sky in the night.", 0.7)
+        elif kind == "star" and w == "found":
+            mem(e["bot"], "I found the star that fell from the sky: a warm, glittering stone.", 0.9)
+            speak(e["bot"], "star", topic="the star", way=e.get("way") or "edge of the town")
+        elif kind == "map" and w == "map":
+            mem(e["bot"], "I found an old map that shows something out on the land.", 0.7)
+        elif kind == "map" and w in ("hoard", "reached"):
+            for b in e.get("party") or ():
+                mem(b, f"I followed an old map with the others, and we found {e.get('relic') or 'a place nobody knew of'}.", 0.8)
+            if w == "hoard":
+                speak(e["bot"], "hoard", to="all", topic="the old map", way=e.get("way") or "far side of the land", relic=e["relic"])
+        elif kind == "race" and w == "won":
+            mem(e["bot"], f"I won the footrace at {e['feast']}.", 0.9)
+            for b in e.get("of") or ():
+                if b != e["bot"]:
+                    mem(b, f"I ran in the footrace at {e['feast']}; {n(e['bot'])} won it.", 0.5, e["bot"])
+            speak(e["bot"], "won", to="all", topic="the footrace", feast=e["feast"])
+        elif kind == "theft" and w == "missing" and e.get("suspect"):
+            for b in e.get("by") or ():
+                mem(b, f"Food went missing from the store in the night, and I think {n(e['suspect'])} took it.", 0.6, e["suspect"])
+            mem(e["suspect"], "Food went missing from the store, and some in the town think I took it.", 0.8)
+        elif kind == "theft" and w == "caught":
+            if e.get("bot"):
+                mem(e["bot"], f"I kept watch at the store in the night and saw who took the food: {e['thief']}.", 0.8)
+            if e.get("suspect"):
+                for b in e.get("by") or ():
+                    mem(b, f"I wrongly thought {n(e['suspect'])} had taken food from the store: it was {e['thief']}.", 0.7, e["suspect"])
+                mem(e["suspect"], f"It was {e['thief']} that took the food from the store, not me.", 0.8)
+                speak(e["suspect"], "cleared", to="all", topic="the theft", thief=e["thief"])
+        elif kind in ("mice", "blight") and w in ("rid", "stopped"):
+            for b in e.get("by") or ():
+                mem(b, "I helped rid the store of mice." if kind == "mice" else "I cut out and burnt the berry bushes the blight was on.", 0.5)
+
+    def _scene(self, state, rules, bid) -> str:
+        """What a model that writes someone's words reads first: an inhabitant's situation, or who a guest is."""
+        if bid in state["bots"]:
+            return self._sit(state, rules, bid)
+        g = engine.anyone(state, bid)
+        return card(g, botlib.stage(g, state["tick"], rules)) + " " + (engine.past_of(state, rules, g) + " " if g.get("past") else "") + minds.when(state, rules) + " " + minds.town_facts(state, rules)
+
+    def _how(self, state, rules, bid):
+        who = engine.anyone(state, bid)
+        return voice_how(who, botlib.stage(who, state["tick"], rules), self.takes.get(bid, 0)) if who else None
+
+    def _history(self, state, rules) -> str:
+        """What a bard hears of a town's past in a day: what it remembers, its years, its works, its dead."""
+        out = []
+        if state.get("founded"):
+            out.append(f"The founders came into the land from {state['founded']['from']} and settled {state['founded']['why']}.")
+        for m in engine.moments(state, rules)[1:][-6:]:
+            out.append(f"On day {m['t'] // rules['day'] + 1}, {m['why']}.")
+        for k, name in sorted((state.get("years") or {}).items(), key=lambda kv: int(kv[0]))[-2:]:
+            out.append(f"The town remembers its year {int(k) + 1} as {name}.")
+        works = [b["name"] for b in sorted(state["buildings"].values(), key=lambda b: b["id"]) if b["done"] and engine.lives.own_work(rules, b["kind"]) and b.get("name")][:4]
+        if works:
+            out.append("It has " + minds._list(works) + ".")
+        dead = [g["name"] for g in sorted(state["gone"].values(), key=lambda g: (g.get("died") or 0, g["id"])) if g.get("died") is not None][-3:]
+        if dead:
+            out.append("It remembers its dead: " + minds._list(dead) + ".")
+        out.append(f"{len(state['bots'])} live there now.")
+        return "\n".join(out)
+
+    def _think_song(self, j):
+        text = self.sched.chat(self._system(), j["sit"] + SONG.format(name=j["name"], town=self.town or "the town", facts=j["facts"], **self._pro(j["bot"])), 110, purpose="song", bot=j["bot"])
+        song = song_of(text)
+        if song:
+            self.done.append(dict({"bot": j["bot"], "say": song, "to": "all", "topic": "song", "hold": 36, "model": self._by()}, **self._voiced(j["bot"], song.replace("\n", " "), j.get("how"), "all")))
+
+    def _think_told(self, j):
+        ask = j["sit"] + TOLD_WORDS[j["what"]].format(**j["fill"])
+        text = aloud(self._chat(ask, 50 if j["what"] == "patter" else 40, sentences=2 if j["what"] == "patter" else 1, purpose=j["what"], bot=j["bot"]), j["name"])
+        text = self._right(text) if text else text
+        if text:
+            self._heard(j["bot"], j.get("to") or None, text)
+            self.done.append(dict({"bot": j["bot"], "say": text, "topic": j.get("topic") or "", "model": self._by(), **({"to": j["to"]} if j.get("to") else {})},
+                                  **self._voiced(j["bot"], text, j.get("how"), j.get("to") or "")))
+
+    def _think_founding(self, j):
+        text = aloud(self._chat(j["sit"] + FOUNDING.format(name=j["name"], side=j["side"], why=j["why"], **self._pro(j["bot"])), 40, sentences=1, purpose="founding", bot=j["bot"]), j["name"])
+        text = self._right(text) if text else text
+        if text:
+            self._heard(j["bot"], "all", text)
+            self.done.append(dict({"bot": j["bot"], "say": text, "to": "all", "topic": "the founding", "model": self._by()}, **self._voiced(j["bot"], text, j.get("how", ""), "all")))
+
     def _think_found(self, j):
         ask = j["sit"] + FOUND.format(name=j["name"], what=j["what"])
         text = aloud(self._chat(ask, 35, sentences=1, purpose="found", bot=j["bot"]), j["name"])
@@ -2125,6 +2558,91 @@ class Thoughts:
         text = self._right(text, j["name"])
         if text:
             self.done.append({"bot": j["bot"], "bio": text, "model": self._by()})
+
+    def _year_facts(self, state, rules, n, names) -> list:
+        """What the town remembers of a year that has ended, as plain sentences for the chronicler who names it."""
+        day = rules["day"]
+        span = engine.year_days(rules) * day
+        start, end = n * span, (n + 1) * span - 1
+        facts = [f"{m['why'][:1].upper()}{m['why'][1:]} (day {m['t'] // day + 1})." for m in engine.moments(state, rules) if start <= m["t"] <= end]
+        ev = self.record.events(start, end, kinds=["born", "died", "wed", "calamity", "built", "joined", "elected"], limit=3000)
+        count = collections.Counter(e["k"] for e in ev)
+        if count["born"]:
+            facts.append(f"{count['born']} {'child was' if count['born'] == 1 else 'children were'} born.")
+        dead = [e["name"] for e in ev if e["k"] == "died"]
+        if dead:
+            facts.append(f"{minds._list(dead[:4])}{f' and {len(dead) - 4} more' if len(dead) > 4 else ''} died.")
+        for e in [e for e in ev if e["k"] == "wed" and not e.get("quiet")][:3]:
+            facts.append(f"{names.get(e['bot'], 'someone')} and {names.get(e['other'], 'someone')} were wed.")
+        for e in [e for e in ev if e["k"] == "calamity"][:3]:
+            facts.append(f"A {e['kind']} came over the town (day {e['t'] // day + 1}).")
+        if count["joined"]:
+            facts.append(f"{count['joined']} {'stranger was' if count['joined'] == 1 else 'strangers were'} taken in.")
+        if count["built"]:
+            facts.append(f"{count['built']} {'building was' if count['built'] == 1 else 'buildings were'} finished.")
+        return facts[:10] or ["The days went by much as before."]
+
+    def _think_year(self, j):
+        """The chronicler names a year that has ended; a name that isn't one ("the year of …") gives way to the plain one."""
+        name = year_words(self.sched.chat(self._teller(), YEAR.format(n=j["n"] + 1, town=j["town"], facts="\n".join("- " + f for f in j["facts"])), 24, purpose="year"))
+        if name:
+            self.done.append({"year": j["n"], "name": name, "model": self._by()})
+
+    def paints(self, seasons=False) -> str:
+        """The picture model the town paints with: "" where the Tiiny has none (or, `seasons`, where the paintings at
+        the end of each season are switched off)."""
+        return "" if seasons and not self.record.setting("paint", True) else getattr(self.sched, "paints", "") or ""
+
+    def _painter(self, state, rules):
+        """Who paints next: of the grown-ups who are well, whoever has painted least, the most curious first."""
+        well = [b for b in engine.grown(state, rules) if not b.get("ill") and not b.get("guest")]
+        done = collections.Counter(e["bot"] for e in self.record.events(0, state["tick"], kinds=["painted"], limit=400))
+        return min(well, key=lambda b: (done[b["id"]], -b["traits"]["curious"], b["id"])) if well else None
+
+    def _paint(self, state, rules, when) -> bool:
+        rule, who = engine.culture(state, rules), self._painter(state, rules)
+        if not rule or not who or any(j["kind"] == "paint" for _, _, j in self.jobs) or self.painting:
+            return False
+        self._add("paint", state["tick"], bot=who["id"], name=who["name"], sit=self._sit(state, rules, who["id"]), town=state["name"], view=town_view(state, rules),
+                  when=when, rule=dict(rule["paint"]))
+        return True
+
+    def paint_now(self, state, rules) -> str:
+        """A painting of the town, asked for by whoever watches it: "" when one of them goes to paint it, else why not."""
+        if not engine.culture(state, rules):
+            return "This town has no paintings."
+        if getattr(self.sched, "paints", "") is None:
+            return "The town has not reached the Tiiny yet: a painting can be asked for once it has."
+        if not self.paints():
+            return self.sched.lacks.get("picture") or "The Tiiny has no picture model (one of the “Text-to-Image” kind, such as Z-Image-Turbo)."
+        if self.painting or any(j["kind"] == "paint" for _, _, j in self.jobs):
+            return "A painting is on its way already."
+        season = engine.clock(state, rules)["season"]
+        return "" if self._paint(state, rules, f"a {season} day") else "Nobody is well enough to paint just now."
+
+    def _think_paint(self, j):
+        """One of them paints the town: the chat model says what is in the picture as that one would paint it, and the
+        picture model paints it. The town stands still meanwhile (minds.OnTiiny.pending): measured on a Tiiny, the
+        town's decisions took 9 to 10 s instead of 0.3 while a picture was being painted."""
+        self.painting = {"bot": j["bot"], "name": j["name"], "since": time.time()}
+        try:
+            words = self._right(tidy(self.sched.chat(self._system(), j["sit"] + PAINT.format(when=j["when"], name=j["name"], town=j["town"], view=j["view"], **self._pro(j["bot"])),
+                                                     90, purpose="paint", bot=j["bot"]), 2), but=(j["name"],))
+            if not words:
+                self.paint_why = "The chat model found no words for the picture."
+                return
+            rule = j["rule"]
+            with_ = self.sched.paints or self.sched.painter()
+            data = self.sched.paint(rule["style"].format(what=words), rule["width"], rule["height"], bot=j["bot"])
+            n = self.record.keep_picture(self.tick, j["bot"], with_, data)
+            self.done.append({"bot": j["bot"], "painted": n, "words": words, "with": schedlib.short(with_), "when": j["when"], "model": self._by()})
+            self.paint_why = ""
+        except Unavailable as e:
+            self.paint_why = str(e)
+            if e.kind in ("busy", "loading", "off", "locked", "login"):
+                raise                                  # (asked again once the Tiiny is back)
+        finally:
+            self.painting = None
 
     def _think_chronicle(self, j):
         ask = CHRONICLE.format(day=j["day"] + 1, town=j["town"], season=j["season"], facts="\n".join("- " + f for f in j["facts"]))
@@ -2253,6 +2771,9 @@ class Thoughts:
             if j.get("stranger"):
                 self._stranger(j, n)
                 return
+            if j.get("election"):
+                self._election(j, n)
+                return
             own = self._floor(key, "motion", by=j.get("led_name", "")) if j.get("led") else None
             own = " ".join(str(own or "").split())[:140]
             if own:                                    # whoever leads one of them proposes a custom in their own words: that one says it, and the others answer as to any proposal
@@ -2263,14 +2784,35 @@ class Thoughts:
             pick, offer = None, j.get("offers") or []
             if own:
                 offer = []
-            if offer:                                  # the world has customs on offer tonight that would change something: which of them, or one of its own making, is the proposer's choice
+            if offer and offer[0].get("first") and len(offer) == 1:        # the evening has a matter of its own: that is what is proposed
+                pick = offer[0]
+            elif offer and offer[0].get("first"):      # ... or several to choose from (the great works a city could build): which of them is the proposer's choice
+                crit = {o["id"]: o["gist"] for o in offer}
+                odds = self.sched.decide(j["asked"], {"q": {"type": "choice", "instructions": minds.WHICH_CUSTOM.format(name=name, **self._pro(bid)), "criteria": crit}}, purpose="propose", bot=bid)["q"]
+                chosen = minds.draw({k: v for k, v in (odds or {}).items() if k in crit}, j["bold"], self.rng)
+                pick = next((o for o in offer if o["id"] == chosen), offer[0])
+            elif offer:                                # the world has customs on offer tonight that would change something: which of them, or one of its own making, is the proposer's choice
                 crit = dict({o["id"]: o["gist"] for o in offer}, own=minds.OWN_CUSTOM.format(**self._pro(bid)))
                 odds = self.sched.decide(j["asked"], {"q": {"type": "choice", "instructions": minds.WHICH_CUSTOM.format(name=name, **self._pro(bid)), "criteria": crit}}, purpose="propose", bot=bid)["q"]
                 chosen = minds.draw({k: v for k, v in (odds or {}).items() if k in crit}, j["bold"], self.rng)
                 pick = next((o for o in offer if o["id"] == chosen), None)
-            if pick:                                   # the writer finds the proposer's words for it; if it finds none that say it, the plain ones stand
+            if pick and pick.get("name"):              # a name for whoever watches over the town: the proposer's own, where the writer finds one that can stand
+                given = engine.whose_name(named(self._chat(j["sit"] + WHOSE.format(name=name), 10, sentences=1, purpose="name", bot=bid)))
+                given = "the " + given[4:] if given.lower().startswith("the ") else given
+                if given:
+                    pick = dict(pick, name=given, **{w: pick[w].replace(pick["name"], given) for w in ("gist", "text", "does")})
+            if pick and pick.get("carve"):             # words for the town's stone: the proposer's own, where the writer finds a line that can stand; else the plain ones
+                line = carved_line(self._chat(j["sit"] + CARVE.format(name=name, why=pick["why"], day=pick["on"], **self._pro(bid)), 40, sentences=1, purpose="carve", bot=bid))
+                if line:
+                    pick = dict(pick, gist=pick["gist"].replace(pick["carve"], line), text=pick["text"].replace(pick["carve"], line), carve=line, line=line)
+            if pick and pick.get("carve"):
+                text = pick["text"]                    # (said as it is: the line is the proposal)
+                j["proposed"] = pick
+            elif pick:                                 # the writer finds the proposer's words for it; if it finds none that say it, the plain ones stand
                 ask = CUSTOM_DROP.format(name=name, was=pick["was"], **self._pro(bid)) if pick.get("drop") else CUSTOM_OF.format(name=name, gist=pick["gist"], **self._pro(bid))
                 text = own_words(self._chat(j["sit"] + ask, 40, sentences=1, purpose="custom", bot=bid), pick)
+                if pick.get("name") and pick["name"].lower() not in text.lower():
+                    text = pick["text"]                # (the name it proposes has to be in what it says)
                 j["proposed"] = pick
             elif own:
                 text = own
@@ -2302,7 +2844,8 @@ class Thoughts:
             except Unavailable:
                 pass                                   # the Tiiny has fallen silent: whoever has voted has voted, and that is counted
             self.done.append(dict({"bot": bid, "custom": text, "yes": yes, "no": no, "model": "you" if own else by, "_meet": key, "_n": next(n)},
-                                  **({"drop": pick["drop"]} if pick and pick.get("drop") else {"law": pick["law"]} if pick else {})))
+                                  **({"drop": pick["drop"]} if pick and pick.get("drop") else {"law": pick["law"]} if pick else {}),
+                                  **({"name": pick["name"]} if pick and pick.get("name") else {}), **({"line": pick["line"]} if pick and pick.get("line") else {})))
         finally:
             if self.assembling == key:
                 self.assembling = None
@@ -2337,6 +2880,27 @@ class Thoughts:
         if sure:
             self.done.append({"admit": gid, "yes": yes, "no": no, "model": by, "_meet": key, "_n": next(n)})
 
+    def _election(self, j, n):
+        """The town fills an office: each of the two who stand for it says in a sentence why it should be the one; every
+        other grown one who stands there is asked of the model that weighs things whom it is for (told how it stands to
+        each, and what each has done); and then the count. The two are each for themselves."""
+        e, by, key = j["election"], self._by(), j["key"]
+        for c in (e["a"], e["b"]):
+            said = aloud(self._chat(c["sit"] + SPEECH.format(office=e["name"], task=e["task"], name=c["name"], other=c["other"], record=c["for"], **self._pro(c["id"])), 40, sentences=1, purpose="stand", bot=c["id"]), c["name"])
+            said = self._right(said, but=(c["name"], c["other"])) if said else said
+            if said:
+                self._heard(c["id"], "all", said)
+                self.done.append(dict({"bot": c["id"], "say": said, "to": "all", "model": by, "_meet": key, "_n": next(n)}, **self._voiced(c["id"], said, c["how"], "all")))
+        for_a, for_b = [e["a"]["id"]], [e["b"]["id"]]
+        try:
+            for v in j["voters"]:              # (each is asked both ways round, in one request: see minds.both_ways)
+                told = {c["id"]: f"{c['name']}, who is {v['rel'][c['id']]} to {v['name']}: {c['for']}" for c in (e["a"], e["b"])}
+                got = self.sched.decide(v["sit"], minds.both_ways(minds.ELECT.format(office=e["name"], task=e["task"], name=v["name"]), told), purpose="elect", bot=v["id"])
+                (for_a if self.rng.random() < minds.share_for(got, e["a"]["id"], e["b"]["id"]) else for_b).append(v["id"])
+        except Unavailable:
+            pass                                   # the Tiiny has fallen silent: whoever has answered has answered, and that is counted
+        self.done.append({"elect": e["office"], "a": e["a"]["id"], "b": e["b"]["id"], "for": for_a, "against": for_b, "model": by, "_meet": key, "_n": next(n)})
+
     def _dispute(self, j, n):
         """Two who are sore at each other have it out before the whole town. How it ends was settled when the assembly
         opened (by who they are, and chance): the writer finds what they say."""
@@ -2368,6 +2932,12 @@ class Thoughts:
         if not meet or not there or self.sched.over_budget():
             return
         how = lambda bot: voice_how(bot, stage(bot), self.takes.get(bot["id"], 0))
+        if e["k"] == "feast" and all(k in state["bots"] for k in e.get("wedding") or ("",)):      # a wedding: the two say their vows to each other, one after the other
+            a, b = (state["bots"][k] for k in e["wedding"])
+            self.assembling = meet["t"]
+            self._add("vows", tick, key=meet["t"], bot=a["id"], name=a["name"], sit=self._sit(state, rules, a["id"]), how=how(a),
+                      other=b["id"], other_name=b["name"], other_sit=self._sit(state, rules, b["id"]), other_how=how(b))
+            return
         if e["k"] == "feast":      # whoever likes company best, of three, by chance
             keen = sorted(there, key=lambda b: (-b["traits"]["sociable"], b["id"]))[:3]
             who = keen[self.rng.next() % len(keen)]
@@ -2375,8 +2945,12 @@ class Thoughts:
             why = next((text for word, text in FEASTS.items() if word in name), "")
             if "new" in name:
                 why = FEASTS["new"].format(age=engine.age_name(state, rules, True))
+            own = next((f for f in state.get("own_feasts") or [] if name.startswith(f["name"])), None)
+            if own:                                # a feast of the town's own: what it is kept for (on a day of the world's own feasts, that one too)
+                why = OWN_FEAST.format(why=own["why"]) + why
             self.assembling = meet["t"]
-            self._add("toast", tick, key=meet["t"], bot=who["id"], name=who["name"], sit=self._sit(state, rules, who["id"]), feast=name, why=why, how=how(who))
+            self._add("toast", tick, key=meet["t"], bot=who["id"], name=who["name"], sit=self._sit(state, rules, who["id"]), feast=name, why=why, how=how(who),
+                      song=self._song_for(state, rules, name, who, there, how))
             return
         dead = next((state["gone"][d] for d in e.get("dead", []) if d in state["gone"]), None)
         if not dead:
@@ -2395,8 +2969,87 @@ class Thoughts:
         self._add("eulogy", tick, key=meet["t"], bot=who["id"], name=who["name"], sit=self._sit(state, rules, who["id"]), dead=dead["name"], dead_him=p["him"], why=dead["why"],
                   days=(dead["died"] - dead["born"]) // rules["day"], facts=facts, rel=rel, how=how(who))
 
+    def _think_wish(self, j):
+        """Someone asks whoever watches over the town for something, aloud: the words for it. (The wish itself is the
+        world's: it stands, and can be answered, whether words are found for it or not.)"""
+        whom = j["someone"] if j["named"] else "who that is"
+        self._spoken(j, WISH.format(name=j["name"], where=j["where"], someone=j["someone"] + (", as the town calls whoever watches over it," if j["named"] else ""), whom=whom, what=j["what"],
+                                    **self._pro(j["bot"])), "wish", 45, 2, "a wish")
+
+    def _think_thanks(self, j):
+        self._spoken(j, THANKS.format(name=j["name"], someone=j["someone"], what=j["what"], came=j["came"], **self._pro(j["bot"])), "thanks", 30, 1, "thanks for it")
+
+    def _spoken(self, j, ask, purpose, tokens, sentences, topic):
+        """Words said aloud to someone who is not there to be seen: written, put right, and said where the speaker stands."""
+        text = aloud(self._chat(j["sit"] + ask, tokens, sentences=sentences, purpose=purpose, bot=j["bot"]), j["name"])
+        text = self._right(text, but=(j["name"],)) if text else text
+        if addressed(text, j["name"]) and not any(same(text, old) for old in self.said.get((j["bot"], None), ())):
+            self._heard(j["bot"], None, text)
+            self.done.append(dict({"bot": j["bot"], "say": text, "topic": topic, "model": self._by()}, **self._voiced(j["bot"], text, j.get("how", ""))))
+
     def _think_toast(self, j):
-        self._aloud(j, TOAST.format(feast=j["feast"], why=j["why"], name=j["name"], **self._pro(j["bot"])), "toast", 60)
+        n = itertools.count()
+        try:
+            self._aloud_line(j, TOAST.format(feast=j["feast"], why=j["why"], name=j["name"], **self._pro(j["bot"])), "toast", 60, n=n)
+            if j.get("song"):
+                self._sing(j["song"], j["key"], n)
+        finally:
+            if self.assembling == j["key"]:
+                self.assembling = None
+
+    def _song_for(self, state, rules, feast, toaster, there, how):
+        """What is sung at a feast (engine 28): an older verse of the town's song again, and a new one about what has
+        happened since the feast before (its chronicle), by one of those who like company and are curious; None where
+        the town keeps no song."""
+        if not engine.culture(state, rules):
+            return None
+        tick = state["tick"]
+        pool = [b for b in there if b["id"] != toaster["id"]] or there
+        keen = sorted(pool, key=lambda b: (-(b["traits"]["sociable"] + b["traits"]["curious"]), b["id"]))[:3]
+        who = keen[self.rng.next() % len(keen)]
+        verses = [v["text"] for v in self.record.events(0, tick, kinds=["verse"], limit=300) if v.get("text")]
+        before = self.record.events(0, tick - 1, kinds=["feast"], limit=1)
+        told = [c["text"] for c in self.record.events(before[-1]["t"] if before else 0, tick, kinds=["chronicle"], limit=3) if c.get("text")]
+        return {"bot": who["id"], "name": who["name"], "sit": self._sit(state, rules, who["id"]), "how": how(who), "feast": feast,
+                "happened": " ".join(told) or "the days went by much as before.", "last": verses[-1] if verses else "",
+                "old": verses[self.rng.next() % len(verses)] if verses else ""}
+
+    def _sing(self, s, key, n):
+        """The town's song at a feast: an older verse sung again (nothing new is written for it), then a new verse, if
+        the writer finds two lines that are one."""
+        if s["old"]:
+            self.done.append(dict({"bot": s["bot"], "say": s["old"], "to": "all", "topic": "song", "_meet": key, "_n": next(n)}, **self._voiced(s["bot"], s["old"], s["how"], "all")))
+        last = f" The verse before went: “{s['last'].replace(chr(10), ' / ')}”." if s["last"] else ""
+        ask = s["sit"] + VERSE.format(feast=s["feast"], name=s["name"], happened=s["happened"], last=last, **self._pro(s["bot"]))
+        text = verse_of(self.sched.chat(self._system(), ask, 70, purpose="verse", bot=s["bot"]))
+        if text and not any(same(text, v) or echoes(text, v) for v in (s["old"], s["last"]) if v):
+            self.done.append(dict({"bot": s["bot"], "say": text, "to": "all", "topic": "verse", "model": self._by(), "_meet": key, "_n": next(n)}, **self._voiced(s["bot"], text, s["how"], "all")))
+
+    def _think_vows(self, j):
+        """Two who are wed say their vows: one sentence each, the second hearing the first."""
+        try:
+            first = ""
+            for who, name, sit, how, other, oname in ((j["bot"], j["name"], j["sit"], j["how"], j["other"], j["other_name"]),
+                                                      (j["other"], j["other_name"], j["other_sit"], j["other_how"], j["bot"], j["name"])):
+                heard = f" {oname} has just said to {name}: “{first}”" if first else ""
+                ask = VOWS.format(name=name, other=oname, other_him=self._pro(other)["him"], **self._pro(who)).replace(" What does", heard + " What does", 1)
+                if first:                  # (on a Tiiny the second once said the first one's vow again, word for word)
+                    ask += f" In {self._pro(who)['his']} own words: not what {oname} said."
+                text = ""
+                for _ in range(2):
+                    text = aloud(self._chat(sit + ask, 40, sentences=1, purpose="vows", bot=who), name)
+                    text = self._right(text, but=(name, oname)) if text else text
+                    if not (first and text and (same(text, first) or echoes(text, first))):
+                        break
+                    text = ""              # the same vow again: asked once more, or none
+                if text and not any(same(text, old) for old in self.said.get((who, "all"), ())):
+                    self._heard(who, "all", text)
+                    self.done.append(dict({"bot": who, "say": text, "to": "all", "topic": "a vow", "model": self._by(), "_meet": j["key"], "_n": 0 if not first else 1},
+                                          **self._voiced(who, text, how, "all")))
+                    first = first or text
+        finally:
+            if self.assembling == j["key"]:
+                self.assembling = None
 
     def _think_eulogy(self, j):
         self._aloud(j, EULOGY.format(dead=j["dead"], dead_him=j["dead_him"], why=j["why"], days=j["days"], facts=j["facts"], name=j["name"], rel=j["rel"], **self._pro(j["bot"])), "eulogy", 60,
@@ -2405,14 +3058,17 @@ class Thoughts:
     def _aloud(self, j, ask, purpose, tokens, about=""):
         """One of those gathered says a few words to everyone: written, put right, and said loudly."""
         try:
-            text = aloud(self._chat(j["sit"] + ask, tokens, sentences=2, purpose=purpose, bot=j["bot"]), j["name"])
-            text = self._right(text, about, but=(j["name"],)) if text else text
-            if text and not any(same(text, old) for old in self.said.get((j["bot"], "all"), ())):
-                self._heard(j["bot"], "all", text)
-                self.done.append(dict({"bot": j["bot"], "say": text, "to": "all", "model": self._by(), "_meet": j["key"], "_n": 0}, **self._voiced(j["bot"], text, j.get("how", ""), "all")))
+            self._aloud_line(j, ask, purpose, tokens, about)
         finally:
             if self.assembling == j["key"]:
                 self.assembling = None
+
+    def _aloud_line(self, j, ask, purpose, tokens, about="", n=None):
+        text = aloud(self._chat(j["sit"] + ask, tokens, sentences=2, purpose=purpose, bot=j["bot"]), j["name"])
+        text = self._right(text, about, but=(j["name"],)) if text else text
+        if text and not any(same(text, old) for old in self.said.get((j["bot"], "all"), ())):
+            self._heard(j["bot"], "all", text)
+            self.done.append(dict({"bot": j["bot"], "say": text, "to": "all", "model": self._by(), "_meet": j["key"], "_n": next(n) if n else 0}, **self._voiced(j["bot"], text, j.get("how", ""), "all")))
 
     def _debate(self, j, text: str, side: dict, sure: dict, n):
         """What is called out about a proposal: two to four of those who voted speak, an opponent first and then in turn
@@ -2515,4 +3171,6 @@ class Thoughts:
         doing = self.doing
         if doing and doing["kind"] == "talk" and self.writing:
             doing = {"kind": "talk", "bot": self.writing}
-        return {"made": dict(self.made), "waiting": len(self.jobs), "next": self.speaking_next(), "doing": doing, "righted": dict(self.righted), "unspoken": self.unspoken}
+        painting = self.painting
+        return {"made": dict(self.made), "waiting": len(self.jobs), "next": self.speaking_next(), "doing": doing, "righted": dict(self.righted), "unspoken": self.unspoken,
+                "painting": {"bot": painting["bot"], "name": painting["name"]} if painting else None, "paint_why": self.paint_why}

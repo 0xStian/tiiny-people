@@ -278,6 +278,19 @@ details.more summary { cursor: pointer; font-weight: 700; color: var(--ink-2); f
 .person b { display: block; line-height: 1.15; }
 .person small { display: block; color: var(--ink-2); font-size: 12px; line-height: 1.25; }
 .person > div { min-width: 0; }
+.people-views { margin-bottom: 10px; }
+p.warn { padding: 8px 10px; border-radius: 12px; background: rgba(214, 120, 60, .13); border: 1.5px solid rgba(214, 120, 60, .45); line-height: 1.4; }
+p.warn small { display: block; color: var(--ink-2); margin-top: 3px; }
+.family { border: 2px solid var(--line); border-radius: 14px; padding: 8px; margin: 0 0 8px; background: var(--paper); }
+.family.alone { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.family .couple { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.family .with { display: inline-flex; flex-direction: column; align-items: center; color: var(--ink-3); font-size: 11px; padding: 0 2px; }
+.family .children { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; padding-top: 6px; border-top: 1.5px dashed var(--line); }
+.kin { display: inline-flex; gap: 6px; align-items: center; padding: 3px 8px 3px 3px; border-radius: 999px; border: 1.5px solid var(--line); background: var(--paper-2); cursor: pointer; text-align: left; font: inherit; color: inherit; min-width: 0; }
+.kin b { display: block; font-size: 13px; }
+.kin small { display: block; font-size: 11px; color: var(--ink-3); }
+.kin.gone { opacity: .62; }
+.kin.gone .face { filter: grayscale(.7); }
 .sortby { display: flex; gap: 6px; align-items: center; margin-bottom: 10px; font-size: 13px; font-weight: 700; color: var(--ink-2); }
 .need { display: grid; grid-template-columns: 22px 1fr auto; gap: 8px; align-items: center; margin: 5px 0; font-weight: 700; }
 
@@ -306,7 +319,7 @@ details.table th, details.table td { text-align: right; padding: 2px 6px; border
 details.table th { color: var(--ink-2); position: sticky; top: 0; background: var(--paper); }
 
 /* the Tiiny's card */
-.r-decision { --c: var(--s1); } .r-chat { --c: var(--s2); } .r-embedding { --c: var(--s3); } .r-voice { --c: var(--s4); } .r-other { --c: var(--other); }
+.r-decision { --c: var(--s1); } .r-chat { --c: var(--s2); } .r-embedding { --c: var(--s3); } .r-voice { --c: var(--s4); } .r-picture { --c: var(--s4); } .r-other { --c: var(--other); }
 .swatch { display: inline-block; flex: none; width: 12px; height: 12px; border-radius: 3px; background: var(--c); vertical-align: -1px; }
 .r-other .swatch, .swatch.r-other, .npu .r-other { background-image: repeating-linear-gradient(45deg, transparent 0 3px, rgba(255,255,255,.45) 3px 5px); }
 .npu { display: flex; gap: 2px; height: 26px; padding: 2px; border: 2px solid var(--edge); border-radius: 9px; background: var(--paper-3); }
@@ -516,3 +529,44 @@ select.pick { height: 30px; max-width: 100%; border: 2px solid var(--edge); bord
 .play-floor { margin-top: 7px; padding-top: 7px; border-top: 1.5px dashed var(--line); } .play-floor p { margin: 0 0 2px; }
 .play-say .seg { display: inline-flex; }
 .be-one { margin: 8px 16px 0; }
+
+/* The Sky tab: the deeds of whoever watches, and the mark on the Town button while a wish waits */
+.deeds { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 10px; padding: 2px 16px 8px; }
+.deed { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.deed small { font-size: 12px; line-height: 1.3; color: var(--ink-3); }
+.deed.off small { color: var(--warn); }
+.pane .deed-said { padding: 0 16px 4px; font-weight: 700; color: var(--ink-2); }
+.dock .btn[data-card="town"] { position: relative; }
+.dock .btn .wishmark { display: none; position: absolute; top: -7px; right: -7px; width: 18px; height: 18px; border-radius: 50%; place-items: center; background: var(--sun); color: var(--edge); border: 1.5px solid var(--edge); }
+.dock .btn.wished .wishmark { display: grid; animation: wishbeat 1.6s ease-in-out infinite; }
+@keyframes wishbeat { 50% { transform: scale(1.18); } }
+@media (max-width: 760px) { .deeds { grid-template-columns: 1fr; } }
+
+/* Offices: the mark each wears, as on the name tags in the picture */
+.house.office .what { width: 200px; }
+.house.work .what { width: auto; flex: 1; }
+.officemark { display: inline-block; width: 9px; height: 9px; transform: rotate(45deg); margin: 0 3px 1px 2px; border: 1px solid var(--edge); vertical-align: middle; }
+
+/* Ours (7.3): the town's paintings, its song, its stone */
+.gallery { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 4px 16px 10px; }
+button.painting { display: flex; flex-direction: column; gap: 4px; padding: 0; border: 0; background: none; cursor: zoom-in; text-align: left; font: inherit; color: inherit; }
+button.painting img { width: 100%; aspect-ratio: 3 / 2; object-fit: cover; border-radius: 8px; border: 2px solid var(--edge); background: var(--paper-3); }
+button.painting.small { width: min(220px, 100%); margin: 4px 0 2px; }
+.pane > .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 0 16px 8px; }
+.verse { padding: 2px 16px 8px; }
+.verse .lines, .item .quote.lines { white-space: pre-line; font-style: italic; margin: 0; }
+.stone { margin: 6px 16px 6px; padding: 12px 14px; border-radius: 14px 14px 4px 4px; background: linear-gradient(#b4ab9e, #91897e); color: #2a241d; text-align: center;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, .28), inset 0 -3px 0 rgba(0, 0, 0, .18); }
+.stone .carved { margin: 6px 0; font-family: Georgia, "Times New Roman", serif; letter-spacing: .03em; text-shadow: 0 1px 0 rgba(255, 255, 255, .35); }
+.painting-view { position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; background: rgba(20, 16, 12, .68); padding: 16px; }
+.painting-view figure { margin: 0; width: min(880px, 100%); max-height: 100%; overflow: auto; padding: 12px; }
+.painting-view img { display: block; width: 100%; height: auto; border-radius: 8px; }
+.painting-view figcaption { padding: 8px 2px 0; }
+.painting-view .words { font-style: italic; margin: 0 0 4px; }
+.painting-view .btn { margin-top: 6px; }
+
+/* While you were away (8.3): the headlines of the time nobody watched, and the tour of them */
+.away .away-acts { margin: 2px 0 10px; }
+.away .item .tiny .link { margin: 0; }
+.away h3 { margin: 16px 0 8px; }
+.away .tale b { font-weight: 800; }

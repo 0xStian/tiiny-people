@@ -19,7 +19,7 @@ print("loaded before:", [m.split("/")[-1] for m in before], "| loading:", pendin
 if busy or pending:
     sys.exit("the Tiiny is in use: not now")
 tmp = tempfile.mkdtemp()
-rules = host.rules_for({"bots": 10, "season": "autumn"})
+rules = host.rules_for({"classic": True, "bots": 10, "season": "autumn"})
 rec, state = record.Record.create(os.path.join(tmp, "probe.db"), 21, rules, "Workshops")
 cx, cy = state["center"]
 at = {"store": (4, 0), "workshop": (-4, 1), "weaver": (0, 4), "kiln": (3, -4), "smithy": (-3, -4), "well": (6, 3), "shelter": (-6, -2), "meeting_place": (0, -5)}

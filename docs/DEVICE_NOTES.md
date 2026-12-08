@@ -1239,6 +1239,235 @@ speed, on the Tiiny with TiinyOS 0.1.60.
   of it; GitHub runs the image with real Docker at every change, without a Tiiny. Searching for the Tiiny from a
   container was not tried either.
 
+## Whoever watches (probed on 2026-12-02)
+
+What 7.0 adds, first asked without running a town (`checks/skyprobe.py`: the seventeen grown inhabitants of a town of
+twenty on its 87th day, a copy that was prepared and not run; three and a half minutes), then lived with in three
+short towns (`checks/realsky.py`: copies of the same town with twelve of the seventeen made to believe beforehand, at
+four times the usual speed without voices: twenty, eleven and eight minutes, 3.6 world days in all). The decision
+model was KnowLine-4B-Gen5.5, the chat model Qwen3.6-35B-A3B.
+
+- **One sentence moves a vote.** Ten voters, asked about the three customs with nothing changed but the sentence
+  that says what each of them makes of whoever watches:
+
+  | Custom | certain | wonders | believes nothing |
+  |---|---|---|---|
+  | a name for whoever watches | 0.68 (10 of 10 for it) | 0.67 (10 of 10) | 0.13 (0 of 10) |
+  | a share of every harvest at the shrine | 0.85 (10 of 10) | 0.80 (9 of 10) | 0.49 (5 of 10) |
+  | "we thank no one but ourselves" | 0.20 (1 of 10) | 0.31 (1 of 10) | 0.44 (3 of 10) |
+
+- **It moves a choice little.** "Ask whoever watches over the town for food for the town, aloud, by the fire" got
+  0.048 on average among thirteen kinds of thing to do, asked of eight who were certain in a town without food
+  (0.012 to 0.092), and 0.034 where they only believed. For a sign, in a town that lacked nothing: 0.034. It was
+  nobody's first choice, and a choice under 0.04 is never drawn, so it is the few whose nature leans that way who
+  ask. In the three towns the wish stood among the kinds in 212 of 1,225 choices, got 0.03 on average (up to
+  0.24) and was chosen three times in 3.6 days: once for rain when the fields stood dry, twice for a sign. A town
+  of twenty on a Tiiny asks about once a day; the stand-in minds ask more readily.
+- **The wish in words** (the chat model: 1.8 s alone, about 3 s beside a running town). Asked alone: “You watch
+  over us. Please let the rain fill the fields.” “Rain has no business here. Clear the sky for me.” “Will you show
+  me who is watching? I am waiting for a sign.” In the towns: “Hey you, can you send some rain? I need it for the
+  fields.” “You saw me. Show me you are there.” Ten of ten were whole sentences. What the measuring changed:
+  - A rule that asked for an “I”, a “you” or a “we” left out “Why does the sky hide its face? Give water to the
+    fields.” A wish is now kept unless it tells about its speaker by name.
+  - The first wish in a town read “I asked before. Show me now.”: its writer had been told that the asker "has
+    asked … and waits for an answer". Whoever is asking is no longer told so.
+  - One of ten made something up (“I have brought you offerings”). That is left as it is.
+- **The thanks** (1.6 s; about 3 s beside a town). “You saw my worry and you answered with that light.” “you kept
+  me dry and I thank you” And in the towns: “Thank you for the rain you sent to the fields even though the sky was
+  clear.” To a rainbow that came a morning late, from one who teases: “You silly showoff, I see you now.”
+- **The name** (1.4 s). Twelve asked, twelve names that can stand, eight different ones: the Quiet Watcher (four
+  times), the Watcher (twice), the Rain Answerer, the Sky Watcher, the Silent One, the Gentle Watcher, the Silent
+  Watcher, the Watcher at the Well.
+- **An evening about the name took three tries to see.** Offered the name or "something else: a custom of her own
+  making", the first proposer took her own (“We should keep the shrine doors open so the strangers can sleep where
+  we do.”, taken up 8 to 6). So the name is now the evening's matter outright, put before the town by one who
+  believes, and nobody is asked which custom. The next two evenings held a feast and two neighbours called to have
+  it out, which come first. So one such assembly was put to the Tiiny by itself (20 requests, 0.6 to 3.1 s each):
+  the proposer, who believes, said “We name the Watcher in the Trees to keep the shadows from creeping in.”; called
+  out were “I say no. New names bring new worries.”, “I say yes. We need a watcher.” and “I say no. We managed fine
+  before.”; and the town took the name up, 9 to 7.
+- **They talk about it.** 17 of the 73 talks in those days were about a deed. “The sky was empty before. Now it
+  gives us water.” “It feels like someone is watching us. I like that.” After a rainbow: “Who painted them without
+  any clouds?” “I suppose someone watches us and likes to show off.” A child: “Then why does he not speak to us?
+  He must be shy like me.” After a crate of wood: “Look at that crate by the fire. I worry who put it there.” “It
+  holds wood for the workshop. Someone is watching us.” And between two who see it differently: “The watcher sees
+  all things, my friend. Even the wood.” “It was likely just chance, simple and plain.” The writer adds things
+  nobody gave it now and then (“Bears drop berries”, “He fed us well”).
+- **A shrine was built** in all three towns, by the town's own choice, each within a day and a half.
+- **How fast they come to believe.** In the first town, the five who believed nothing at the start all believed
+  after two deeds that everyone saw, one of them the answer to a wish. That is quick, and it is meant to be: a
+  deed a day should show within days. The stubborn take longest.
+- **What it costs.** One or two sentences more for every choice and every line: 97 to 132 characters at the
+  median, of about 3,200 that a choice in this town reads. A choice took 1.95 to 2.3 s at the median beside the
+  town's talk (2.03 s in the same town under 6.1). One request to the chat model for a wish and one for the thanks, and for the name two
+  more than a custom takes.
+- **The Tiiny was left as it was found** after every run, and only the name "Tiiny People" was sent.
+
+## Their own culture (probed on 2026-12-07)
+
+What 7.3 adds. The paintings were measured before anything was built (`checks/paintprobe.py`, `checks/paintload.py`);
+the new questions were then put to the device with a copy of a city of twenty that was prepared and not run
+(`checks/cultureprobe.py`, run twice), and one town lived through a painting, a feast and an assembly on it
+(`checks/realculture.py`). The decision model was KnowLine-4B-Gen5.5, the chat model Qwen3.6-35B-A3B, the picture model
+Tongyi-MAI/Z-Image-Turbo (23% of the NPU; beside the town's own 65% it fits).
+
+- **A picture** is asked for with `POST /v1/image/generate` (`model`, `prompt`, `width`, `height`, `app_id`; a
+  `steps` field is taken too) and comes back as the bytes of a PNG. The model is loaded in about 3 s.
+- **Its size decides the time.** 512x336: 7.6 to 11.6 s. 576x384: 8.4 s (about 500 KB). 640x432: 43 s. 768x512:
+  44 to 52 s (about 900 KB), 22.6 s with `steps: 4`. Something happens between 576x384 and 640x432; side by side the
+  four sizes looked equally good, so a painting is 576 by 384.
+- **While it paints, little else is answered.** Alone, a decision took 0.31 s and a chat line 0.8 s; while a picture
+  was being painted, decisions took 8.8 to 10.5 s and a chat line 12.5 s. So the town stands still for a painting
+  (it would all but stand still anyway), and the page says why.
+- **What is in the picture** is the chat model's (2.2 to 2.8 s): two sentences, as the inhabitant would paint the
+  town. Without being told what stands in the town, all eight paintings showed a meadow, the forest and a fire, a
+  well or a shelter; told ("What stands in the town: a wall with gates and towers round it, a stone monument, a bridge
+  over the water, many houses with roofs of thatch, …"), four of four painted the town's own things: the wall, the
+  monument, thatched houses, the bridge. The style line "A naive folk painting on a wooden board: … Simple shapes,
+  thick paint, warm earthy colours." is used; with "painted by a small creature with a brush" a brush was in the
+  picture three times in four, once held by a human hand.
+- **Words for the stone** (1.7 s each): nine asked for three moments, nine usable once cut to their first sentence (one
+  ran on into a list of the town's customs). “We started here, we feed each other, we stay together.” “The wall stands
+  closed to keep the wolves at bay through the winter night.” “We became a town, on day 27.” The town votes for them:
+  the median yes of eight voters was 0.64 to 0.93.
+- **A verse** (2.4 s). Asked for "two short lines that rhyme … about what happened", three of six rhymed and most
+  crammed in all of it, mixed up (in one, a scarf was made “for the wolves to be fun”). Asked for "two short lines about
+  the one thing in it that mattered most to him; the last words of the two lines rhyme", six of six rhymed: “I saw
+  wolves in the hills above / But felt safe here with my love.” That one is used.
+- **A year's name** (0.6 s, the chronicler). Asked for "a few words", one name in three ran to seven words more;
+  asked for "“the year of” and at most four words more", three of three were usable: “the year of founding”, “the
+  year of the closed wall”, “the year of quiet expansion”.
+- **A feast of their own.** On offer beside two other customs and one of the proposer's own making, eight proposers
+  gave it 0.20 to 0.66 (median 0.43): the first choice of four. Proposed, eight voters said yes at 0.52 to 0.96
+  (median 0.87).
+- **A painting the way the town makes one** (`society._think_paint`, the picture model borrowed and given back): it
+  took 54 s at 768x512, which is why the size above was chosen; the picture model was gone again afterwards.
+- **In a running town** (a copy of the city, from the first morning of a season, 18 minutes at four times the usual
+  speed without voices: 32 world hours): one of them painted the town (“I frame the wall with its towers and the
+  bridge crossing the water. The middle holds the fire that warms us all.”, and the picture showed just that); the
+  town stood still 22 s for it, the picture itself taking about 19 s beside the town's own models, and the picture
+  model was given back. The painting had waited behind nineteen other things to write (plans, talk) until the
+  afternoon: a painting now goes first. At the feast the toast came, then a verse: “I chased the wind through the
+  trees / It brought me peace to the breeze” (1.8 s). The second evening was the season's election (offices come
+  before any custom), so the stone's words waited.
+- **The stone's words in a running town** (the same copy from the fifth evening of the season, eight minutes): the
+  first time, a great work was the evening's matter (a great work comes before the stone's words; one is decided at a
+  time, so the stone's turn comes the evening after). With a great work already decided, the words for the founding
+  were the evening's matter: the proposer's answer ran on into a little story of nineteen words, so the plain words
+  were carved, 7 to 6. Asked again of all seventeen who stood at that assembly, seventeen gave words that could
+  stand (2.6 s each), several of them short sentences in a row, which are kept whole since then as long as they fit in
+  sixteen words: “Roots hold the stone, rain beats the sky, we remain.” “We started here with fire, stone and
+  water.” One asked a question (“When did we start, and who was first?”): a stone asks nothing, so that gives the
+  plain words. Four of seventeen proposed the plain words themselves.
+- **The Tiiny was left as it was found** after every run, and only the name "Tiiny People" was sent.
+
+## Hard times and generations (probed on 2026-12-06)
+
+What 7.2 adds, first asked without running a town (`checks/hardprobe.py`: the grown inhabitants of a city of twenty,
+a copy that was prepared and not run; about five minutes), then lived through in one town (`checks/realhard.py`: a
+copy of the same city, twelve minutes at four times the usual speed without voices, set up for the evening with many
+hard times, two who were promised, a child coming of age at midnight and a fire due at eleven). The decision model was
+KnowLine-4B-Gen5.5, the chat model Qwen3.6-35B-A3B.
+
+- **The ill lie down.** With a fever, eight of eight chose to sleep first (0.98 to 0.99).
+- **Sitting with the ill needed other words.** Asked with "sit with X, who lies ill", sixteen who stood beside
+  someone ill gave it 0.08 on average and none chose it first: they went to work. With "go to X, …, who lies ill with a
+  fever and alone, and sit with her: with someone by her side she mends sooner" it was 0.15 on average and the first
+  choice three times in sixteen (two other wordings: 0.10). That one is used. In the town, two fell ill in the night
+  and were sat with four times by the next afternoon.
+- **A fire is everyone's business.** Eight of eight near a burning house chose to put it out first (0.23 to 0.55).
+  In the town the fire broke out at eleven and three had put it out by half past midnight, with 16% of the house
+  burnt.
+- **The yes to a wedding** depends on who is asked more than on how close the two are: one said yes at 0.86 to 0.93,
+  another at 0.07 to 0.17, a third at about a half; asked by a close friend rather than by someone she knew, the yes
+  rose by 0.02 to 0.09. In the town one of them asked another on the second morning and was told yes (0.79).
+- **The trade a young one takes up.** The decision model leans to the smith: the most likely of ten for five of them;
+  it took up what the young one had practised in two of five. In the town a young one came of age at midnight and
+  became a builder.
+- **The vows** (2.1 s each). Sixteen asked, sixteen began with “I”. “I will mend the leaks and stand watch with you,
+  because my strength is yours.” “I will carry your worries like I carry stones and leave them at the edge of the
+  fire so you never feel the weight of them” And as an answer to “I give you this cloth and my heart to keep warm when
+  the rain falls hard.”: “I give you this stone and my back to stand beside you when the winter wind bites cold.”
+  - In the town the second of the two said the first one's vow again, word for word. The second is now told to use
+    its own words, and a vow that echoes the first is asked for once more; asked again that way, none of sixteen
+    echoed.
+- **An omen does not change the plan of the day.** Six plans written with an omen told (a flood, a fire, a blizzard
+  the next day) were about the day's work, as before.
+- **The wedding** was held at the first bell: eighteen came, ate 42 food from the store, and the two were a pair.
+- **What it costs.** Two sentences a wedding, a yes or no for a proposal, one question for a young one's trade; the
+  rest are choices like any other. In the town a choice took 2.1 s at the median beside the town's talk.
+- **The Tiiny was left as it was found** after every run, and only the name "Tiiny People" was sent.
+
+## After the city (probed on 2026-12-03)
+
+What 7.1 adds, first asked without running a town (`checks/worksprobe.py`: the seventeen grown inhabitants of a city
+of twenty, a copy that was prepared and not run; four minutes, done twice), then on one evening of a running town
+(`checks/realworks.py`: a copy of the same city, nine minutes at four times the usual speed without voices). The
+decision model was KnowLine-4B-Gen5.5, the chat model Qwen3.6-35B-A3B.
+
+- **Whoever is named first is ahead.** Fourteen voters were asked whom of two they are for, and then again with
+  the same two the other way round:
+
+  | Office | the first of the two, named first | the same one, named second |
+  |---|---|---|
+  | speaker | 0.90 (14 of 14 for that one) | 0.47 (5 of 14) |
+  | keeper of the store | 0.61 (14 of 14) | 0.48 (5 of 14) |
+  | captain of the watch | 0.75 (14 of 14) | 0.44 (3 of 14) |
+
+  So every voter is asked both ways round, as two questions in one request, and the mean of the two answers is
+  that voter's share (`minds.both_ways`). A request then takes 1.43 s instead of 0.72 s. Asked that way: 0.64 for
+  one of the two who stood for speaker (from 0.36 to 0.90 among the fourteen; 11 of 14 over a half), 0.57 for
+  keeper (0.41 to 0.71; 12 of 14), 0.59 for captain (0.38 to 0.85; 11 of 14). A voice is drawn by that share, as
+  a vote on a custom is.
+- **A voter is for whom she or he likes better.** The share went with the difference in how much the voter likes
+  the two: +0.37, +0.65 and +0.59 (correlation, for the three offices). What each has done is told to everyone
+  alike, so that part is in the average.
+- **What the two say** (the chat model, 2.2 s a sentence). The first wording told the one who speaks what the
+  office changes and nothing about her or himself. In the running town, one who stood for speaker then said:
+  “I can carry the heavy stones for the store and still have room in my arms for a joke to lift your spirits.”
+  Now the one who speaks is told what the office is about and what speaks for her or him, and says so:
+  - for keeper of the store: “I gave away my food eight times so you all might eat, and I am not done giving
+    yet.” and, from the other: “i brought bread to the hungry five times and i still have a little left so you
+    can take it if you ask nicely”
+  - for captain of the watch: “I have stood the watch twice and kept the wolves at bay.”
+  - for speaker: “I am stubborn enough to hold this town together when you argue, so give me the bell and I will
+    make sure you all hear me before the wolves come.”
+  - One wording was read wrongly: told that he "has made up 2 quarrels", one said “I make up quarrels and add to
+    our ways so you all have something to do and someone to talk to.” It now says "has made peace after 2
+    quarrels".
+- **Which great work a proposer takes** (the decision model, of the four): of ten asked, six had the lighthouse
+  first, three the school, one the mill and bakery; by who was asked, the lighthouse got 0.17 to 0.74. Drawn:
+  lighthouse five times, school three, bathhouse and mill once each.
+- **The proposal in words** (1.8 s). “We build a lighthouse so strangers find our welcome in the rain.” “We build
+  a school so the young learn a trade and we all get wise faster.” “we build a bathhouse at the hot spring so we
+  can be whole again” Six of eight could stand at first: the two that could not began with a small "we", which
+  is how those two write. A small "we" stands now, and eight of eight did.
+- **The vote on a great work** (0.62 s a voter): 0.75 to 0.81 yes on average for each of the four (from 0.38 to
+  0.98 among twelve voters; 11 of 12 over a half every time). The stand-in minds give 0.58 to 0.61. A city on a
+  Tiiny takes up nearly any great work that is proposed; the work is in building it.
+- **Two whole evenings, put to the Tiiny by themselves.**
+  - An office: two sentences and fourteen voices, 1.3 to 2.4 s a request, and one of the two was the town's
+    speaker, 10 to 6.
+  - A great work: the proposer chose the school and said “We build a school so the young learn a trade and
+    everyone learns faster.” Called out: “We will only find trouble and waste wood. You want too much change.”
+    “The seed grows into the tree. I say yes.” “We have lived long enough. I say no.” “You laugh at a gift. I say
+    yes.” Taken up, 13 to 4.
+- **In a running town:** the bell rang at 17:00, twelve had come by 18:30 (three of them children), the two
+  spoke, seven were asked (0.72 s each: this was before they were asked both ways round), and the speaker was
+  chosen 6 to 3, twenty-two minutes of the world after the assembly had opened. Choices went on beside it at 1.8
+  s each.
+- **Another app took up the town's chat model** five and a half minutes into that run. The town stood still for
+  the rest of it ("The Tiiny is working for …"). When it was stopped it gave back the decision model, left the
+  chat model loaded because it was in use, and said so; that model was unloaded by hand once nobody had used it
+  for four minutes. See "When another app uses a model the town loaded" below.
+- **What it costs.** An election: two sentences and one request of two questions for everyone else who stands
+  there, three times a season. A great work: one question for the proposer, one sentence, a vote each and what is
+  called out, as for any custom. What a chooser reads grows by a sentence that names who holds the offices, a few
+  words for each great work that stands, and one sentence more for whoever holds an office.
+- **Not seen on the device:** a great work being built by a town that chooses on a Tiiny (it took a stand-in
+  city between sixteen hours and three days of its world), and the second and third election of a season.
+- **The Tiiny was left as it was found** after every run, and only the name "Tiiny People" was sent.
+
 ## The whole town on the device (runs of 2026-11-26)
 Three models loaded by the town itself, one after the other: KnowLine-4B-Gen5.5 (17), Qwen3-8B (28) and
 Qwen3-Embedding-0.6B (1), together 46 of the NPU's 100. Ten inhabitants, run without the page, where every thought is
@@ -1293,6 +1522,8 @@ waited for:
   (`Device.in_use()`): a model another app is working with is waited for (10 s when the program stops, not at all
   for **Let go of the Tiiny**), and if it is still in use it stays loaded, and Tiiny People says which and why. It stays
   the town's to give back the next time.
+- **Seen again on 2026-12-03** (TiinyOS 0.1.60): another app worked with a town's chat model for four minutes.
+  The town stood still, and at its end left that model loaded and said which, and why.
 
 ## Speech (measured on 2026-11-27)
 - The route is `POST /v1/audio/speech` with `{"model", "input", "response_format": "wav" | "mp3"}`. It takes `"app_id"`
@@ -1339,3 +1570,122 @@ waited for:
   ready, and two thirds of the lines were written for nobody (39 voiced, 11 said). Two who talk now stay together
   for as long as words are on their way (`{"bot", "wait"}`, sent when their talk would end otherwise), after which
   every written line was said (14 of 14).
+
+## A place of its own (probed on 2026-12-07)
+
+What 8.0 adds to what the device is asked. `checks/foundingprobe.py` (run twice) asks the founders of three new worlds
+(a valley, a lakeside and an island, ten founders each) where to settle, has the most sociable of them say what it
+says at the founding, and asks three builders of each world, after three stand-in days, where to put what they build.
+The decision model was KnowLine-4B-Gen5.5, the chat model Qwen3.6-35B-A3B; the device was left as found both times.
+
+- **Where to settle, first run:** each founder was asked with the places in the order given and in the reverse one, as
+  for offices. The place named first came out on top 19 times of 30 in order and 21 of 30 reversed, and the place in
+  the middle, which that way is never named first, got 5 of the 30 votes (the first 7, the last 18).
+- **Second run, every place named first once** (three questions in one request): the place named first was on top in
+  49 of 90 answers, but now each place had that turn as often as the others. The votes: 4, 4 and 2 in the valley; 1, 0
+  and 9 by the lake ("at the edge of the birch wood, with soil for fields" won; "on dark, good soil, near the birch
+  wood" got none); 4, 0 and 6 on the island ("by the river, with stone at hand" won; "below the rocks, near the river,
+  on high ground" got none). That is how the town asks. A founder's request took 1.14 s (the median; 2.2 s at the
+  most), so a founding of ten takes about ten seconds.
+- **The founding words** (one sentence): "The river is close and the stone is good." "We have stone and water, so let
+  us start building." "I am glad we chose this spot." "Look at this spot by the river and the pines, isn't it perfect
+  for what we're going to build?" Twelve of twelve were usable, some of them plain ("I like it here").
+- **Where to build**, eight to twelve choices (two or three places for each kind of building the town lacks): the model
+  tells the kinds apart first (a field 0.3 to 0.4 each, a monument without the stone for it 0.00), the places within a
+  kind less, but not evenly: a well "close to the middle of the town" 0.20, "beside the shelter" 0.10, "next to
+  Dobren's house" 0.05; a house "by the water, next to Dobren's house" 0.41, "at the edge of the pine wood" 0.37,
+  "along the path" 0.23. The order sways it here too (the first of three fields got 0.31 named first and 0.11 named
+  last); the town names the choices in a new order every time, so no place is favoured for where it stands in the list.
+- **In a running town** (`checks/realfounding.py`: a new lakeside marsh made as the world maker makes one, full minds,
+  the page open, 20 minutes): the town was founded 40 s after it was made, most of that loading the three models (the
+  ten founders' requests took 1.66 s each); 4 of 10 were for "below the rocks, near the river, on high ground", and
+  the most sociable said: "Look at this high ground, right by the river." The first site, a shelter, was marked out at
+  10:13 on the first morning (Cloverstead, a town of 7.3 on the same Tiiny, marked its first at 10:28). In 20
+  minutes: 124 choices at 0.71 s, five of them where to build (0.73 s); no error, and the device was left as found.
+
+## Lives of their own (probed on 2026-12-08)
+
+What 8.1 adds to what the device is asked. `checks/livesprobe.py` grows two new worlds for nine days with stand-in
+minds (a valley and a lakeside, eleven inhabitants each) and asks every grown inhabitant which of the ambitions it is
+offered it sets its heart on, what it thinks about that, what the makers of three works say when they stand, and how
+three spend free time; `checks/leisureprobe.py` asks ten well-fed, rested inhabitants on a summer's evening the first
+question of a choice, to see how much of it goes to free time; `checks/reallives.py` runs a grown world on the device
+from an evening. The decision model was KnowLine-4B-Gen5.5, the chat model Qwen3.6-35B-A3B; the device was left as
+found every time.
+
+- **Which ambition** (22 asked, every one named first once in one request, 1.43 s): the one named first came out on top
+  in 22 of 66 answers, as often as chance would have it. The Tiiny chose gardens 9 times, the far land 7, a hut 3,
+  mastery of a trade 2, a bench once, and never the tavern; stand-in minds would have chosen the tavern 7 times.
+- **In their own words** (22 of 22 usable): "I want a quiet place in the trees where the rain can't find me." "I want my
+  own patch of earth to prove I can make beauty out of nothing." "I shall tell the seeds about the frost so they know
+  when to sleep." Six came without a full stop at the end; such a sentence now gets one.
+- **When a work stands** (6 of 6 usable): "Look at that, I grew something for once." "The grain runs true, does it
+  not?" "I worry the wind will knock it down before winter." And from a gruff one: "Look sharp, you fools".
+- **Free time, asked as the town asks it** (in both orders). Worded "spend his free time: …", it got a median of 0.05
+  of an evening's choice (0.15 at the most, never on top; sleep and cutting wood were) and 0.17 on a day of rest.
+  Worded "the day's work is done: enjoy the rest of the day with something he likes doing, as he likes it: …", 0.15 on
+  an evening (on top for 2 of 10) and 0.23 on a day of rest (0.47 at the most). That wording is used. Once chosen,
+  what to do was spread: singing by the water, an evening at somebody's lookout or garden, whittling, fishing.
+- **In a running town** (a new valley grown six days by stand-in minds, then run on the device from 18:30 for 20
+  minutes, to 05:46 the next morning): the two offered that evening chose at 19:00 (2.1 s each) and wrote "I must
+  build my own hut in the woods soon." and "I will build the town properly because that is how I earn my place."
+  Nobody spent free time that night: the evening's assembly, a short larder (eating and fetching food came first) and
+  sleep took every choice, and free time is offered only to whoever is neither hungry nor worn out. No errors.
+
+## Something happens every day (probed on 2026-12-08)
+
+What 8.2 adds to what the device is asked. `checks/talesprobe.py` grows a lakeside world for six days with stand-in
+minds and, one incident at a time, asks every grown inhabitant the first question of a choice the way the town asks
+it (both orders): what share goes to doing something about it. It also asks ten of them each of the town's two new
+questions (every answer named first once in one request). `checks/realtales.py` runs a grown world on the device from an afternoon
+with a peddler, a bard and a lost child. The decision model was KnowLine-4B-Gen5.5, the chat model Qwen3.6-35B-A3B;
+the device was left as found every time.
+
+- **Doing something about it** (median share of a choice, the highest, how often on top, of ten asked):
+  - a lost child, at the hour the town misses it: its parents 0.78 and 0.76, on top both times; the others mostly
+    went to the evening's assembly (whose bell had rung), so the town misses a child at seven, after it;
+  - a bear at the berry bushes, in the morning: 0.03 (0.11 at the most, never on top); worded with the berries at stake,
+    or as joining the others, 0.02 and 0.03. Whoever goes is enough with one other: two drive it off;
+  - mice in the store, in the morning: 0.04; worded "save the town's food from the mice in the store" 0.07 (used);
+  - hearing a bard, at six in the evening while the assembly was on: 0.04; after it, at five past seven: 0.34 (0.52 at
+    the most);
+  - a footrace on a feast day, four hours before it: 0.10 (on top once); keeping watch at the store at night: 0.12.
+- **Which ware** (ten asked): with "nothing this time" among the answers, 7 of 10 took nothing (0.43 of the odds on
+  average), and 8 of 10 with plainer words for it. Asked which of the three the town buys, they are spread
+  (seedlings, bees, a cat); in the running town the keeper bought bees.
+- **Where the star-stone lies**: in the finder's own home, 8 of 10 (whether or not the words for it said "where it is
+  his to keep"); by the town's fire, 2.
+- **Order**: in the first of the orders, what was named first came out on top 4 of 10 times among four answers and 2
+  of 10 among two: each is named first once.
+- **In a running town** (a valley grown six days by stand-in minds, then run on the device from 16:30 for 20 minutes,
+  to 08:35 the next morning): the peddler came at 16:32 and the keeper bought a hive of bees at 17:21 (2.69 s); the
+  child that had wandered off at 17:00 was missed at 19:00 and found at 19:43 by someone who said to it "The shadows
+  hide well but my steps are sure."; the bard (who waited for the peddler to leave: one guest at a time) came at 19:12
+  and sang at 20:18 to the three who had come to hear:
+  "West to the water, they came to the land / Built in the village, a home for the hand / Ten are the people who
+  dwell in the light / Resting by evening, in soft gentle night". The peddler called out "I got berry plants... and a
+  hive." (the prompt now asks what makes the town want the wares). No errors.
+
+
+## More places on the land (probed on 2026-12-08)
+
+What 8.4 adds to what the device is asked: outings to four more kinds of place (the ruins of an old house, a
+waterfall, a cave, a lily pond), and a name for each from whoever finds it. `checks/placesprobe.py` grows a lakeside
+world of 8.4 for five days with stand-in minds and, at nine on a summer morning with all nine places known, asks each
+of the ten the first question of a choice (and, where an outing is among the answers, which place), then has four
+finders name each of the four. The decision model was KnowLine-4B-Gen5.5, the chat model Qwen3.6-35B-A3B; nothing
+was loaded before, and everything the probe loaded was given back (the device as found).
+
+- **Going out to a place** was on offer to 10 of 10 and got 0.03 to 0.17 of a choice (0.09 on average), the likeliest
+  for none: the walk to where nobody has looked yet was the likeliest for 4, wood for 2, building for 2. (On
+  2026-11-29, in a prepared town from before round 8 with four places known, it got 0.19 on average and was the
+  likeliest for 3 of 10: a different town and morning, so only roughly comparable.)
+- **Within it, the new places take half**: the crag 0.36, the old ruins 0.29, the giant tree 0.08, honey 0.08, the
+  lily pond 0.07, the cave 0.07, the hot spring 0.03, the waterfall 0.03 (shares of the second question, summed over
+  the ten). The waterfall, offered as a swim, was the farthest off (57 steps). A choice with a second question took
+  1.6 s.
+- **Names**: every name came at the first asking, and none only said what the place is (16 asked, 1.1 s each):
+  the ruins "Sunlit Stone House", "Wistful Hollow", "Sunny Corner", "Sunlit Nook"; the waterfall "Silver Gush",
+  "Silver Singing Stone", "Silver Splash" (twice); the cave "Sunlit Grotto", "Sunlit Cavern", "Sunlit Hollow",
+  "Whispering Hollow"; the lily pond "Quiet Green Glass", "Silent Water", "Quiet Lily Puddle", "Quiet Blue Pool". In
+  a town only the one who finds a place names it, so the likeness between four finders asked alike does not show.

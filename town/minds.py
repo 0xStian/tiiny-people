@@ -19,7 +19,7 @@ import threading
 import time
 
 from . import bots as botlib
-from . import engine
+from . import engine, places
 from .tiiny import Unavailable
 
 
@@ -28,8 +28,24 @@ def weigh(state, rules, bot, opt) -> float:
     model's own odds are compared with."""
     kind, _, arg = opt["id"].partition(":")
     tr = bot["traits"]
+    night = engine.clock(state, rules)["night"]
+    if kind == "build" and engine.lives.own_work(rules, arg.partition("@")[0]):      # (lives of their own) beginning what it has set its heart on
+        if bot.get("ill") or bot["hunger"] >= 65:
+            return 0.0
+        return max(0.0, 34 + 14 * tr["hardworking"] - (30 if night else 0) + 24 * sum(w * (tr.get(t, 0.5) - 0.5) for t, w in sorted((opt.get("lean") or {}).items())))
+    if kind == "build" and "@" in arg:     # a place chosen with it (a world of 8.0): the kind is weighed as ever, the place by the builder's nature
+        arg = arg.partition("@")[0]
+        return max(0.0, weigh(state, rules, bot, dict(opt, id=f"build:{arg}")) + 24 * sum(w * (bot["traits"].get(t, 0.5) - 0.5) for t, w in sorted((opt.get("lean") or {}).items()))) \
+            if weigh(state, rules, bot, dict(opt, id=f"build:{arg}")) > 0 else 0.0
+    tr = bot["traits"]
     food = bot["pack"].get("food", 0)
     night = engine.clock(state, rules)["night"]
+    if bot.get("ill"):                     # a fever: it lies down, and gets up to eat
+        return {"rest": 200, "eat": bot["hunger"] * 4 if bot["hunger"] > 45 else 0, "take": bot["hunger"] * 3.5 if food == 0 and bot["hunger"] >= 55 else 0, "idle": 1}.get(kind, 0)
+    if kind == "douse":                    # a house burns: whoever is not starving runs for water
+        return 0 if bot["hunger"] >= 88 else 170 + 60 * tr["hardworking"]
+    if kind in engine.tales.TASKS:         # (something happens every day) what it does about what is going on
+        return engine.tales.weigh(state, rules, bot, opt)
     sky = engine.weather(state, rules)
     rough = sky["sky"] == "storm" or (sky["cold"] and bool(bot["home"]))      # weather to be indoors in, for whoever has a door to close
     if rough and kind in ("gather", "help", "farm", "build", "explore", "talk", "idle", "wall", "pave", "improve", "move", "herd", "shear", "outing") and bot["hunger"] < 65:
@@ -53,6 +69,8 @@ def weigh(state, rules, bot, opt) -> float:
             return 58 + 12 * tr["hardworking"] - (30 if night else 0)
         if what in (rules.get("clothes") or {}):
             return (30 + 35 * tr["generous"] if rest else 40) + (28 if cold else 0) - (30 if night else 0)
+        if what == "remedy":       # at once when someone lies ill; else when little presses
+            return 78 + 20 * tr["generous"] if engine.the_ill(state) else 38 - (30 if night else 0)
         return 46 + 10 * tr["hardworking"] - (30 if night else 0)
     if kind == "gather":
         if arg == "food":
@@ -63,16 +81,30 @@ def weigh(state, rules, bot, opt) -> float:
         return (45 if waits else 30 if short else 8) + 14 * tr["hardworking"] - (25 if night else 0) - 3 * bot["pack"].get(arg, 0)
     if kind == "take":
         return bot["hunger"] * 0.9 if food == 0 else 0
+    if kind == "pick":             # (lives of their own) fruit from an orchard: as good as the store, a little better
+        return bot["hunger"] * 0.9 + 6 if food == 0 else 10 if bot["hunger"] > 30 else 0
+    if kind == "leisure":          # (lives of their own) something for free time, by its nature, the more so on a day of rest
+        lean = sum(w * (tr.get(t, 0.5) - 0.5) for t, w in sorted((opt.get("lean") or {}).items()))
+        whim = engine._noise(state["seed"], 8601 + sum(map(ord, opt["id"])) % 997, int(bot["id"][1:]) * 1009 + state["tick"] // 60)      # (what it feels like doing this hour)
+        return max(0.0, 26 + 40 * lean + 24 * whim - 18 * tr["hardworking"] + (16 if engine.no_work(state, rules) else 0) - (10 if night else 0))
     if kind == "store":
         return 20 + 5 * sum(bot["pack"].values()) + 20 * tr["generous"]
     if kind == "rest":
         return (100 - bot["energy"]) * (1.5 if night else 0.7) + (35 if night else 0) + (60 if rough else 0)
     if kind == "talk":
-        return (100 - bot["social"]) * (0.3 + 0.6 * tr["sociable"]) - (20 if night else 0)
+        mend = (bot.get("ambition") or {}).get("kind") == "mend" and (bot.get("ambition") or {}).get("for") == arg      # (lives of their own: seeking out the one it wants to make peace with)
+        return (100 - bot["social"]) * (0.3 + 0.6 * tr["sociable"]) + (30 if mend else 0) - (20 if night else 0)
     if kind == "give":
         return 15 + 45 * tr["generous"]
     if kind == "raise":
         return 55
+    if kind == "wed":              # to ask someone to share a roof: when the day's work is done, and not on an empty stomach
+        return 0 if night or bot["hunger"] >= 60 else 44 + 20 * tr["sociable"]
+    if kind == "teach":            # to show someone young how the work is done: the old most gladly
+        old = botlib.stage(bot, state["tick"], rules) == "elder"
+        return 0 if night or bot["hunger"] >= 65 else (48 if old else 24) + 25 * tr["generous"]
+    if kind == "tend":             # to sit with someone who is ill: the open-handed sooner, whoever's turn it is at once, and never hungry
+        return 0 if bot["hunger"] >= 65 else 46 + 50 * tr["generous"] + (60 if "turn tonight" in opt.get("text", "") else 0) + (35 if "remedy" in opt.get("brief", "") else 0) - (20 if night else 0)
     if kind == "help":             # (its own house a little before the town's works: nobody else will see to it)
         site = state["buildings"].get(arg) or {}
         return 40 + 35 * tr["hardworking"] - (30 if night else 0) + (12 if bot["id"] in (site.get("owners") or ()) else 0)
@@ -95,7 +127,8 @@ def weigh(state, rules, bot, opt) -> float:
         late = engine.clock(state, rules)["minute"] > 15 * 60
         return 0 if night or bot["hunger"] > 50 or bot["energy"] < 40 else 9 + 30 * tr["curious"] - (14 if late else 0)
     if kind == "explore":
-        return 6 + 22 * tr["curious"] - (20 if night else 0)
+        heart = 34 if (bot.get("ambition") or {}).get("kind") == "explore" else 0      # (lives of their own: whoever has set its heart on the far land goes)
+        return 6 + 22 * tr["curious"] + heart - (20 if night else 0)
     if kind == "outing":            # a place the town knows of: a bath for whoever is cold or worn, the tree for the quiet, the crag on a winter's afternoon, honey like other food
         place = ((state.get("marks") or {}).get(arg) or {}).get("kind")
         if night:
@@ -109,15 +142,21 @@ def weigh(state, rules, bot, opt) -> float:
         if place == "beetree":
             stock = sum(b.get("goods", {}).get("food", 0) for b in state["buildings"].values()) / max(1, len(state["bots"]))
             return max(0.0, 62 - 14 * food - 4 * stock) + bot["hunger"] * 0.3
+        if place in places.KINDS:  # (more places on the land: the ruins, the waterfall, the cave, the lily pond)
+            return places.weigh(state, rules, bot, place, tr)
         return 0
     if kind == "watch":            # (no pack is about yet, but one was seen coming: someone stands ready at the tower)
         return 60 + 80 * tr["careful"]
+    if kind == "wish":             # whoever believes asks, the sooner the more the town lacks what it asks for: by day, when it has eaten
+        return 0 if night or bot["hunger"] >= 65 else 14 + 30 * engine.belief(bot) + (30 if arg in ("food", "clear") else 12 if arg in ("rain", "wood", "stone") else 0)
     if kind == "idle":
         return 12
     if kind == "pave":             # when nothing presses: the town's ways, stone by stone
         return 22 + 16 * tr["hardworking"] - (30 if night else 0)
     if kind == "attend":           # when the bell rings most go; a loner less gladly, and whoever is hungry or worn out sees to that first
         what = (state.get("assembly") or {}).get("kind")
+        if what == "feast" and bot["id"] in (state["assembly"].get("wedding") or ()):      # its own wedding: nothing comes before that
+            return 400
         if what == "feast":        # (at a feast there is something to eat)
             return 0 if bot["energy"] <= 12 else 100 + 40 * tr["sociable"]
         if what == "funeral":
@@ -150,6 +189,9 @@ def _wanted(state, rules) -> dict:
             "smithy": 30 if not have.get("smithy") and have.get("kiln") else 0,
             # out on the land, once it is a town: where fish stand, in the forest, in the rock
             "jetty": 27 if not have.get("jetty") else 0, "lodge": 26 if not have.get("lodge") else 0, "quarry": 25 if not have.get("quarry") else 0,
+            "shrine": 29 if not have.get("shrine") else 0,
+            "healer": (44 if engine.the_ill(state) else 27) if not have.get("healer") else 0,       # (on offer only where there are fevers)
+            **{k: 48 for k in engine.BUILDABLE if (rules["buildings"].get(k) or {}).get("great") and not have.get(k)},      # a great work the town has decided on (on offer only then)                                         # (on offer only in a town most of which believes that someone watches)
             "monument": 12 if not have["monument"] and len(bots) >= 12 else 0, "pen": (24 if have.get("pen") else 31) if have.get("weaver") else 0,       # (another one is on offer only once every pen is full)
             # and outward: a bridge where the land has a place for one, a wall once it is a town
             "bridge": 30, "wall": 28}
@@ -165,6 +207,13 @@ def dog_named(state, rules) -> list:
     return out
 
 
+def of_age(state, rules) -> list:
+    """Whoever has come of age and has no trade yet: the ids, at the moment the choice is to be made (an hour into the
+    day; the world gives a trade by itself the morning after, should nobody choose)."""
+    due = state.get("of_age") if engine.kin(state, rules) and state["tick"] % rules["day"] == 60 else None
+    return [k for k in due or [] if k in state["bots"] and engine.trade_for(state, rules, state["bots"][k])]
+
+
 class Scripted:
     """Chooses by weigh() plus chance, with its own random numbers. Asks nobody and answers at once."""
 
@@ -173,15 +222,27 @@ class Scripted:
 
     def pending(self, state, rules) -> list:
         out = []
+        if state.get("arriving"):                     # the founders choose where to settle, each by its nature
+            votes = engine.settle_votes(state, rules)
+            return [{"settle": founding(votes, len(state["arriving"]["sites"])), "votes": votes}]
         meet = state.get("assembly")
         if meet and meet["open"] and meet.get("stranger") and state["tick"] - meet["open"] >= ADMIT_AFTER:      # a stranger asks to stay: those who stand there answer by who they are
             yes, no = engine.welcome(state, rules, [k for k in sorted(state["bots"]) if engine.attending(state, state["bots"][k])])
             out.append({"admit": meet["stranger"], "yes": yes, "no": no})
         out += dog_named(state, rules)
+        for bid in sorted(state.get("wants") or {}):       # (lives of their own) whoever was offered ambitions this evening sets its heart on one, by its nature
+            out.append({"bot": bid, "ambition": ambition_by_nature(state, rules, bid)})
+        for ask in list((state.get("tales") or {}).get("asks") or ()):      # (something happens every day) what is decided for the town: by the nature of whoever decides
+            if ask["bot"] in state["bots"]:
+                out.append({"tale": ask["id"], "pick": engine.tales.by_nature(state, rules, ask)})
+        out += [{"bot": bid, "trade": engine.trade_for(state, rules, state["bots"][bid])} for bid in of_age(state, rules)]      # whoever came of age this morning takes up what it has practised
+        year = engine.year_due(state, rules)
+        if year is not None:                         # a year has ended: where nobody writes, it is named after what the town remembers of it
+            out.append({"year": year, "name": engine.year_name(state, rules, year)})
         if meet and meet["open"] and meet.get("stranger"):
             pass
         elif meet and meet["open"] and state["tick"] - meet["open"] == ADMIT_AFTER:      # on some evenings one of them proposes a custom that counts, and the others answer by who they are
-            custom = engine.propose(state, rules)
+            custom = engine.elect(state, rules) or engine.propose(state, rules)      # (an office to fill comes first: one matter an evening)
             if custom:
                 out.append(custom)
         mine = engine.led(state)                     # whoever watches the town chooses for this one
@@ -199,6 +260,9 @@ class Scripted:
             if cmd["intent"].startswith("raise:"):
                 other = state["bots"][cmd["intent"].split(":")[1]]
                 cmd["consent"] = other["task"] is None or other["task"]["kind"] not in ("rest", "raise")
+            elif cmd["intent"].startswith("wed:"):      # asked to share a roof: whoever is fond of the asker says yes
+                other = state["bots"][cmd["intent"].split(":")[1]]
+                cmd["consent"] = other["bonds"].get(bid, {}).get("l", 0) >= rules["kin"]["wed"]["bond"] - 0.15 and not other.get("ill")
             out.append(cmd)
         return out
 
@@ -273,7 +337,7 @@ def town_facts(state, rules) -> str:
     else:
         parts.append("no store")
     parts.append(_count(done["field"], "field") if done.get("field") else "no field")
-    parts += [f"a {k.replace('_', ' ')}" for k in ("workshop", "weaver", "kiln", "smithy", "well", "meeting_place", "monument") if done.get(k)]
+    parts += [f"a {k.replace('_', ' ')}" for k in ("workshop", "weaver", "kiln", "smithy", "well", "meeting_place", "monument", "shrine") if done.get(k)]
     if done.get("house"):
         parts.append(_count(done["house"], "house") + " that " + ("belongs to its builder" if done["house"] == 1 else "belong to their builders"))
     if done.get("bridge"):
@@ -286,9 +350,18 @@ def town_facts(state, rules) -> str:
     if wall:
         stand = sum(1 for q in wall["parts"] if q["done"])
         parts.append("a closed wall round it, with gates and towers" if wall.get("closed") else f"a wall round it that is being built ({stand} of its {len(wall['parts'])} parts stand)")
+    for k in engine.works_done(state, rules):          # its great works, each with what it changes
+        parts.append(rules["laws"]["kinds"][k]["a"])
     text = f"The {engine.age_name(state, rules)} of {n} has {_list(parts)}."
     if sites:
         text += f" Being built: {_list(sites)}."
+    want = engine.wanted_work(state, rules)
+    if want:
+        text += f" The town has decided to build {rules['laws']['kinds'][want]['a']}: its place is not marked out yet."
+    held = [(kind["name"], engine.holder(state, rules, key)) for key, kind in ((engine.offices(state, rules) or {}).get("kinds") or {}).items()]
+    held = [f"its {name} is {b['name']}" for name, b in held if b]
+    if held:
+        text += " " + _list(held)[:1].upper() + _list(held)[1:] + "."
     return text
 
 
@@ -322,6 +395,8 @@ def owns(state, rules, bot) -> str:
         bits.append(f"{p['He']} is the town's {_list(trade)}.")
     if bot.get("pair") in state["bots"]:
         bits.append(f"{p['He']} and {state['bots'][bot['pair']]['name']} are a pair.")
+    if bot.get("trade") and engine.kin(state, rules):
+        bits.append(f"{p['He']} took up the trade of a {rules['skills']['trades'][bot['trade']]} when {p['he']} came of age.")
     dog = engine.dog_of(state, bot) if engine.since(rules, "dog", state["tick"]) else None
     if dog:                        # a dog that came with the trader and has taken to this one
         bits.append(f"{p['He']} has a dog" + (f", {dog['name']}," if dog.get("name") else "") + f" that follows {p['him']} everywhere.")
@@ -346,8 +421,10 @@ def body(bot) -> str:
         bits.append("is tired and longs for sleep")
     if bot["social"] <= 20:
         bits.append("feels lonely")
+    if bot.get("ill"):             # a fever comes before everything but hunger
+        bits.insert(1 if bot["hunger"] >= 85 else 0, f"has a fever and is weak with it: it passes with rest, best in a bed under a roof" + (", and someone has just sat with " + p["him"] if bot["ill"].get("sat_at") else ""))
     if bot["health"] < 50:
-        bits.append("is weak from having gone hungry too long")
+        bits.append("is very weak" if bot.get("ill") else "is weak from having gone hungry too long")
     feels = botlib.feeling(bot)
     if not bits:
         return f"{bot['name']} feels fine: fed, rested and not lonely." + (f" {p['He']} {feels}." if feels else "")
@@ -386,8 +463,14 @@ def customs_told(state, rules, full=False) -> str:
 
 def custom_told(e, who: str = "", mine: bool = False) -> str:
     """What became of a proposal at the assembly, as a clause without its full stop (`e`: the custom event). `who`:
-    the proposer's name; `mine`: as the proposer itself remembers it. A custom given up is told as that."""
+    the proposer's name; `mine`: as the proposer itself remembers it. A custom given up is told as that, and a great
+    work the town decided on as that."""
     text, kept = e.get("text", ""), e.get("kept")
+    if e.get("work"):
+        a = e.get("a") or "a great work"
+        if mine:
+            return f"The town decided to build {a}, as I proposed" if kept else f"I proposed that the town build {a}, and the town said no"
+        return f"The town decided to build {a}, as {who} proposed" if kept else f"{who} proposed that the town build {a}, and the town said no"
     if e.get("drop"):
         was = str(e.get("was", "")).rstrip(".!")
         if mine:
@@ -456,6 +539,13 @@ def situation(state, rules, bid, lately: str = "", full: bool = False, planning:
         lines.append(f"Lately {name} {lately}.")
     if bot["goal"]:
         lines.append(f"Until now {name} had this in mind: “{bot['goal']}” That was then." if planning else f"What {name} has in mind: {bot['goal']}")
+    amb = bot.get("ambition")
+    if amb and engine.lives.part(state, rules):      # (lives of their own) what it has set its heart on, for days: plans and choices follow it
+        share, where = engine.lives.progress(state, rules, bot)
+        lines.append(f"{name} has set {p['his']} heart on this: to {amb['text']}" + (f" ({where})" if where else "") + "."
+                     + (f" In {p['his']} own words: “{amb['words']}”" if amb.get("words") else ""))
+    for d in (bot.get("ambitions_done") or [])[-2:] if engine.lives.part(state, rules) and full else ():
+        lines.append(f"{name} did what {p['he']} once set {p['his']} heart on, on day {d['t'] // rules['day'] + 1}: to {d['text']}.")
     meet = state.get("assembly")
     if meet and bid not in meet.get("far", ()):       # the bell has rung: that is known to everyone who was near enough to hear it
         where = "at the meeting place" if meet["site"] else "in the middle of the town"
@@ -476,11 +566,21 @@ def situation(state, rules, bid, lately: str = "", full: bool = False, planning:
         lines.append(f"From the crag {names.get(seen, 'someone')} saw a pack of wolves in the hills today: they will come at nightfall. " +
                      ("Whoever keeps watch at a tower then turns them back." if towers else "Whoever is alone outdoors tonight is in danger."))
     for _, g in sorted((state.get("guests") or {}).items()):
-        if g["here"] and not g.get("leaving"):
+        if g["here"] and not g.get("leaving") and g["guest"] in ("trader", "stranger"):      # (the storyteller's guests are told of below)
             lines.append(f"A trader, {g['name']}, is in the town today and knows what goes on elsewhere." if g["guest"] == "trader" else
                          f"A stranger, {g['name']}, has come to the town and waits by the fire to ask at the assembly whether {botlib.pro(g)['he']} may stay.")
+    lines += engine.tales.told(state, rules, bot)      # (something happens every day: what is going on)
     if bot.get("vision"):          # a dream someone sent: it is with the dreamer for a day, and stands before whatever it plans
         lines.append(f"Last night {name} had a dream that is still with {p['him']}: “{bot['vision'][0]}”")
+    sky = sky_told(state, rules, bot)
+    if sky:                        # what was done to the town from outside it, and what this one makes of that
+        lines.append(sky)
+    hard = hard_words(state, rules, bid)
+    if hard:                       # a fever in the town, a calamity coming or upon it, a wedding to be held
+        lines.append(hard)
+    office = engine.office_of(state, rules, bid)
+    if office:                     # the town chose it for an office: it knows what that asks of it
+        lines.append(f"The town has chosen {name} as its {rules['offices']['kinds'][office]['name']} for this season.")
     if bot.get("came") is not None:
         lines.insert(3, f"{name} came to the town as a stranger on day {bot['came'] // rules['day'] + 1}, and was taken in." + (" " + engine.past_of(state, rules, bot) if bot.get("past") else ""))
     lines.append(body(bot))
@@ -489,6 +589,72 @@ def situation(state, rules, bid, lately: str = "", full: bool = False, planning:
             lines.append("The moon is full tonight." if now["moon"] == 4 else "There is no moon tonight.")
         lines.append("It is dark." if howl and "has woken" in howl else "It is dark, and at night the creatures of the town sleep.")
     return " ".join(lines)
+
+
+HAPPENED = {"rain": "rain came out of a sky that held none", "snow": "snow came out of a sky that held none", "clear": "the sky cleared all at once, in the middle of bad weather",
+            "comet": "a light with a long tail crossed the night sky", "rainbow": "a rainbow stood over the town though no rain had fallen"}
+BELIEF = {"sure": "{name} is certain that {someone} watches over the town, and answers.", "yes": "{name} believes that {someone} watches over the town.",
+          "wonders": "{name} wonders whether someone watches over the town.", "no": "{name} thinks nobody watches over the town: rain is only rain, and luck is luck."}
+
+
+UPON = {"flood": "The water has come over its banks: the fields by the water stand under it, and nothing can be sown there until it has gone.",
+        "drought": "No rain has fallen for days: the fields ripen slowly, and the berries are slow to come back.",
+        "blizzard": "A blizzard: it snows without a break, and whoever is out in it loses strength and warmth fast."}
+
+
+def hard_words(state, rules, bid) -> str:
+    """What everyone knows of hard times and of what is to be celebrated: who lies ill, what the sky says is coming,
+    what is upon the town, whose house burns, and whose wedding is to be held. "" when there is nothing of the kind."""
+    out, t, names = [], state["tick"], engine.names(state)
+    sick = [b["name"] for b in engine.the_ill(state) if b["id"] != bid] if rules.get("ills") else []
+    if sick:
+        out.append(f"{_list(sick[:4])}{' and others' if len(sick) > 4 else ''} {'lie' if len(sick) > 1 else 'lies'} ill with a fever.")
+    c = engine.calamity(state, rules)
+    if c and c["warn"] <= t < c["at"]:
+        out.append(rules["calamities"]["kinds"][c["kind"]]["omen"])
+    elif c and c["at"] <= t < c["until"] and c["kind"] in UPON:
+        out.append(UPON[c["kind"]])
+    for b in sorted((b for b in state["buildings"].values() if b.get("fire")), key=lambda b: b["id"]):
+        whose = [names[o] for o in b.get("owners") or () if o in names]
+        out.append(f"{whose[0] + chr(39) + 's house' if whose else 'A ' + b['kind'].replace('_', ' ')} is on fire: water puts it out, and left alone it burns to the ground.")
+    w = engine.wedding_due(state, rules)
+    if w and bid in (w["a"], w["b"]):
+        other = names.get(w["b"] if bid == w["a"] else w["a"], "someone")
+        out.append(f"{names[bid]} and {other} are to be wed when the bell next rings in the evening.")
+    elif w:
+        out.append(f"{names.get(w['a'], 'Two of them')} and {names.get(w['b'], 'another')} are to be wed when the bell next rings in the evening.")
+    return " ".join(out)
+
+
+def happened(e) -> str:
+    """A deed as the town saw it, as a clause (`e`: the deed event, or what the world keeps of the last one)."""
+    if e["deed"] == "gift":
+        return f"a crate with {e.get('n', 0)} {e.get('what', 'food')} lay by the fire, and nobody had brought it"
+    return HAPPENED[e.get("sign") or ("snow" if e.get("sky") == "snow" else e["deed"])]
+
+
+def deed_words(state, rules) -> str:
+    """What was last done to the town from outside it, as the town saw it, while it is still the talk of the day."""
+    last = (state.get("watch") or {}).get("last")
+    if not last or not engine.watcher(state, rules) or state["tick"] - last["t"] >= rules["day"]:
+        return ""
+    return f"{'Today' if state['tick'] // rules['day'] == last['t'] // rules['day'] else 'Yesterday'} {happened(last)}."
+
+
+def sky_told(state, rules, bot) -> str:
+    """What a model is told of whoever watches, about this inhabitant: what happened lately, what it makes of such
+    things, and what it or another has asked for. "" in a town to which nothing of the kind has happened."""
+    word = engine.believes(state, rules, bot)
+    if not word:
+        return ""
+    name = bot["name"]
+    lines = [deed_words(state, rules), BELIEF[word].format(name=name, someone=engine.watcher_name(state) or "someone")]
+    for wish in engine.wishes(state, rules):
+        if wish["bot"] == bot["id"]:
+            lines.append(f"{name} has asked {engine.whoever(state)} for {wish['what']}, and waits for an answer.")
+        elif wish["bot"] in state["bots"]:
+            lines.append(f"{state['bots'][wish['bot']]['name']} has asked {engine.whoever(state)} for {wish['what']}.")
+    return " ".join(x for x in lines if x)
 
 
 def wolves_words(state, rules) -> str:
@@ -501,8 +667,7 @@ def wolves_words(state, rules) -> str:
     if not hungry:
         return "Wolves were about tonight; they are slinking off again."
     wall = state.get("wall") or {}
-    box = wall["box"] if wall.get("closed") else None
-    out = lambda p: not (box and box[0] <= p[0] <= box[2] and box[1] <= p[1] <= box[3])
+    out = lambda p: not engine.behind_wall(state, p, edge=True)
     after = (["the sheep"] if any(out(q["pos"]) for q in engine._beasts(state, "sheep")) else []) + \
             (["the food in the store"] if any(s["goods"].get("food", 0) > 0 and out(s["pos"]) for s in engine._stores(state)) else [])
     text = (f"The howling of wolves has woken the town: {len(hungry)} of them are about tonight. Whoever is alone outdoors is in danger; a roof, company, the fire and a closed wall keep them off.")
@@ -577,6 +742,8 @@ def visiting(state, task, p) -> str:
     """What someone is doing who is on the way to one of the land's places, or there."""
     kind = ((state.get("marks") or {}).get(task["arg"]) or {}).get("kind")
     way = bool(task["path"])
+    if kind in places.KINDS:           # (more places on the land)
+        return places.visiting(task, kind, p["his"]) or "out on the land"
     return {"spring": f"on {p['his']} way out to the hot spring" if way else "bathing in the hot spring", "greattree": f"on {p['his']} way out to the giant tree" if way else "sitting under the giant tree",
             "crag": f"on {p['his']} way up to the crag" if way else "looking out over the land from the crag"}.get(kind, "out on the land")
 
@@ -606,12 +773,14 @@ def lately(events, state, bid, most=5) -> str:
             elif what == "explore":
                 text = "looked around and found something to eat" if e.get("got") else "looked around where nobody had looked before" if e.get("new") else "looked around"
             elif what == "outing" and not e.get("missed"):
-                text = {"spring": "bathed in the hot spring", "greattree": "sat a while under the giant tree", "crag": "looked out over the land from the crag"}.get(e.get("place"), "")
+                text = {"spring": "bathed in the hot spring", "greattree": "sat a while under the giant tree", "crag": "looked out over the land from the crag"}.get(e.get("place")) or places.did(e)
             elif what == "help" and not e.get("lacks"):
                 b = state["buildings"].get(arg)
                 text = f"worked on the {b['kind'].replace('_', ' ') if b else 'building'}"
             elif what == "talk" and e.get("missed"):
                 text = f"looked for {names.get(arg, 'someone')} in vain"
+            elif what == "wish" and not e.get("missed"):
+                text = f"asked {engine.whoever(state)} for " + {"rain": "rain", "clear": "a clear sky", "food": "food", "wood": "wood", "stone": "stone", "sign": "a sign"}.get(arg, "something") + ", aloud"
             elif what == "pave" and e.get("got"):
                 text = "paved a stretch of the trail"
             elif what == "wall" and not e.get("lacks") and not e.get("missed"):
@@ -679,6 +848,80 @@ def lately(events, state, bid, most=5) -> str:
 
 # -- the minds on the Tiiny ----------------------------------------------------------------------------------------
 ADMIT = "{g}, a stranger, has come to the town and asks at the assembly whether {g_he} may stay and live here.{past} {room} Does {name} want {g_him} to stay?"
+ELECT = "Tonight the town chooses its {office} for the season to come. {task} Two stand for it. Whom is {name} for?"
+# The founders of a world made from 8.0 on have come into the land, and choose where the town is to stand (engine._found_town).
+SETTLE = ("{name} and the other founders have come into this land from {side}, looking for a place to settle for good: to build "
+          "shelters, to find food, wood and stone near at hand, and to stay. Three places lie ahead. Where does {name} want the town to stand?")
+
+
+def all_ways(question: str, told: dict) -> dict:
+    """The question which of several someone is for, put once with each of them named first (for one request: "q0",
+    "q1", ...; each in turn, so every one is named first, in the middle and last once). A decision model leans to what
+    is named first: asked of 30 founders on a Tiiny (KnowLine-4B, 2026-12-07) with the order given and its reverse
+    only, the place in the middle got 5 of 30 votes, the first and the last 7 and 18."""
+    keys = list(told)
+    return {f"q{i}": {"type": "choice", "instructions": question, "criteria": {k: told[k] for k in keys[i:] + keys[:i]}} for i in range(len(keys))}
+
+
+def odds_for(answers: dict, keys) -> dict:
+    """How much someone is for each of several, from the answers to all_ways(): the mean of them, as shares."""
+    out, asked = {k: 0.0 for k in keys}, [answers[q] for q in sorted(answers) if q.startswith("q")] or [None]
+    for odds in asked:
+        got = {k: max(0.0, float((odds or {}).get(k, 0.0) or 0.0)) for k in keys}
+        total = sum(got.values())
+        for k in keys:
+            out[k] += (got[k] / total if total > 0 else 1.0 / len(keys)) / len(asked)      # (an answer that says nothing of them: even)
+    return out
+
+
+# (lives of their own, engine 30) In the evening someone is offered what it might set its heart on: the best fitting first.
+AMBITION = ("{name} has lived in {town} for {days} now. Beyond the work of every day, what does {he} want to make of {his} life here? "
+            "Which of these does {name} set {his} heart on, for the days to come?")
+
+
+def ambition_by_nature(state, rules, bid: str) -> str:
+    """What a stand-in sets its heart on, of what it was offered (the best fitting first): mostly that, now and then another."""
+    kinds = state["wants"][bid]["kinds"]
+    x = engine._noise(state["seed"], 8501, int(bid[1:]) * 7919 + state["tick"])
+    return kinds[0] if x < 0.6 or len(kinds) == 1 else kinds[1] if x < 0.85 or len(kinds) == 2 else kinds[2]
+
+
+def founding(votes: dict, n: int):
+    """The place most founders are for (ties to the one named first): its number."""
+    counts = [sum(1 for v in votes.values() if v == i) for i in range(n)]
+    return max(range(n), key=lambda i: (counts[i], -i))
+STOOD = {"kept": "the town took up {n} custom{s} {he} proposed", "made_up": "{he} has made peace after {n} quarrel{s}",        # (not “made up {n} quarrels”: one on a Tiiny took that for inventing them, “I make up quarrels”) "gifts": "{he} has given of {his} food to the hungry {n} time{s}",
+         "watched": "{he} has turned the wolves back from the tower {n} time{s}"}
+NATURE_FOR = {"sociable": "{he} likes company and has a word for everyone", "careful": "{he} plans ahead and keeps a reserve"}
+
+
+def both_ways(question: str, told: dict) -> dict:
+    """The question whom of two someone is for, put both ways round (for one request): a decision model leans to
+    whoever is named first (on a Tiiny the first of two got 0.90, and 0.47 when it was named second). `told`:
+    {id: what is said of that one}, the two of them."""
+    a, b = told
+    return {"q": {"type": "choice", "instructions": question, "criteria": {a: told[a], b: told[b]}},
+            "r": {"type": "choice", "instructions": question, "criteria": {b: told[b], a: told[a]}}}
+
+
+def share_for(answers: dict, a, b) -> float:
+    """How much of someone is for `a` rather than `b`, from the answers to both_ways(): the mean of the two."""
+    shares = []
+    for odds in (answers.get("q"), answers.get("r")):
+        pa, pb = (odds or {}).get(a, 0.5), (odds or {}).get(b, 0.5)
+        shares.append(pa / max(1e-9, pa + pb))
+    return sum(shares) / len(shares)
+
+
+def stands_for(state, rules, key, bid) -> str:
+    """What speaks for a candidate for an office, as a clause: what it has done that the office is about; and where
+    it has done none of that, its nature."""
+    bot, kind = state["bots"][bid], rules["offices"]["kinds"][key]
+    tally, p = bot.get("tally") or {}, botlib.pro(bot)
+    done = [STOOD[what].format(n=tally[what], s="" if tally[what] == 1 else "s", **p) for what in kind.get("tally", {}) if what in STOOD and isinstance(tally.get(what), int) and tally[what] > 0]
+    return _list(done) if done else NATURE_FOR.get(kind.get("trait"), "{he} is one of the town").format(**p)
+
+
 ADMIT_AFTER = 8      # ticks after an assembly has opened at which a town that writes no words answers a stranger
 # Customs that count (the world's catalogue): which of those on offer tonight someone proposes, and whether another agrees.
 # Whoever is asked reads what the custom would change, not only the words for it: a vote is on what will be different.
@@ -707,24 +950,39 @@ def for_it(pick, yes: float) -> float:
 # twenty could have chosen it, and never the 0.04 from which a choice is drawn at all (three births in 87 days); with these words 0.041, 13 of 24 from 0.04
 # up. And whoever is asked reads who asks and that there is room: yes with odds of 0.62 at the median, against 0.49 (KnowLine-4B-Gen5.5, 2026-12-01).
 CONSENT = "{a}, who is {rel} to {b}, asks {b} to raise a child together now. The town has a bed and food for one more. Does {b} say yes?"
+WED = "{a}, who is {rel} to {b}, asks {b} to share a roof from now on as a pair, and to be wed before the town. Does {b} say yes?"
+TRADE = "{name} has come of age today, and is to take up a trade of {his} own. Which does {he} take up?"
+TRADES = {"wood": "cuts wood in the forest", "stone": "breaks stone in the rock", "build": "builds what the town needs", "farm": "sows and harvests the fields",
+          "fish": "catches fish at the water", "weave": "weaves cloth and sews clothes at the weaver's", "smith": "smelts iron and makes tools at the smithy",
+          "herd": "herds the sheep and shears their wool", "heal": "brews remedies at the healer's hut and sits with the ill"}
 QUESTION = "What does {name} do next? A pressing need of {his} body comes first; otherwise {he} follows {his} nature and what {he} has in mind."
 GROUP = {   # a kind of thing to do, as the first question names it; {} takes the choices of that kind
     "eat": "{}", "food": "get food: {}", "wood": "{}", "stone": "{}", "store": "{}", "sleep": "{}",
     "company": "spend time with someone nearby: {}", "give": "give two of {his} food to someone hungry: {}", "family": "raise a child together with {}, whom {he} is close to: the town has a bed and food for one more",
     "work": "{}", "field": "work in the fields: {}", "build": "start a new building for the town: {}", "explore": "{}", "idle": "{}",
+    "ambition": "work toward what {he} has set {his} heart on: {}",
+    "incident": "{}",
+    "leisure": "the day's work is done: enjoy the rest of the day with something {he} likes doing, as {he} likes it: {}",      # (worded so on a Tiiny, 2026-12-08: free time's share of an evening's choice 0.05 -> 0.15)
     "attend": "go to {}",
     "home": "{}", "watch": "{}",
     "material": "fetch material for making things: {}", "make": "make something: {}",
     "place": "go out to a place the town knows of: {}",
+    "wish": "{}", "care": "{}", "fire": "{}", "teach": "{}",
+    "wed": "ask {} to share a roof from now on as a pair, and to be wed before the town",
 }
 WHICH = {   # the second question, when a kind has several choices
     "food": "{name} wants food. Where does {he} get it?", "company": "{name} wants company. Whom does {he} go to?",
     "give": "{name} wants to give food away. To whom?", "family": "{name} wants to raise a child. With whom?",
     "work": "{name} wants to work for the town. On what?", "field": "{name} wants to work in the fields. What does {he} do?",
     "build": "{name} wants to start a new building for the town. Which one?",
+    "ambition": "{name} wants to work toward what {he} has set {his} heart on. What does {he} do, and where?",
+    "incident": "{name} wants to do something about what is going on in the town. What does {he} do?",
+    "leisure": "{name} has some free time. How does {he} spend it?",
     "material": "{name} wants to fetch material. Which?", "make": "{name} wants to make something. What?",
     "home": "{name} wants to do something for a home of {his} own. What?",
     "place": "{name} wants to go out to a place the town knows of. Which, and what for?",
+    "care": "{name} wants to sit with someone who is ill. With whom?", "fire": "{name} wants to put out a fire. Which?",
+    "teach": "{name} wants to show someone young how a piece of work is done. Whom, and what?", "wed": "{name} wants to ask someone to share a roof. Whom?",
 }
 
 
@@ -740,7 +998,10 @@ def kinds(opts: list) -> dict:
 
 def kind_text(group: str, members: list, bot=None) -> str:
     """A kind of thing to do with its choices, as the first question names it; `bot`: whose choice it is (for "his", "her")."""
-    return GROUP[group].format(_list([m.get("brief") or m["text"] for m in members], "or"), **botlib.pro(bot or {}))
+    briefs = [m.get("brief") or m["text"] for m in members]
+    if any("@" in m["id"] for m in members):      # (a world of 8.0: the same building in several places is named once here; where comes after)
+        briefs = [b for i, b in enumerate(briefs) if b not in briefs[:i]]
+    return GROUP[group].format(_list(briefs, "or"), **botlib.pro(bot or {}))
 
 
 def boldness(bot) -> float:
@@ -785,6 +1046,7 @@ class OnTiiny:
         self.record = self.town = None
         self._tick, self._made, self._words, self._failed = None, {}, [], {}
         self._proposed = None      # the assembly at which a town that only chooses was last asked for a custom
+        self._elected = None       # and the one at which it last filled an office
         # choices that are being made beside the world: who was asked ({bid: {"at", "cmd"?}}), who is still to be asked, and what went wrong
         self._cv, self._asked, self._queue, self._error, self._workers, self._stop = threading.Condition(), {}, collections.deque(), None, [], False
         self._dice = threading.Lock()         # (two choices are made at a time: each draws its numbers in turn)
@@ -826,10 +1088,23 @@ class OnTiiny:
         members = groups[group]
         intent = members[0]["id"]
         if len(members) > 1:
-            which = self._ask(text, WHICH[group].format(name=name, **botlib.pro(bot)), {m["id"]: m.get("short") or m["text"] for m in self._shuffled(members)}, "which", bid)
+            ask = WHICH[group].format(name=name, **botlib.pro(bot))
+            if any("@" in m["id"] for m in members):          # (a world of 8.0: what to build comes with where; a house, where it is to stand)
+                ask = ask.replace("Which one?", "Which one, and where?").replace("What?", "What, and where?")
+            which = self._ask(text, ask, {m["id"]: m.get("short") or m["text"] for m in self._shuffled(members)}, "which", bid)
             intent = self._draw(which, bold)
             seen["which"] = _top(which)
         cmd = {"bot": bid, "intent": intent, "odds": seen, "model": self.sched.model("decision").split("/")[-1]}
+        if intent.startswith("wed:"):         # asked to share a roof: the other answers yes or no
+            other = intent.split(":")[1]
+            yes = self.sched.decide(situation(state, rules, other, self._lately(state, rules, other)),
+                                    {"q": {"type": "noul", "instructions": WED.format(a=name, b=state["bots"][other]["name"], rel=engine.knows(state["bots"][other], bid))}},
+                                    purpose="consent", bot=other)["q"].get("yes")
+            if yes is None:
+                raise Unavailable("The decision model answered without odds.", "error")
+            with self._dice:
+                cmd["consent"] = self.rng.random() < yes
+            seen["yes"] = round(yes, 2)
         if intent.startswith("raise:"):
             other = intent.split(":")[1]
             oname = state["bots"][other]["name"]
@@ -870,6 +1145,19 @@ class OnTiiny:
                 self.sched.ready()
             self.thoughts.notice(state, rules, self.town.last_events if self.town else [])
             self._words += self.thoughts.collect(state)
+            if self.thoughts.painting:              # one of them paints the town: everyone waits (on a Tiiny little else is answered meanwhile: society._think_paint)
+                raise Unavailable(f"{self.thoughts.painting['name']} is painting the town on the Tiiny…", "painting")
+        if state.get("arriving") and (tick, "settle") not in self._made:      # the founders choose where to settle: each is asked, and the world waits
+            self.sched.ready()
+            self._made[(tick, "settle")] = self._settle(state, rules)
+        for bid in sorted(state.get("wants") or {}):          # (lives of their own) whoever was offered ambitions this evening: asked which it sets its heart on
+            if (tick, "ambition:" + bid) not in self._made and bid in state["bots"]:
+                self.sched.ready()
+                self._made[(tick, "ambition:" + bid)] = self._ambition(state, rules, bid)
+        for ask in list((state.get("tales") or {}).get("asks") or ()):      # (something happens every day) what is decided for the town: whoever decides is asked
+            if (tick, "tale:" + ask["id"]) not in self._made and ask["bot"] in state["bots"]:
+                self.sched.ready()
+                self._made[(tick, "tale:" + ask["id"])] = self._tale(state, rules, ask)
         mine = engine.led(state)                     # whoever watches the town chooses for this one: the model is not asked
         need = [bid for bid in sorted(state["bots"]) if engine.free(state["bots"][bid]) and (tick, bid) not in self._made and bid != mine]
         if need or self.sched.held or self.sched.eager:      # told to let go: the world stands still at once, not at the next choice;
@@ -889,11 +1177,17 @@ class OnTiiny:
                     raise
                 self._failed.pop(bid)
                 self._made[(tick, bid)] = {"bot": bid, "intent": "idle", "why": "no answer from the decision model"}
+        for bid in of_age(state, rules):           # whoever came of age this morning takes up a trade: the decision model chooses, from what the town offers
+            if (tick, "trade:" + bid) not in self._made:
+                self._made[(tick, "trade:" + bid)] = self._trade(state, rules, bid)
+        year = engine.year_due(state, rules)       # a year has ended: the chronicler names it; where nobody writes, or no name has come by half a day on, it is named after what the town remembers of it
+        if year is not None and (tick, "year") not in self._made and (not self.thoughts or tick - (year + 1) * engine.year_days(rules) * rules["day"] >= rules["day"] // 2):
+            self._made[(tick, "year")] = {"year": year, "name": engine.year_name(state, rules, year)}
         if not self.thoughts and (tick, "dog") not in self._made:       # (and where nobody writes, a dog gets one of the usual names)
             for cmd in dog_named(state, rules):
                 self._made[(tick, "dog")] = cmd
         if not self.thoughts and (tick, "") not in self._made:          # a town that only chooses still answers a stranger who asks to stay: each of those who stand there is asked
-            asked = self._admit(state, rules) or self._propose(state, rules)
+            asked = self._admit(state, rules) or self._elect(state, rules) or self._propose(state, rules)
             if asked:
                 self._made[(tick, "")] = asked
         return self._words + [self._made[k] for k in sorted(self._made)]
@@ -1009,10 +1303,17 @@ class OnTiiny:
         on = engine.offers(state, rules, who["id"]) if who else []
         if not on:
             return None
+        own = engine.keen(state, rules, here, on, lambda some: some[self.rng.randint(0, len(some) - 1)])       # an evening's own matter (a name for whoever watches): one who is for it puts it before the town
+        if own:
+            who = own
+            on = engine.offers(state, rules, who["id"])
         name, pro = who["name"], botlib.pro(who)
-        odds = self._ask(situation(state, rules, who["id"], self._lately(state, rules, who["id"])), WHICH_CUSTOM.format(name=name, **pro),
-                         {o["id"]: o["gist"] for o in self._shuffled(on)}, "propose", who["id"])
-        pick = next((o for o in on if o["id"] == draw({k: v for k, v in odds.items() if k in {o["id"] for o in on}}, boldness(who), self.rng)), None)
+        if on[0].get("first") and len(on) == 1:
+            pick = on[0]
+        else:                              # (of several great works, or of several customs, the proposer chooses)
+            odds = self._ask(situation(state, rules, who["id"], self._lately(state, rules, who["id"])), WHICH_CUSTOM.format(name=name, **pro),
+                             {o["id"]: o["gist"] for o in self._shuffled(on)}, "propose", who["id"])
+            pick = next((o for o in on if o["id"] == draw({k: v for k, v in odds.items() if k in {o["id"] for o in on}}, boldness(who), self.rng)), None)
         if not pick:
             return None
         yes, no = [who["id"]], []
@@ -1023,7 +1324,74 @@ class OnTiiny:
             p = for_it(pick, self.sched.decide(situation(state, rules, b["id"], self._lately(state, rules, b["id"])), ask, purpose="vote", bot=b["id"])["q"].get("yes", 0.5))
             (yes if self.rng.random() < p else no).append(b["id"])
         return dict({"bot": who["id"], "custom": pick["text"], "yes": yes, "no": no, "model": self.sched.model("decision").split("/")[-1]},
-                    **({"drop": pick["drop"]} if pick.get("drop") else {"law": pick["law"]}))
+                    **({"drop": pick["drop"]} if pick.get("drop") else {"law": pick["law"]}), **({"name": pick["name"]} if pick.get("name") else {}))
+
+    def _trade(self, state, rules, bid) -> dict:
+        """Which trade someone who has come of age takes up: one question of the decision model, told what each trade
+        is, and which of them this one has practised already."""
+        bot, p = state["bots"][bid], botlib.pro(state["bots"][bid])
+        skill = bot.get("skill") or {}
+        crit = {w: f"a {rules['skills']['trades'][w]}: {p['he']} {TRADES.get(w, 'works')}" + (" (and has practised it already)" if skill.get(w, 0) >= 10 else "")
+                for w in self._shuffled(engine.trades_open(state, rules))}
+        odds = self._ask(situation(state, rules, bid, self._lately(state, rules, bid)), TRADE.format(name=bot["name"], **p), crit, "trade", bid)
+        return {"bot": bid, "trade": self._draw(odds, boldness(bot)), "odds": {"trade": _top(odds)}}
+
+    def _ambition(self, state, rules, bid):
+        """What someone sets its heart on, of what it was offered: asked with every one named first once; it is for
+        the one its odds draw."""
+        bot, kinds = state["bots"][bid], state["wants"][bid]["kinds"]
+        told = {k: engine.lives.words(state, rules, k, bot) for k in kinds}
+        days = max(1, state["tick"] // rules["day"])
+        ask = AMBITION.format(name=bot["name"], town=state.get("name") or "the town", days=f"{days} days" if days > 1 else "a day", **botlib.pro(bot))
+        got = self.sched.decide(situation(state, rules, bid), all_ways(ask, told), purpose="ambition", bot=bid)
+        odds = odds_for(got, list(told))
+        pick = draw(odds, boldness(bot), self.rng) or kinds[0]
+        return {"bot": bid, "ambition": pick, "odds": {k: round(v, 2) for k, v in odds.items()}, "model": self.sched.model("decision").split("/")[-1]}
+
+    def _tale(self, state, rules, ask):
+        """What is decided for the town about an incident (which of the peddler's wares it buys, where the star-stone is
+        to lie): whoever decides is asked, with every answer named first once."""
+        bot = state["bots"][ask["bot"]]
+        question, told = engine.tales.question(state, rules, ask)
+        if len(told) < 2:
+            return {"tale": ask["id"], "pick": next(iter(told), ask["of"][-1])}
+        got = self.sched.decide(situation(state, rules, ask["bot"]), all_ways(question, told), purpose="tale", bot=ask["bot"])
+        odds = odds_for(got, list(told))
+        pick = draw(odds, boldness(bot), self.rng) or next(iter(told))
+        return {"tale": ask["id"], "pick": pick, "odds": {k: round(v, 2) for k, v in odds.items()}, "model": self.sched.model("decision").split("/")[-1]}
+
+    def _settle(self, state, rules):
+        """Where the founders settle: each of them is asked which of the places it wants (the places named in both
+        orders), and each is for the one its odds draw; the place most are for is where the town stands."""
+        arr = state["arriving"]
+        told = {f"s{i + 1}": s["why"] for i, s in enumerate(arr["sites"])}
+        votes = {}
+        for bid in sorted(state["bots"], key=lambda k: int(k[1:])):
+            bot = state["bots"][bid]
+            got = self.sched.decide(situation(state, rules, bid), all_ways(SETTLE.format(name=bot["name"], side=arr["from"]), told), purpose="settle", bot=bid)
+            odds = odds_for(got, list(told))
+            votes[bid] = int(draw(odds, boldness(bot), self.rng)[1:]) - 1
+        return {"settle": founding(votes, len(arr["sites"])), "votes": votes, "model": self.sched.model("decision").split("/")[-1]}
+
+    def _elect(self, state, rules):
+        """A town that only chooses still fills its offices: each of those who stand at the assembly is asked which of
+        the two it is for (the two themselves are each for themselves). No words are written for it."""
+        meet = state.get("assembly")
+        if not meet or not meet["open"] or state["tick"] - meet["open"] < ADMIT_AFTER or self._elected == meet["t"]:
+            return None
+        key = engine.election_due(state, rules)
+        if not key:
+            return None
+        self._elected = meet["t"]
+        a, b = engine.candidates(state, rules, key)
+        kind, for_a, for_b = rules["offices"]["kinds"][key], [a], [b]
+        for v in engine.grown(state, rules):
+            if v["id"] in (a, b) or not engine.attending(state, v):
+                continue
+            told = {c: f"{state['bots'][c]['name']}, who is {engine.knows(v, c)} to {v['name']}: {stands_for(state, rules, key, c)}" for c in (a, b)}
+            got = self.sched.decide(situation(state, rules, v["id"], self._lately(state, rules, v["id"])), both_ways(ELECT.format(office=kind["name"], task=kind.get("task") or kind["does"], name=v["name"]), told), purpose="elect", bot=v["id"])
+            (for_a if self.rng.random() < share_for(got, a, b) else for_b).append(v["id"])
+        return {"elect": key, "a": a, "b": b, "for": for_a, "against": for_b, "model": self.sched.model("decision").split("/")[-1]}
 
     def _admit(self, state, rules):
         meet = state.get("assembly")

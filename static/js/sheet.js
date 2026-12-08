@@ -5,13 +5,18 @@ import { drawCreature, emote, portrait } from './creature.js';
 
 const Z = Number(new URLSearchParams(location.search).get('z')) || 2.2;
 const COST = {shelter: {wood: 12}, store: {wood: 10, stone: 6}, field: {wood: 4}, workshop: {wood: 12, stone: 12}, well: {stone: 12}, meeting_place: {wood: 10, stone: 10}, monument: {stone: 24},
-  weaver: {wood: 14, reeds: 12}, kiln: {stone: 18, clay: 12}, smithy: {stone: 14, bricks: 16, wood: 10}, jetty: {wood: 16}, lodge: {wood: 18, stone: 4}, quarry: {wood: 10, stone: 8}};
+  weaver: {wood: 14, reeds: 12}, kiln: {stone: 18, clay: 12}, smithy: {stone: 14, bricks: 16, wood: 10}, jetty: {wood: 16}, lodge: {wood: 18, stone: 4}, quarry: {wood: 10, stone: 8}, healer: {wood: 14, stone: 4}, shrine: {stone: 10, wood: 4}};
 const STAGES = [['marked out', {p: 0, need: 'all'}], ['half brought', {p: 0, need: 'half'}], ['15%', {p: 0.15}], ['45%', {p: 0.45}], ['72%', {p: 0.72}], ['90%', {p: 0.9}],
   ['done', {done: true}], ['at night', {done: true, night: true}], ['in use', {done: true, full: true}]];
 const cv = document.getElementById('sheet'), g = cv.getContext('2d'), dpr = window.devicePixelRatio || 1;
 const LOOKS = [['spring', look('spring')], ['summer', look('summer')], ['autumn', look('autumn')], ['winter, no snow', look('winter')], ['winter, snow', look('winter', {snow: 1})],
   ['autumn coming', look('autumn', {mix: 0.5})], ['winter coming', look('winter', {mix: 0.5, snow: 0.3})], ['spring coming', look('spring', {mix: 0.4, snow: 0.3})], ['summer storm', look('summer', {wind: 1})]];
-const CW = 76 * Z, CH = 70 * Z, kinds = Object.keys(COST), rows = kinds.length + 29 + 8 * LOOKS.length;
+const CW = 76 * Z, CH = 70 * Z, kinds = Object.keys(COST), rows = kinds.length + 36 + 8 * LOOKS.length;
+/* The great works (7.1), each in its three stages: going up, standing, the next one rising; then finished by day, by night and under snow. */
+const GREATS = {lighthouse: {stone: 24, wood: 12}, mill: {wood: 24, stone: 12}, school: {wood: 22, stone: 14}, bathhouse: {stone: 26, wood: 10}};
+const GSTAGES = [['stage 1, half up', {p: 0.5}], ['stage 1 stands', {done: true, level: 1}], ['stage 2, half up', {done: true, level: 1, up: {level: 2, p: 0.5, need: {}}}], ['stage 2 stands', {done: true, level: 2}],
+  ['stage 3, half up', {done: true, level: 2, up: {level: 3, p: 0.5, need: {}}}], ['finished', {done: true, level: 3}], ['at night', {done: true, level: 3, night: true}], ['under snow', {done: true, level: 3, snow: 1}],
+  ['waits for iron', {done: true, level: 2, up: {level: 3, p: 0, need: {iron: 4}}}]];
 cv.style.width = `${CW * STAGES.length + 110}px`; cv.style.height = `${CH * rows + 40}px`;
 cv.width = (CW * STAGES.length + 110) * dpr; cv.height = (CH * rows + 40) * dpr;
 
@@ -35,7 +40,15 @@ function draw(t) {
       else cell(c, r, () => drawBuilding(g, b, {t, night: !!s.night, lit: !!s.night, hue: 20 + r * 47, cost}), kind === 'field' ? ',' : kind === 'quarry' ? '^' : kind === 'lodge' ? 'f' : '.');
     });
   });
-  let r = kinds.length;
+  let r = kinds.length + 1;
+  Object.entries(GREATS).forEach(([kind, cost]) => {
+    label(kind, 10, 40 + CH * (r + 0.6), true);
+    GSTAGES.forEach(([name, s], c) => {
+      cell(c, r, () => { if (kind === 'lighthouse') drawTile(g, 1, 0, '~', t); drawBuilding(g, {id: 'g' + r, kind, x: 0, y: 0, p: 0, need: s.done ? null : {}, ...s}, {t, night: !!s.night, lit: !!s.night, hue: 200, cost, snow: s.snow || 0}); });
+      label(name, 110 + CW * c + 8, 40 + CH * (r + 0.98));
+    });
+    r++;
+  });
   const bot = (over = {}) => ({id: 'b1', name: 'Miro', hue: 205, shape: 0, stage: 'adult', mood: 'content', low: 80, look: {ears: 0, tail: 0, belly: 0, eyes: 0}, ...over});
   label('shapes, ears', 10, 40 + CH * (r + 0.6), true);
   for (let c = 0; c < STAGES.length; c++) cell(c, r, () => { g.scale(1.3, 1.3); drawCreature(g, bot({shape: c % 4, hue: 20 + c * 40, look: {ears: c % 6, tail: c % 4, belly: c % 3, eyes: c % 3}}), {t, dir: c % 2 ? -1 : 1}); });
@@ -51,7 +64,7 @@ function draw(t) {
   r++; label('what grows', 10, 40 + CH * (r + 0.6), true);
   [['tree', 12, 'f'], ['tree', 0, 'f'], ['berries', 5, 'f'], ['berries', 0, 'f'], ['boulder', 30, '^'], ['boulder', 0, '^'], ['fish', 8, '~'], [null, 0, ','], [null, 0, '~']].forEach(([kind, stock, tile], c) => cell(c, r, () => kind && drawNode(g, 0, 0, kind, stock), tile));
   r++; label('for making', 10, 40 + CH * (r + 0.6), true);
-  [['reeds', 6, '.'], ['reeds', 0, '.'], ['clay', 24, ','], ['clay', 0, ','], ['ore', 14, '^'], ['ore', 0, '^'], [null, 0, '.'], [null, 0, '.'], [null, 0, '.']].forEach(([kind, stock, tile], c) => cell(c, r, () => kind && drawNode(g, 0, 0, kind, stock, undefined, t), tile));
+  [['reeds', 6, '.'], ['reeds', 0, '.'], ['clay', 24, ','], ['clay', 0, ','], ['ore', 14, '^'], ['ore', 0, '^'], ['herbs', 4, 'f'], ['herbs', 0, 'f'], [null, 0, '.']].forEach(([kind, stock, tile], c) => cell(c, r, () => kind && drawNode(g, 0, 0, kind, stock, undefined, t), tile));
   r++; label('tools, clothes', 10, 40 + CH * (r + 0.6), true);
   const kit2 = [['bare hands', {}, {tool: 'axe'}], ['stone axe', {}, {tool: 'axe', tier: 'stone'}], ['iron axe', {}, {tool: 'axe', tier: 'iron'}], ['iron pick', {}, {tool: 'pick', tier: 'iron'}], ['stone hammer', {}, {tool: 'hammer', tier: 'stone'}],
     ['a cloak', {wear: {cloak: 215}}, {}], ['a hat', {wear: {hat: 40}}, {}], ['a scarf', {wear: {scarf: 350}}, {}], ['all three', {wear: {cloak: 130, hat: 20, scarf: 280}}, {moving: true}]];
@@ -190,6 +203,11 @@ function draw(t) {
     [['h2', {age: 9, child: true}, {}], ['h4', {age: 9, trade: 'farm'}, {}], ['h6', {age: 9, trade: 'fish'}, {kind: 'house', level: 2, hue: 200}], ['h8', {age: 9, trade: 'wood', child: true}, {kind: 'house', level: 3, hue: 30}], ['h10', {age: 9, trade: 'herd'}, {kind: 'house', level: 1, hue: 120}]]
       .forEach(([id, about, over], c) => cell(c, r, home(id, L, about, over), '.', L));
   }
+  r += 2; label('more places (8.4)', 10, 40 + CH * (r + 0.6), true);      // a land of its own has four more kinds of place: here in summer, and as the seasons show them
+  [['ruins', '.', {}, 'old ruins'], ['waterfall', '^', {face: [1, 0]}, 'a waterfall'], ['waterfall', '^', {face: [0, 1], L: look('winter', {snow: 1})}, 'frozen'], ['cave', '^', {face: [1, 0]}, 'a cave'],
+   ['cave', '^', {face: [0, 1], L: look('winter', {snow: 1})}, 'a cave in snow'], ['pond', '.', {face: [1, 0]}, 'a lily pond'], ['pond', '.', {face: [0, 1], L: look('autumn')}, 'in autumn'],
+   ['pond', '.', {face: [1, 0], L: look('winter', {snow: 1})}, 'iced over'], ['ruins', '.', {L: look('winter', {snow: 1})}, 'ruins in snow']]
+    .forEach(([kind, ground, env, name], c) => { const L = env.L || look('summer'); cell(c, r, () => { if (env.face) drawTile(g, env.face[0], env.face[1], '~', t, L); drawPlace(g, 0, 0, kind, {L, t, face: env.face}); }, ground, L); label(name, 110 + CW * c + 8, 40 + CH * (r + 0.98)); });
   r++; label('portraits', 10, 40 + CH * (r + 0.6), true);
   requestAnimationFrame(draw);
 }

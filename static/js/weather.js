@@ -19,7 +19,27 @@ export function lookOf(frame, W, frac = 0) {
   const turn = Math.floor(c.day / sd), season = c.season || seasons[(turn + (W.first_season || 0)) % seasons.length];
   const into = (c.day % sd) + (c.minute + frac) / (W.day || 1440);                // days since this season began
   const sky = frame.sky || {sky: 'clear', wind: 0, snow: 0};
-  return look(season, {mix: turn === 0 ? 1 : into, snow: sky.snow, wind: sky.wind, sky: sky.sky, rows: W.rows});       // a world's first season was always there
+  const dry = frame.calamity && frame.calamity.kind === 'drought' && frame.calamity.upon ? 1 : 0;       // (a drought: the land straw-coloured)
+  return look(season, {mix: turn === 0 ? 1 : into, snow: sky.snow, wind: sky.wind, sky: sky.sky, rows: W.rows, dry, world: W.look});       // a world's first season was always there (and a world of 8.0 its own look)
+}
+
+/* The light of the hour (8.4): how dark it is (0 by day, 1 at night), how warm (the gold before sunset, the pink after
+   sunrise: 0 to 1) and which of the two. The town's night is the same all year (that is when the world sleeps), but the
+   evening darkens sooner the nearer winter is: a winter's evening is dark long before the town goes to bed, with its
+   windows and lanterns lit; a summer's evening is golden until late. Deep night (from an hour after the town's night
+   begins) is as it always was. */
+const EARLY = {summer: 0, spring: 40, autumn: 75, winter: 130};          // minutes by which the evening darkens before the town's night
+const clamp01 = x => Math.max(0, Math.min(1, x));
+export function lightOf(minute, season, W) {
+  const [dusk, dawn] = (W && W.night) || [1320, 360], early = EARLY[season] || 0, set = dusk - early;
+  let dark = 0;
+  if (minute >= set) dark = (minute - set) / (60 + early);               // the evening's twilight, then night: full an hour after the town's night begins
+  else if (minute < dawn - 60) dark = 1;
+  else if (minute < dawn) dark = (dawn - minute) / 60;
+  let warm = 0, kind = '';
+  if (minute >= set - 150 && minute < set + 50) { kind = 'dusk'; warm = minute < set ? (minute - set + 150) / 150 : 1 - (minute - set) / 50; }
+  else if (minute >= dawn - 20 && minute < dawn + 100) { kind = 'dawn'; warm = minute < dawn + 20 ? (minute - dawn + 20) / 40 : 1 - (minute - dawn - 20) / 80; }
+  return {dark: clamp01(dark), warm: clamp01(warm), kind};
 }
 
 /* What falls, and how hard: each eases towards what the sky asks for, so that rain sets in and stops. */
@@ -32,6 +52,31 @@ function want(sky, winter) {
   const s = sky.sky, wind = sky.wind || 0;
   return {rain: s === 'rain' ? 0.55 : s === 'storm' && !winter ? 1 : 0, snow: s === 'snow' ? 0.6 : s === 'storm' && winter ? 1 : 0, fog: s === 'fog' ? 1 : 0,
     gloom: s === 'storm' ? 1 : s === 'rain' || s === 'snow' ? 0.45 : s === 'cloudy' || s === 'fog' ? 0.22 : 0, wind: s === 'storm' ? Math.max(0.7, wind) : wind};
+}
+
+/* A sign in the sky, sent by whoever watches the town: a rainbow by day, a light with a long tail by night. `f`: how
+   far through its time it is (0 to 1). It comes and goes softly; the comet crosses the sky meanwhile. */
+export function drawSign(g, cw, ch, dpr, kind, f, t) {
+  const a = Math.max(0, Math.min(1, f * 8, (1 - f) * 8));
+  if (!(a > 0)) return;
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  if (kind === 'rainbow') {
+    const cx = cw / 2, cy = ch * 1.02, R = Math.max(cw * 0.47, ch * 0.74), band = Math.max(6, R * 0.02);
+    g.lineCap = 'butt'; g.lineWidth = band + 0.6;
+    ['226,74,74', '240,150,60', '245,214,80', '110,190,100', '90,150,220', '140,110,200'].forEach((c, i) => {
+      g.strokeStyle = `rgba(${c},${0.5 * a})`; g.beginPath(); g.ellipse(cx, cy, R - i * band, (R - i * band) * 0.84, 0, Math.PI, 2 * Math.PI); g.stroke();
+    });
+  } else {                               // from the right to the left, slowly, its tail behind it
+    const x = cw * (0.84 - 0.6 * f), y = ch * (0.1 + 0.07 * f), len = Math.min(cw * 0.3, 320), tx = x + len * 0.98, ty = y - len * 0.2;
+    const tail = g.createLinearGradient(x, y, tx, ty);
+    tail.addColorStop(0, `rgba(255,248,220,${0.85 * a})`); tail.addColorStop(0.25, `rgba(190,220,255,${0.4 * a})`); tail.addColorStop(1, 'rgba(160,200,255,0)');
+    g.fillStyle = tail; g.beginPath(); g.moveTo(x, y - 3.2); g.lineTo(tx, ty - 15); g.lineTo(tx, ty + 11); g.lineTo(x, y + 3.2); g.closePath(); g.fill();
+    const glow = g.createRadialGradient(x, y, 0, x, y, 26);
+    glow.addColorStop(0, `rgba(255,255,240,${a})`); glow.addColorStop(0.3, `rgba(220,235,255,${0.5 * a})`); glow.addColorStop(1, 'rgba(200,225,255,0)');
+    g.fillStyle = glow; g.beginPath(); g.arc(x, y, 26, 0, 7); g.fill();
+    g.fillStyle = `rgba(255,255,255,${a})`; g.beginPath(); g.arc(x, y, 3.2 + 0.5 * Math.sin(t / 180), 0, 7); g.fill();
+  }
+  g.setTransform(1, 0, 0, 1, 0, 0);
 }
 
 /* Draw the sky's doings over the finished picture. g is in device pixels; cw, ch are the canvas in CSS pixels. */

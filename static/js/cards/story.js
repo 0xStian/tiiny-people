@@ -1,12 +1,14 @@
 /* The town's story: each day told by its chronicler, then what happened as cards (a talk with its words, a building
    with who laid it out and who helped, a vote with who was for and against), each with a way to go and look. */
-import { A, el, bus, get, post, kept, when, dayOf, pretty, kindWord, aKind, cap, list, plural, madeWord, TRADE, HOUSE, goods, pro, onlooker } from '../util.js';
+import { A, el, bus, get, post, kept, when, dayOf, pretty, kindWord, aKind, cap, list, plural, madeWord, TRADE, HOUSE, goods, pro, sexOf, onlooker } from '../util.js';
 import { icon } from '../icons.js';
 import { chip } from '../faces.js';
 import { openCard, cardOn } from './base.js';
 import { betterChat } from './tiiny.js';
-import { lookAt } from '../world.js';
+import { lookAt, PLACE_A } from '../world.js';
 import { hear } from '../sound.js';
+import { viewPainting } from './ours.js';
+import { taleText, taleTone, taleIcon } from '../tales.js';
 
 let me = null;
 /* A vote on a custom, in words: taken up or not; or, for one that was put to the vote again, given up or kept. And what
@@ -19,10 +21,12 @@ function changes(c) {
   const gone = (c.ended || []).map(k => ENDED[k]).filter(Boolean);
   return (c.kept ? `From now on: ${c.does}` : `It would have meant: ${c.does}`) + (gone.length ? ` With it, ${gone.join(' and ')} ended.` : '');
 }
-const FILTERS = [['all', 'All'], ['talk', 'Talk'], ['building', 'Building'], ['made', 'Made'], ['family', 'Family'], ['custom', 'Customs'], ['wild', 'The land & guests'], ['thought', 'Thoughts']];
-const IN = {talk: ['talk', 'said', 'tale'], building: ['site', 'built', 'abandoned', 'storm', 'age', 'paved', 'raised', 'moved', 'heir', 'wall'], family: ['born', 'died', 'pair', 'funeral', 'dream', 'titled', 'vision', 'led'], custom: ['custom', 'assembly', 'feast'], made: ['made', 'gave', 'broke', 'skilled'], thought: ['plan', 'note'],
-  wild: ['wolves', 'bitten', 'raid', 'taken', 'herded', 'lambs', 'guest', 'trade', 'joined', 'turned', 'discovered', 'sighted', 'dog']};
-const ICON = {tale: 'book', titled: 'crown', dog: 'heart', vision: 'moon', led: 'walk', discovered: 'compass', sighted: 'eye', wolves: 'wolf', bitten: 'wolf', raid: 'wolf', taken: 'wolf', herded: 'sheep', lambs: 'sheep', guest: 'pack', trade: 'pack', joined: 'heart', turned: 'walk', talk: 'chat', said: 'chat', site: 'flag', built: 'hammer', born: 'sprout', died: 'feather', custom: 'scroll', assembly: 'scroll', made: 'hammer', gave: 'cloak', broke: 'bolt', skilled: 'crown', age: 'crown', paved: 'stone', raised: 'home', moved: 'home', heir: 'home', wall: 'wall', dream: 'star', pair: 'heart', catch: 'star', feast: 'star', funeral: 'feather', abandoned: 'leaf', plan: 'sun', note: 'moon', storm: 'storm', quarrel: 'bolt', madeup: 'heart'};
+const FILTERS = [['all', 'All'], ['talk', 'Talk'], ['building', 'Building'], ['made', 'Made'], ['family', 'Family'], ['custom', 'Customs'], ['wild', 'The land & guests'], ['sky', 'The sky'], ['hard', 'Hard times'], ['ours', 'Ours'], ['thought', 'Thoughts']];
+const IN = {talk: ['talk', 'said', 'tale'], building: ['ambition', 'founded', 'site', 'built', 'abandoned', 'storm', 'age', 'paved', 'raised', 'moved', 'heir', 'wall', 'work'], family: ['born', 'died', 'pair', 'funeral', 'dream', 'titled', 'vision', 'led', 'wed', 'promised', 'of_age', 'taught', 'founders'], custom: ['custom', 'assembly', 'feast', 'elected'], made: ['made', 'gave', 'broke', 'skilled'], thought: ['plan', 'note'],
+  wild: ['wolves', 'bitten', 'raid', 'taken', 'herded', 'lambs', 'guest', 'trade', 'joined', 'turned', 'discovered', 'relic', 'sighted', 'dog', 'incident'], sky: ['deed', 'wish', 'granted', 'unanswered', 'vision'],
+  hard: ['ill', 'recovered', 'omen', 'calamity', 'over', 'burnt', 'doused', 'mended', 'hard'], ours: ['painted', 'year_named', 'verse']};
+const ICON = {ambition: 'flag', founded: 'flag', painted: 'picture', year_named: 'book', verse: 'sound', ill: 'fever', recovered: 'health', omen: 'eye', calamity: 'storm', over: 'sun', burnt: 'flame', doused: 'drop', mended: 'hammer', hard: 'fever',
+  wed: 'rings', promised: 'rings', of_age: 'sprout', taught: 'book', founders: 'feather', elected: 'crown', work: 'star', deed: 'star', wish: 'star', granted: 'heart', unanswered: 'cloud', tale: 'book', titled: 'crown', dog: 'heart', vision: 'moon', led: 'walk', discovered: 'compass', relic: 'compass', sighted: 'eye', wolves: 'wolf', bitten: 'wolf', raid: 'wolf', taken: 'wolf', herded: 'sheep', lambs: 'sheep', guest: 'pack', trade: 'pack', joined: 'heart', turned: 'walk', talk: 'chat', said: 'chat', site: 'flag', built: 'hammer', born: 'sprout', died: 'feather', custom: 'scroll', assembly: 'scroll', made: 'hammer', gave: 'cloak', broke: 'bolt', skilled: 'crown', age: 'crown', paved: 'stone', raised: 'home', moved: 'home', heir: 'home', wall: 'wall', dream: 'star', pair: 'heart', catch: 'star', feast: 'star', funeral: 'feather', abandoned: 'leaf', plan: 'sun', note: 'moon', storm: 'storm', quarrel: 'bolt', madeup: 'heart'};
 const link = (label, fn) => { const b = el('button', 'link', label); b.type = 'button'; b.onclick = fn; return b; };
 
 /* A question about the town as a whole ("who is new here?", "has anyone come close to death?"). Its chronicler answers
@@ -178,13 +182,53 @@ function item(c) {
     c.what === 'begun' ? ' by the hand' : c.what === 'ended' ? ' back' : c.what === 'away' ? ' went on alone' : ''),
     el('p', 'muted', c.what === 'begun' ? `From here on ${pro(((A.cur.by || {})[c.bot] || {}).sex).his} choices were yours.` : c.what === 'ended' && c.since != null ? `Led by you since ${when(c.since)}.` : c.what === 'away' ? 'In character, as before; yours again at your next choice.' : ''));
   else if (kind === 'vision') box.append(el('div', 'line', 'A dream was sent to ', who(c.bot)), el('p', 'quote', `“${c.text}”`), el('p', 'muted', 'Sent by whoever watches the town. It is with the dreamer for a day.'));
+  else if (kind === 'elected') {       // an office filled (one that is not told with its assembly: a town that writes no words)
+    box.append(el('div', 'line', who(c.bot), ` was chosen as the town’s ${c.name}${c.again ? ' again' : ''}, over `, who(c.other)), el('p', 'muted', c.does));
+    const votes = el('div', 'votes', `${c.yes} for`); for (const id of c.for || []) votes.append(who(id)); votes.append(el('span', '', ' · '), `${c.no} for the other`); for (const id of c.against || []) votes.append(who(id)); box.append(votes);
+  } else if (kind === 'work') box.append(el('div', 'line', c.done ? `${cap(c.a)} stands, finished: the last stone by ` : `Stage ${c.level} of ${c.of} of the ${String(c.a).replace(/^an? /, '')} was finished by `, who(c.bot)),
+    c.done && c.does ? el('p', 'muted', c.does.replace('Once it stands, ', 'From now on ')) : null);
+  else if (kind === 'deed') {          // what whoever watches did to the town, and who saw it
+    const what = c.deed === 'gift' ? `A crate with ${c.n} ${c.what} lay by the fire, and nobody had brought it` : c.deed === 'sign' ? (c.sign === 'comet' ? 'A light with a long tail crossed the night sky' : 'A rainbow stood over the town, though no rain had fallen')
+      : c.deed === 'rain' ? `${c.sky === 'snow' ? 'Snow' : 'Rain'} came out of a sky that held none` : 'The sky cleared all at once';
+    box.append(el('div', 'line', what), el('p', 'muted', `Sent by whoever watches the town${c.wish ? ', in answer to a wish' : ''}. ${c.saw.length ? '' : 'Nobody was awake to see it.'}`));
+    if (c.saw.length) box.append(el('div', 'votes', 'seen by', ...c.saw.slice(0, 12).map(who), c.saw.length > 12 ? ` and ${c.saw.length - 12} more` : null));
+  } else if (kind === 'wish') box.append(el('div', 'line', who(c.bot), ` asked whoever watches for ${c.what}, aloud, ${c.at === 'shrine' ? 'at the shrine' : 'by the fire'}`), c.said ? el('p', 'quote', `“${c.said}”`, c.said_t != null ? hear(c.bot, c.said_t) : null) : null);
+  else if (kind === 'granted') box.append(el('div', 'line', 'What ', who(c.bot), ` had asked for came: ${c.what}`), c.said ? el('p', 'quote', `“${c.said}”`, c.said_t != null ? hear(c.bot, c.said_t) : null) : null,
+    el('p', 'muted', c.by === 'deed' ? 'It was granted.' : 'It came by itself, and was taken for an answer.'));
+  else if (kind === 'unanswered') box.append(el('div', 'line', who(c.bot), ` had asked for ${c.what}, and nothing came`));
+  else if (kind === 'ill') box.append(el('div', 'line', who(c.bot), ' fell ill with a fever', c.other ? ', caught from ' : '', c.other ? who(c.other) : ''), el('p', 'muted', c.other ? '' : {cold: 'After a cold night out in the weather.', hunger: 'Hunger had weakened ' + pro(sexOf(c.bot)).him + '.', age: 'Age had weakened ' + pro(sexOf(c.bot)).him + '.'}[c.why] || ''));
+  else if (kind === 'recovered') { box.append(el('div', 'line', who(c.bot), `’s fever passed after ${c.days} days`), el('p', 'muted', c.remedy ? 'A remedy helped.' : ''));
+    if ((c.by || []).length) box.append(el('div', 'votes', 'sat with ' + pro(sexOf(c.bot)).him, ...c.by.map(who))); }
+  else if (kind === 'omen') box.append(el('div', 'line', `An omen: ${c.text}`), el('p', 'muted', `What came of it: ${c.name}, the next day.`));
+  else if (kind === 'calamity') box.append(el('div', 'line', c.what === 'flood' ? 'The water came over its banks' : c.what === 'drought' ? 'A drought began: no rain fell' : 'A blizzard came down on the town'),
+    el('p', 'muted', c.what === 'flood' ? [c.fields && `${plural(c.fields, 'field')} lost what grew on ${c.fields === 1 ? 'it' : 'them'}`, c.paved && `${plural(c.paved, 'stretch')} of paved way ${c.paved === 1 ? 'was' : 'were'} washed out`.replace('stretchs', 'stretches'),
+      c.bridges && `${plural(c.bridges, 'bridge')} needed mending`].filter(Boolean).join('; ') : c.what === 'drought' ? 'The fields ripened half as fast, and the berries were slow to come back.' : 'It snowed without a break: nobody was called out, and whoever was out in it lost strength fast.'));
+  else if (kind === 'over') box.append(el('div', 'line', c.what === 'flood' ? 'The water went back' : c.what === 'drought' ? (c.by === 'rain' ? 'Rain at last: the drought was over' : 'The drought was over') : 'The blizzard passed'));
+  else if (kind === 'burnt' || kind === 'doused') { box.append(el('div', 'line', `In the night ${(c.owners || []).length ? list(c.owners.map(pretty)) + '’s house' : 'a ' + kindWord(c.what)} caught fire` + (kind === 'burnt' ? ', and burnt to the ground' : (c.by || []).length ? ', and was put out' : '; the rain put it out')),
+    el('p', 'muted', kind === 'burnt' ? ((c.lived || []).length ? `${list(c.lived.map(pretty))} had no roof after that.` : '') : c.burnt ? `${c.burnt}% of it had burnt.` : ''));
+    if ((c.by || []).length) box.append(el('div', 'votes', kind === 'burnt' ? 'fought it' : 'put it out', ...c.by.map(who))); }
+  else if (kind === 'mended') box.append(el('div', 'line', who(c.bot), ` mended the ${kindWord(c.what)} the flood had damaged`));
+  else if (kind === 'hard') box.append(el('div', 'line', c.what ? `From here on, hard times (${c.what === 'many' ? 'many' : 'some'})` : 'From here on the town was spared hard times'), el('p', 'muted', c.what ? 'Fevers come, and calamities, each announced a day ahead.' : ''));
+  else if (kind === 'promised') box.append(el('div', 'line', who(c.bot), ' asked ', who(c.other), ' to share a roof, and was told yes'));
+  else if (kind === 'wed') box.append(el('div', 'line', who(c.bot), ' and ', who(c.other), ' share a roof now'), el('p', 'muted', 'Their wedding was put off three times, and they did without the feast.'));
+  else if (kind === 'painted') {                  // their own culture (engine 28)
+    const img = el('img'); img.src = `/api/picture?n=${c.picture}&w=${encodeURIComponent(A.W.name)}-${A.W.seed}`; img.alt = `A painting of ${A.W.name} by ${pretty(c.bot)}`; img.loading = 'lazy';
+    const b = el('button', 'painting small', img); b.type = 'button'; b.title = 'See it large'; b.onclick = () => viewPainting({n: c.picture, t: c.t, bot: c.bot, name: pretty(c.bot), words: c.words, with: c.by, when: c.when});
+    box.append(el('div', 'line', who(c.bot), ' painted the town'), b, c.words ? el('p', 'quote', c.words) : null);
+  }
+  else if (kind === 'year_named') box.append(el('div', 'line', `The year ${c.year + 1} ended: the town will remember it as ${c.name}`));
+  else if (kind === 'verse') box.append(el('div', 'line', who(c.bot), ' sang a new verse of the town’s song', c.feast ? el('span', 'about', c.feast) : null), el('p', 'quote lines', c.text));
+  else if (kind === 'of_age') box.append(el('div', 'line', who(c.bot), ` came of age and took up the trade of a ${c.name}`), c.tool ? el('p', 'muted', `${cap(pro(sexOf(c.bot)).he)} was given ${c.tier === 'iron' ? 'an iron' : 'a stone'} ${c.tool} for it.`) : null);
+  else if (kind === 'taught') box.append(el('div', 'line', who(c.bot), ' showed ', who(c.other), ` how the work is done: ${pretty(c.other)} is ${c.level} at it now`));
+  else if (kind === 'founders') box.append(el('div', 'line', `${c.name} died: the last of those who founded ${A.W.name}`), el('p', 'muted', `None of the founders is left. ${plural(c.alive, 'inhabitant')} live in the town, all of them born here or come from elsewhere.`));
   else if (kind === 'discovered') {
-    const what = {spring: 'a hot spring', stones: 'a ring of old standing stones', greattree: 'a giant tree', beetree: 'a bee tree', crag: 'a lookout crag'}[c.what] || 'a place';
+    const what = PLACE_A[c.what] || 'a place';
     box.append(el('div', 'line', who(c.bot), c.how === 'crag' ? ` saw ${what} from the crag` : ` found ${what}`, c.way ? `, to the ${c.way} of the town` : ', close to the town'),
       el('p', 'muted', (c.name ? `It was named “${c.name}”. ` : '') + `Nobody had known of it: it lies ${plural(c.far, 'step')} from the town’s middle.`));
-  } else if (kind === 'sighted') box.append(el('div', 'line', 'From the crag, ', who(c.bot), ' saw a pack of wolves in the hills, hours before dark'), el('p', 'muted', 'So the town knew what the night would bring.'));
+  } else if (kind === 'relic') box.append(el('div', 'line', who(c.bot), c.place === 'cave' ? ` went into the cave with a torch, and found ${c.what}` : ` found ${c.what} in the old ruins`), c.name ? el('p', 'muted', `At ${c.name}.`) : null);      // (8.4)
+  else if (kind === 'sighted') box.append(el('div', 'line', `From ${c.from || 'the crag'}, `, who(c.bot), ' saw a pack of wolves in the hills, hours before dark'), el('p', 'muted', 'So the town knew what the night would bring.'));
   else if (kind === 'feast' || kind === 'funeral') {      // the town stood together for something other than a vote
-    box.append(el('div', 'line', kind === 'feast' ? `The town kept ${c.name}: ${plural(c.there.length, 'inhabitant')} came` + (c.ate ? `, and ate ${c.ate} food from the store` : '')
+    box.append(el('div', 'line', kind === 'feast' ? `The town kept ${c.name}: ${plural(c.there.length, 'inhabitant')} came` + (c.ate ? `, and ate ${c.ate} food from the store` : '') + (c.wedding ? '. From that evening the two share a roof' : '')
       : `${list(c.names || [])} ${(c.names || []).length > 1 ? 'were' : 'was'} laid to rest: ${plural(c.there.length, 'inhabitant')} stood at the grave`));
     if (kind === 'funeral' && c.there.length) box.append(el('div', 'votes', 'there were', ...c.there.map(who)));
     if (c.lines.length) { const talk = el('div', 'talk'); c.lines.forEach(l => { const said = el('div', 'said loud', el('b', '', pretty(l.bot), hear(l.bot, l.t)), l.text); said.style.borderColor = `hsl(${A.hues[l.bot] ?? 40} 50% 62%)`; talk.append(said); }); box.append(talk); }
@@ -197,6 +241,12 @@ function item(c) {
   else if (kind === 'wall') box.append(el('div', 'line', who(c.bot), c.what === 'planned' ? ` marked out a wall round the town: ${c.of} parts, with ${plural(c.gates, 'gate')} and ${plural(c.towers, 'tower')}`
     : c.closed ? ' set the last stone: the town’s wall is closed' : ` finished ${c.part === 'gate' ? 'a gate' : c.part === 'tower' ? 'a tower' : 'another stretch'} of the town wall (${c.done} of ${c.of} parts stand)`));
   else if (kind === 'paved') box.append(el('div', 'line', c.n <= 4 ? who(c.bot) : '', c.n <= 4 ? ' laid the first stones on the town’s most trodden trail' : `${c.n} stretches of the town’s ways are paved now`));
+  else if (kind === 'ambition') box.append(...(c.what === 'chosen' ? [el('div', 'line', who(c.bot), ` set ${pro(sexOf(c.bot)).his} heart on something: to ${c.text}`)]
+    : c.what === 'fulfilled' ? [el('div', 'line', who(c.bot), c.name ? ` finished ${c.name}: what ${pro(sexOf(c.bot)).he} had set ${pro(sexOf(c.bot)).his} heart on, to ${c.text}` : ` did what ${pro(sexOf(c.bot)).he} had set out to do: to ${c.text}`),
+       ...(c.words ? [el('p', 'quote', c.words)] : [])]
+    : [el('div', 'line', who(c.bot), ` finished ${c.name}, though its maker did not live to see it`)]));
+  else if (kind === 'founded') box.append(el('div', 'line', `The founders came into the land from ${c.side || 'afar'} and chose where ${A.W.name} would stand: ${c.why}`),
+    el('p', 'muted', `${c.for} of ${c.of} were for this place.`), ...(c.words ? [el('div', 'line', who(c.bot), ' said:'), el('p', 'quote', c.words)] : []));
   else if (kind === 'age') box.append(el('div', 'line', `${A.W.name} has grown into a ${c.name}`), el('p', 'muted', `${plural(c.people, 'inhabitant')}, ${c.stands} things built.`));
   else if (kind === 'made') box.append(el('div', 'line', who(c.bot), ` made ${c.first ? 'the town’s first ' + madeWord(c.what, c.tier).replace(/^an? /, '') : madeWord(c.what, c.tier)}`));
   else if (kind === 'gave') box.append(el('div', 'line', who(c.bot), ` made a ${c.what} for `, who(c.to), ', and brought it over'));
@@ -223,6 +273,11 @@ function item(c) {
       for (const id of guest.against || []) votes.append(who(id));
       box.append(votes);
     } else if (guest) box.append(el('p', 'muted', 'Nobody found the words that evening.'));
+    const post = c.elected;            // an office was filled that evening: who was chosen over whom, and who was for which of the two
+    if (post) {
+      box.append(el('p', 'outcome', icon('crown', 14), ' ', `${pretty(post.bot)} was chosen as the town’s ${post.name}${post.again ? ' again' : ''}, over ${pretty(post.other)}.`), el('p', 'muted', post.does));
+      const votes = el('div', 'votes', `${post.yes} for`); for (const id of post.for || []) votes.append(who(id)); votes.append(el('span', '', ' · '), `${post.no} for the other`); for (const id of post.against || []) votes.append(who(id)); box.append(votes);
+    }
     if (c.text) {
       box.append(el('p', 'outcome', icon(c.kept ? 'check' : 'close', 14), ' ', verdict(c)));
       if (changes(c)) box.append(el('p', 'muted', changes(c)));
@@ -231,7 +286,7 @@ function item(c) {
       votes.append(el('span', '', ' · '), icon('close', 14), `${c.no} against`);
       for (const id of c.against || []) votes.append(who(id));
       box.append(votes);
-    } else if (!c.dispute && !guest) box.append(el('p', 'muted', 'Nothing was proposed: they kept each other company.'));
+    } else if (!c.dispute && !guest && !post) box.append(el('p', 'muted', 'Nothing was proposed: they kept each other company.'));
   } else if (kind === 'custom') {
     box.append(el('div', 'line', who(c.bot), c.drop ? (c.kept ? ' proposed to give a custom up, and the town did' : ' proposed to give a custom up, and the town kept it')
       : c.kept ? ' proposed a custom, and the town took it up' : ' proposed a custom, and the town said no'), el('p', 'quote', `“${c.text}”`));
@@ -242,10 +297,18 @@ function item(c) {
     for (const id of c.against || []) votes.append(who(id));
     box.append(votes);
   } else if (kind === 'plan' || kind === 'note') box.append(el('div', 'line', who(c.bot), kind === 'plan' ? ' made a plan' : ' looked back on the day'), el('p', 'quote', c.text));
-  const tone = kind === 'plan' || kind === 'note' ? 'thought' : kind === 'storm' || kind === 'broke' || c.left === 'quarrel' || c.left === 'words' ? 'abandoned' : c.left === 'made up' || kind === 'gave' ? 'born'
+  else if (kind === 'incident') {        // (something happens every day) a moment of an incident, and what was said about it: the bard's song, the finder's words
+    const e = {...c, kind: c.tale};
+    box.append(el('div', 'line', taleText(e).replace(/[.!…]$/, '')), c.words ? el('p', c.tale === 'bard' ? 'quote lines' : 'quote', c.tale === 'bard' ? c.words : `“${c.words}”`) : null,
+      c.words && c.said_by ? el('div', 'votes', c.tale === 'bard' ? 'sung by' : 'said', who(c.said_by)) : null);
+    return el('div', 'item', el('span', `token k-${taleTone(e)}`, icon(taleIcon(e), 17)), box);
+  }
+  const tone = kind === 'founded' || (kind === 'ambition' && c.what !== 'chosen') ? 'built' : kind === 'ambition' ? 'named' : ['ill', 'burnt', 'omen', 'calamity', 'founders'].includes(kind) ? 'died' : ['recovered', 'over', 'doused', 'wed', 'promised', 'of_age', 'painted', 'verse'].includes(kind) ? 'born' : kind === 'year_named' ? 'named' : kind === 'mended' ? 'built' : kind === 'taught' || kind === 'hard' ? 'named'
+    : kind === 'elected' ? 'custom' : kind === 'work' ? 'built' : kind === 'granted' ? 'born' : kind === 'unanswered' ? 'abandoned' : kind === 'deed' || kind === 'wish' ? 'named' : kind === 'plan' || kind === 'note' ? 'thought' : kind === 'storm' || kind === 'broke' || c.left === 'quarrel' || c.left === 'words' ? 'abandoned' : c.left === 'made up' || kind === 'gave' ? 'born'
     : kind === 'dream' || kind === 'pair' || kind === 'feast' || kind === 'lambs' || kind === 'joined' || (kind === 'wolves' && c.what === 'turned') ? 'born' : kind === 'funeral' || kind === 'bitten' || kind === 'wolves' ? 'died'
-    : kind === 'raid' || kind === 'taken' || kind === 'turned' ? 'abandoned' : kind === 'herded' || kind === 'trade' ? 'built' : kind === 'guest' ? 'named' : kind === 'catch' || kind === 'discovered' || kind === 'titled' || kind === 'vision' || kind === 'tale' ? 'named' : kind === 'dog' ? (c.what === 'barked' ? 'died' : 'born') : kind === 'sighted' ? 'died' : kind === 'made' || kind === 'skilled' || kind === 'raised' || (kind === 'wall' && c.what !== 'planned') ? 'built' : kind === 'wall' ? 'site' : kind === 'moved' || kind === 'heir' ? 'named' : kind;
-  return el('div', 'item', el('span', `token k-${tone}`, icon(c.left === 'quarrel' ? 'bolt' : c.left === 'words' ? 'cloud' : c.left === 'made up' ? 'heart' : ICON[kind] || 'info', 17)), box);
+    : kind === 'raid' || kind === 'taken' || kind === 'turned' ? 'abandoned' : kind === 'herded' || kind === 'trade' ? 'built' : kind === 'guest' ? 'named' : kind === 'catch' || kind === 'discovered' || kind === 'relic' || kind === 'titled' || kind === 'vision' || kind === 'tale' ? 'named' : kind === 'dog' ? (c.what === 'barked' ? 'died' : 'born') : kind === 'sighted' ? 'died' : kind === 'made' || kind === 'skilled' || kind === 'raised' || (kind === 'wall' && c.what !== 'planned') ? 'built' : kind === 'wall' ? 'site' : kind === 'moved' || kind === 'heir' ? 'named' : kind;
+  const deedIcon = kind === 'deed' ? {rain: 'rain', clear: 'sun', gift: 'box'}[c.deed] : null;
+  return el('div', 'item', el('span', `token k-${tone}`, icon(c.left === 'quarrel' ? 'bolt' : c.left === 'words' ? 'cloud' : c.left === 'made up' ? 'heart' : deedIcon || ICON[kind] || 'info', 17)), box);
 }
 
 function render() {

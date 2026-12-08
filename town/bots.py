@@ -69,6 +69,16 @@ FEELINGS = {   # a feeling with a cause, in words for a model; {} is what it is 
     "fulfilled": "is happy through and through: what {he} longed for all {his} life has come true ({})",
     "shaken": "is shaken: a wolf went for {him} in the night", "afraid": "is afraid: wolves are about", "welcome": "is glad and a little shy: the town has taken {him} in",
     "merry": "is merry after {}", "comforted": "has taken leave of {} at the graveside, and is a little lighter for it",
+    "amazed": "is amazed: {}", "heard": "is moved: {he} asked for {} and it came", "unheard": "is a little low: {he} asked for {} and nothing came",
+    "eager": "is eager: {he} has set {his} heart on something, to {}", "achieved": "is proud and glad: {he} has done what {he} set out to do, to {}",
+    # (something happens every day)
+    "moved": "is moved: {} sang of the town's past by the fire", "lost": "is lost in the forest, cold and frightened, far from home",
+    "worried": "is worried sick: {} has not come home", "safe": "is safe again: {} found {him} in the forest", "found": "is glad and proud: {he} found {} in the forest",
+    "thankful": "is thankful to {}", "bold": "is proud and still shaking: {he} stood up to a bear with the others", "won": "is proud: {he} won the footrace at {}",
+    "wronged": "is hurt: some in the town think {he} took food from the store", "ashamed": "is ashamed: {he} thought {} had taken food from the store",
+    "cleared": "is relieved: the whole town knows now that {he} took nothing", "frightened": "is frightened: {}",
+    # (more places on the land)
+    "wonder": "wonders who left {} there, long before anyone in the town was born",
 }
 NATURE = {   # the same traits as single words, low and high (for the model that writes: a sentence it would say again, word for word)
     "curious": ("settled", "restless and curious"), "sociable": ("solitary", "sociable"), "hardworking": ("easygoing", "tireless"),

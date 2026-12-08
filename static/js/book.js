@@ -14,12 +14,15 @@ async function open() {
   if (!got.days.length) out.push(el('p', 'empty', 'A day is written into the chronicle at its midnight, in a town with full minds. Come back after the first night.'));
   let year = -1;
   for (const d of got.days) {
-    if (d.year !== year && (year >= 0 || d.year > 0)) out.push(el('p', 'year', `The ${['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth'][d.year] || `${d.year + 1}th`} year`));
+    const named = (got.years || {})[String(d.year)];          // (a year that has ended has a name: its chronicler gave it)
+    if (d.year !== year && (year >= 0 || d.year > 0 || named)) out.push(el('p', 'year', `The ${['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth'][d.year] || `${d.year + 1}th`} year` + (named ? `: ${named}` : '')));
     year = d.year;
     const s = el('section', '', el('h2', '', el('b', '', `Day ${d.day + 1}`), ` · ${d.season}`), el('p', '', d.text));
     if (d.marks.length) s.append(el('ul', '', ...d.marks.map(m => el('li', '', cap(m)))));
     out.push(s);
   }
+  if ((got.stone || []).length) out.push(el('section', '', el('h2', '', el('b', '', 'The stone')), ...got.stone.map(s => el('p', '', `“${s.text}”`, el('small', '', ` carved on day ${Math.floor(s.t / (got.day || 1440)) + 1}`)))));
+  if ((got.song || []).length) out.push(el('section', 'song', el('h2', '', el('b', '', 'The town’s song')), ...got.song.map(v => el('p', 'verse', v.text, el('small', '', ` (${v.name}${v.feast ? ', ' + v.feast : ''})`)))));
   box.replaceChildren(...out);
 }
 open();

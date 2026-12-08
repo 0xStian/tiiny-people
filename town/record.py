@@ -45,6 +45,7 @@ CREATE TABLE IF NOT EXISTS asks (n INTEGER PRIMARY KEY AUTOINCREMENT, at REAL, t
                                  read INTEGER, written INTEGER, prompt TEXT, answer TEXT);
 CREATE INDEX IF NOT EXISTS asks_bot ON asks (bot, tick);
 CREATE TABLE IF NOT EXISTS voices (bot TEXT, model TEXT, kind TEXT, name TEXT, rate REAL, said TEXT, wav BLOB, PRIMARY KEY (bot, model));
+CREATE TABLE IF NOT EXISTS pictures (n INTEGER PRIMARY KEY, tick INTEGER, bot TEXT, model TEXT, data BLOB);
 """
 
 
@@ -62,8 +63,17 @@ ADDED = {11: ("assembly",),
          21: ("laws",),
          22: ("titles", "dog", "visions"),
          23: ("choices",),
-         24: ("play",)}       # (15 was a version in the making: a world it made gets what was still missing)
+         24: ("play",),
+         25: ("watcher", "buildings.shrine", "laws.kinds.calls", "laws.kinds.offering", "laws.kinds.ourselves", "titles.heard"),
+         26: ("works", "greater", "offices", "buildings.lighthouse", "buildings.mill", "buildings.school", "buildings.bathhouse",
+              "laws.kinds.lighthouse", "laws.kinds.mill", "laws.kinds.school", "laws.kinds.bathhouse"),
+         27: ("hard", "ills", "calamities", "kin", "nodes.herbs", "buildings.healer", "make.remedy", "skills.trades.heal", "laws.kinds.apart", "laws.kinds.vigil", "titles.healer"),
+         28: ("culture", "laws.kinds.carve", "laws.kinds.feastday"),
+         30: ("lives", "buildings.orchard", "buildings.garden", "buildings.lookout", "buildings.bench", "buildings.hut", "buildings.cairn", "buildings.tavern", "land.place.orchard", "land.place.garden", "land.place.lookout", "land.place.bench", "land.place.hut", "land.place.cairn", "land.place.tavern"),
+         31: ("storyteller", "nodes.hive"),
+         32: ("places", "nodes.rubble")}       # (15 was a version in the making: a world it made gets what was still missing)
 LEFT_OUT = ("wolves",)       # what a world maker may leave out of a world: a world that could have had it and has not is not given it
+LAND_ONLY = set(ADDED[30]) | set(ADDED[31]) | set(ADDED[32])   # what is given only to a world made from 8.0 on (with a land of its own): a town from before stays exactly as it was
 
 
 def inflate(blob, most: int = 64 * 1024 * 1024) -> bytes:
@@ -147,6 +157,8 @@ class Record:
                 for path in paths if usual and was.isdigit() else ():
                     if int(was) >= since and path in LEFT_OUT:
                         continue                       # its maker chose to do without
+                    if path in LAND_ONLY and not (rules.get("start") or {}).get("land"):
+                        continue                       # (a town from before round 8 stays as it was)
                     have, want, keys = rules, usual, path.split(".")
                     for key in keys[:-1]:
                         have, want = have.setdefault(key, {}) if isinstance(have, dict) else None, (want or {}).get(key)
@@ -163,6 +175,8 @@ class Record:
         changed. A whole part it lacks stays out: its maker may have chosen to do without. Returns what was added."""
         rules, added = self.rules(), []
         for path in [p for n in sorted(ADDED) if n >= 19 for p in ADDED[n]]:       # (19 was the first version a town was run on while it was being built)
+            if path in LAND_ONLY and not (rules.get("start") or {}).get("land"):
+                continue
             keys = path.split(".")
             have, want = rules, usual
             for key in keys[:-1]:
@@ -280,6 +294,20 @@ class Record:
         """Whose voice is which with this model: {bot: (name, rate)}."""
         with self.lock:
             return {b: (n, r) for b, n, r in self.db.execute("SELECT bot, name, rate FROM voices WHERE model = ?", (model,))}
+
+    # -- the town's paintings (engine 28: the "painted" event names one by its number) ------------------------------------
+    def keep_picture(self, tick: int, bot: str, model: str, data: bytes) -> int:
+        """Keep a painting with the world. Returns its number (one more than any before, so that a number is never
+        given twice, also after the town went back to an earlier moment)."""
+        with self.lock:
+            n = (self.db.execute("SELECT MAX(n) FROM pictures").fetchone()[0] or 0) + 1
+            self.db.execute("INSERT INTO pictures VALUES (?, ?, ?, ?, ?)", (n, int(tick), bot, model, data))
+        return n
+
+    def picture(self, n: int) -> bytes:
+        with self.lock:
+            row = self.db.execute("SELECT data FROM pictures WHERE n = ?", (int(n),)).fetchone()
+        return row[0] if row else b""
 
     # -- what the viewer has set for this world ------------------------------------------------------------------------
     def setting(self, key, default=None):

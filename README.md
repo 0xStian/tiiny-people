@@ -36,6 +36,37 @@ winter. The minds are not written by anyone:
 Quietcombe, the town in these pictures, ran for 87 of its days on one Tiiny. All of it is the models' doing: 23,466
 choices and 5,398 lines of talk.
 
+## Every world its own place
+
+A new world is a land of its own: rivers run down from its high ground, with fords where they run shallow, and it has
+a climate (a birch vale, a pine highland, an oak lowland, a reedy marsh or a rocky coast) that sets its trees, its
+colours, its roofs and what the land holds. Its founders come in at the edge of the land, and on the first morning
+each of them is asked where the town is to stand, of three places described in words ("by the river, with stone at
+hand"); one of them says a few words about it. From then on whoever builds chooses where, of two or three places ("a
+house by the water, next to Mira's house"), so every town grows its own way, and its wall follows it round. Each
+house has a shape of its own, and the years show on them: moss on the roofs, ivy up the walls, a sign over the
+workshop. Out on the land lie places nobody knows of yet, of nine kinds, among them a hot spring, a giant tree, a
+lookout crag, the ruins of an old house where the first to look round finds what its people left behind, a waterfall to swim
+under in summer, a cave with paintings on its walls, a lily pond where two who sit together come away closer. And the
+light changes with the hour and the season: a golden summer evening, a winter's evening dark by eight.
+
+And everyone in it wants something beyond today. In the evening, one or two at a time, they set their hearts on
+something that suits them: a work that will carry their name (an orchard, a garden, a lookout on high ground, a bench
+where the view is best, a hut in the woods, a cairn for someone they lost, a tavern), or something to come to (every
+corner of the land, mastery of their trade, peace with someone). The Tiiny chooses which, and says in their own words
+why it matters ("I want a quiet place in the trees where the rain can't find me."). Friends help to build it, and when
+it stands it is theirs: "Mira's orchard". In their free time they fish, swim, slide on the ice, sing by the water,
+whittle, pick flowers and watch the stars.
+
+And something happens every day: a wandering bard sings the town's past by the fire, a peddler sells it bees or a cat
+for the store, a child is lost in the forest and searched for, a bear raids the berry bushes, a star falls in the
+night and someone finds it, an old map leads to what the people before them left behind. A storyteller makes such a
+thing likelier after quiet days; who goes to search or to listen is the Tiiny's choice, and what is said is its own. Leave
+it running and come back hours later: the page opens with what happened while you were away, the weightiest first,
+and flies you round to see each of them.
+
+![Four new worlds after a week, side by side, each with lookouts, gardens, orchards and huts of its inhabitants' own: Birchford among birches on a river with sandy banks, Pinemere along a deep blue lake among dark pines with slate roofs, Saltholm on a rocky island coast in the rain, Reedwater astride a murky river among willows](docs/images/four-lands.png)
+
 ## From a campfire to a city
 
 <table>
@@ -52,6 +83,33 @@ choices and 5,398 lines of talk.
 A camp becomes a village, a village a town, a town a city, and each step asks for more: a city needs eighteen
 inhabitants, twenty-two things built, a smithy and a closed wall. The **Progress** tab keeps count of what a town has
 reached, what it is at, what it could do now and what is still out of reach.
+
+A city is not the end. It can decide at its assembly on a great work, and everyone builds it in three stages: a
+lighthouse that brings the trader more often, a mill and bakery that makes every harvest go further, a school, or a
+bathhouse at the hot spring. A town chooses a speaker, a keeper of the store and a captain of the watch, each for a
+season: two stand for it, each says why, and everyone is for one of them. Standing for keeper of the store, Wimra
+said: *“I gave away my food eight times so you all might eat, and I am not done giving yet.”*
+
+![The four great works, each in its three stages: a lighthouse, a mill and bakery, a school and a bathhouse](docs/images/great-works.png)
+
+Generations pass. Two who are close ask each other to share a roof, and the town keeps their wedding with a feast at
+which each says a vow; a child who comes of age takes up a trade; the skilled show the young how the work is done. And
+if you want hard times, a town gets them: fevers that are caught from one another and seen through with rest, company
+and a remedy from the healer's hut, and once a season a flood, a fire, a drought or a blizzard, each announced by an
+omen the day before.
+
+And a town makes things its own. It carves words into its monument for the days it remembers (*“Quietcombe stands,
+rooted in spring rain.”*), founds feasts for them and keeps them every year, gives each year a name when it ends
+(*the year of the closed wall*), and adds a verse to its own song at every feast. On a Tiiny with a picture model, one
+of them paints the town at the end of each season.
+
+![Four paintings of the same town on wooden boards: standing stones round a fire, red houses above a stone wall, two thatched houses beside a monument under a bridge, and four bridges round a fire](docs/images/paintings.png)
+
+*Quietcombe as four of its inhabitants painted it on a Tiiny, each told what stands in the town. Rokna: “I paint the
+stone monument from the meadow. The centre is the fire at the meeting place.” Mido: “I see the wall and the bridge in
+the rain, with the store at the heart.” Asaro: “I paint the wall and the bridge and the houses with thatch roofs. The
+stone monument stands in the middle.” Luli: “I paint the wall and the bridges with my hands. The fire burns in the
+middle of the town.”*
 
 ![The Progress tab beside the town on day 30: camp, village and town reached on days 1, 2 and 27, the city next with what it asks for, and under it the tree of what has been reached](docs/images/progress.png)
 
@@ -176,6 +234,20 @@ assembly you can propose a custom in your own words, and vote. Or you come to th
 making and ask to stay. The town decides.
 
 Her body stays hers: she gets hungry and tired, and when you are away she goes on by herself.
+
+## They notice you
+
+![Rokna stands at the shrine and says “You watch over us. Please let the rain fill the fields.”; beside the town the Sky tab lists six deeds and her wish, with a button to grant it](docs/images/sky.png)
+
+They don't know you are there. Send rain out of a clear sky, leave a crate of food by the fire, let a light cross
+the night: one deed a day, and what they make of it is theirs. Some decide that someone watches over the town. Others
+say rain is only rain, and the two have it out:
+
+*“Look at this rain, Asaro! It falls from a sky that was clear. Someone is watching us.” “It is just chance, Mido.
+The clouds gathered and the water fell. There is no watcher here.”*
+
+Those who believe begin to ask: for rain when the fields are dry, for food when the store is empty. You can grant it.
+Once half the town believes, the assembly votes on a name for you, and a believing town builds a shrine.
 
 ## The Tiiny does the thinking
 

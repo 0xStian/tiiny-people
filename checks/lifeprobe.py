@@ -22,7 +22,7 @@ print("loaded before:", [m.split("/")[-1] for m in before], "| loading:", pendin
 if busy or pending:
     sys.exit("the Tiiny is in use: not now")
 tmp = tempfile.mkdtemp()
-rules = host.rules_for({"bots": 10, "season": "autumn"})
+rules = host.rules_for({"classic": True, "bots": 10, "season": "autumn"})
 rec, base = record.Record.create(os.path.join(tmp, "probe.db"), 21, rules, "Harvest")
 day, (cx, cy) = rules["day"], base["center"]
 t0 = base["tick"] = 2 * day + 590                              # the third day of autumn (the harvest feast is today), ten to ten

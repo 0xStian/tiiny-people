@@ -1,7 +1,7 @@
 /* Tiiny People's page. It starts here: the world is fetched, the town is drawn (world.js), and what floats over it
    (hud.js, cards/) is kept up to date. The page only draws: every moment, of now or of the past, comes from the
    server, and a new one arrives over the stream with every tick of the living world. */
-import { A, $, get, post, kept, bus, when, pretty, kindWord, aKind, cap, plural, madeWord, TRADE, list, pro, HOUSE, goods, onlooker } from './util.js';
+import { A, $, get, post, kept, bus, when, pretty, kindWord, aKind, cap, plural, madeWord, TRADE, list, pro, HOUSE, goods, onlooker, whoever } from './util.js';
 import * as world from './world.js';
 import { initHud, onFrame, onStatus, notice, dockState, setPins, addPin, playing, said } from './hud.js';
 import * as past from './past.js';
@@ -13,6 +13,7 @@ import { openBuilding } from './cards/building.js';
 import { openPlace } from './cards/place.js';
 import { openStory } from './cards/story.js';
 import { openTown } from './cards/town.js';
+import { viewPainting } from './cards/ours.js';
 import { openPeople } from './cards/people.js';
 import { openTiiny, betterChat } from './cards/tiiny.js';
 import { openSettings, prefs } from './cards/settings.js';
@@ -20,11 +21,13 @@ import { closeCard, cardOn } from './cards/base.js';
 import { showLobby } from './lobby.js';
 import { voice, voiceAgain, ambience, thunderclap, hum, hit, bell, murmur, crowdSays, howl, bleat } from './sound.js';
 import { falling, thunder, forced } from './weather.js';
+import { taleText, taleIcon, taleTone, taleMs, TALE_PINS } from './tales.js';
+import { openAway } from './cards/away.js';
 
 const boot = text => { $('boot').classList.remove('gone'); $('boot').firstElementChild.textContent = text; };
 
 function status(s) {
-  A.S = {paused: s.paused, why: s.why, kind: s.why_kind, minds: s.minds, tiiny: s.tiiny, thoughts: s.thoughts, hold: s.hold, voices: s.voices,
+  A.S = {paused: s.paused, why: s.why, kind: s.why_kind, minds: s.minds, tiiny: s.tiiny, thoughts: s.thoughts, hold: s.hold, voices: s.voices, paint: s.paint,
     pace: s.pace || s.seconds_per_tick, auto: !!s.auto, quick: s.quick !== false, passing: !!s.passing, choices: s.choices || null, brisk: s.brisk || 0.5};      // the speed that was set, whether the town chooses its own, and whether a night is passing
   if (s.seconds_per_tick) A.W.seconds_per_tick = s.seconds_per_tick;
   if (s.file_mb != null) A.W.file_mb = s.file_mb;
@@ -58,6 +61,28 @@ function news(events) {
     const told = said.n;
     if (e.k === 'greet') world.sign(e.a, 'bang', 1500);      // (a new plan shows by itself: the frame carries what each one has in mind)
     else if (e.k === 'declined') world.sign(e.bot, 'cloud', 5000);
+    else if (e.k === 'ambition') {          // (lives of their own) someone sets its heart on something; it comes true; somebody's work stands
+      const p = pro(sexOf(e.bot));
+      if (e.what === 'chosen') { notice({kind: 'named', ic: 'flag', text: `${who} has set ${p.his} heart on something: to ${e.text}.`, acts: [['Show me', look(e.bot)]], ms: 11000}); world.sign(e.bot, 'bulb', 4000); }
+      else if (e.what === 'fulfilled') { notice({kind: 'built', ic: 'star', ms: 16000, text: e.name ? `${cap(e.name)} stands: ${who} has done what ${p.he} had set ${p.his} heart on, to ${e.text}.` : `${who} has done what ${p.he} had set ${p.his} heart on: to ${e.text}.`,
+        acts: [['Show me', e.building ? site : look(e.bot)]]}); addPin(e.t, 'built'); world.sign(e.bot, 'heart', 6000); }
+      else if (e.what === 'finished') notice({kind: 'built', ic: 'star', ms: 14000, text: `${who} has finished ${e.name}: its maker did not live to see it.`, acts: [['Show me', site]]});
+    }
+    else if (e.k === 'tale') {              // (something happens every day) a moment of an incident: told as it happens, and seen
+      const text = taleText(e), at = e.bot && A.cur && (A.cur.by || {})[e.bot] ? look(e.bot) : e.pos ? () => world.lookAt({pos: e.pos}, 1.5) : null;
+      if (text) notice({kind: taleTone(e), ic: taleIcon(e), text, acts: at ? [['Show me', at]] : [], ms: taleMs(e)});
+      if (TALE_PINS.has(`${e.kind}:${e.what}`)) addPin(e.t, 'tale');
+      if (e.kind === 'star' && e.what === 'fell' && e.pos) world.shootingStar(e.pos);
+      if (e.kind === 'lost' && e.what === 'missing') world.sign(e.bot, 'cloud', 9000);
+      if (['lost:found', 'race:won', 'star:found', 'theft:caught'].includes(`${e.kind}:${e.what}`) && e.bot) world.sign(e.bot, 'heart', 7000);
+      if (e.kind === 'race' && e.what === 'won') crowdSays(true);
+    }
+    else if (e.k === 'founded') {           // (a world of 8.0) the founders have chosen where their town is to stand: there they go
+      A.W.center = e.pos;
+      notice({kind: 'built', ic: 'flag', ms: 20000, text: `The founders have chosen where ${A.W.name} is to stand: ${e.why}. ${e.for} of ${e.of} were for it, and they set off to make camp there.`, acts: [['Show me', () => world.home()]]});
+      addPin(e.t, 'built');
+      if (!A.selected) world.home();
+    }
     else if (e.k === 'site') {
       const what = e.kind === 'bridge' ? `a bridge across ${plural(e.span, 'tile')} of water, ${e.to === 'island' ? 'to land nobody has set foot on' : 'to cut a long way short'}` : e.kind === 'house' ? `a house of ${pro(sexOf(e.bot)).his} own` : aKind(e.kind);
       notice({kind: 'site', ic: e.kind === 'bridge' ? 'bridge' : e.kind === 'house' ? 'home' : 'flag', text: `${who} marked out the place for ${what}.`, acts: [['Show me', site]]}); addPin(e.t, 'site');
@@ -80,16 +105,44 @@ function news(events) {
     else if (e.k === 'dog' && e.what === 'barked') notice({kind: 'died', ic: 'wolf', text: `${e.name || 'The dog'} is barking: wolves are near.`, acts: [['Show me', () => world.lookAt({pos: e.pos}, 1.6)]]});
     else if (e.k === 'titled') { notice({kind: 'named', ic: 'crown', ms: 14000, text: `${who} is called ${e.title} now: ${e.why}.`, acts: [['Show me', look(e.bot)]]}); addPin(e.t, 'titled'); }
     else if (e.k === 'vision') notice({kind: 'tale', ic: 'moon', text: `A dream was sent to ${who}: “${e.text}”`, acts: [['Show me', look(e.bot)]]});
+    else if (e.k === 'deed' && !e.wish) {     // something was done to the town from outside it (one that answers a wish is told with the answer)
+      const saw = e.saw.length ? `${plural(e.saw.length, 'inhabitant')} saw it.` : 'Nobody was awake to see it.', sky = [['What they make of it', () => openTown('sky')]];
+      const text = e.deed === 'gift' ? `A crate with ${e.n} ${e.what} lies by the fire, and nobody brought it. ${saw}` : e.deed === 'sign' ? `${e.sign === 'comet' ? 'A light with a long tail crosses the night sky' : 'A rainbow stands over the town, though no rain fell'}. ${saw}`
+        : e.deed === 'rain' ? `${e.sky === 'snow' ? 'Snow' : 'Rain'} out of a sky that held none. ${saw}` : `The sky clears all at once. ${saw}`;
+      notice({kind: 'named', ic: e.deed === 'gift' ? 'box' : e.deed === 'sign' ? 'star' : e.deed === 'rain' ? 'rain' : 'sun', text, acts: e.pos ? [['Show me', () => world.lookAt({pos: e.pos}, 1.6)], ...sky] : sky, ms: 14000}); addPin(e.t, 'deed');
+    } else if (e.k === 'wish') {              // someone asks whoever watches for something, aloud: it can be granted here (one deed a day)
+      const grant = async () => { const r = await post('/api/grant', {wish: e.wish}); if (r.error && !r.watching) notice({kind: 'abandoned', ic: 'info', text: r.error}); };
+      notice({kind: 'tale', ic: 'star', ms: 40000, text: `${who} asks ${whoever()} for ${e.what}, aloud, ${e.at === 'shrine' ? 'at the shrine' : 'by the fire'}.`,
+        acts: [...(onlooker() ? [] : [['Grant it', grant]]), ['Show me', look(e.bot)], ['Sky', () => openTown('sky')]]}); world.sign(e.bot, 'wish', 6000);
+    } else if (e.k === 'granted') { notice({kind: 'born', ic: 'heart', ms: 14000, text: e.by === 'deed' ? `What ${who} asked for has come: ${e.what}.` : `What ${who} asked for has come by itself: ${e.what}. ${cap(pro(sexOf(e.bot)).he)} takes it for an answer.`, acts: [['Show me', look(e.bot)]]}); world.sign(e.bot, 'heart', 7000); if (e.by === 'deed') addPin(e.t, 'deed'); }
+    else if (e.k === 'unanswered') { notice({kind: 'abandoned', ic: 'cloud', text: `${who} asked for ${e.what}, and nothing came.`, acts: [['Show me', look(e.bot)]]}); world.sign(e.bot, 'cloud', 5000); }
     else if (e.k === 'named' && e.mark) notice({kind: 'named', ic: 'compass', text: `${who} called the ${world.PLACE[e.kind] || 'place'} “${e.name}”.`, acts: [['Show me', () => { openPlace(e.mark); world.lookAt({place: e.mark}, 1.6) || world.lookAt({pos: e.pos}, 1.6); }]]});
     else if (e.k === 'named') notice({kind: 'named', ic: 'star', text: `${who} called the ${kindWord(e.kind)} “${e.name}”.`, acts: [['Show me', () => openBuilding(e.building)]]});
     else if (e.k === 'discovered') {  // a place out on the land that nobody knew of
-      const what = {spring: 'a hot spring', stones: 'a ring of old standing stones', greattree: 'a giant tree', beetree: 'a bee tree', crag: 'a lookout crag'}[e.kind] || 'a place';
+      const what = world.PLACE_A[e.kind] || 'a place';
       notice({kind: 'named', ic: 'compass', text: `${who} ${e.how === 'crag' ? `has seen ${what} from the crag` : `has found ${what}`}${e.way ? `, to the ${e.way} of the town` : ', close to the town'}. Nobody knew of it.`,
         acts: [['Show me', () => { openPlace(e.mark); world.lookAt({place: e.mark}, 1.6) || world.lookAt({pos: e.pos}, 1.6); }]], ms: 14000}); addPin(e.t, 'discovered'); world.sign(e.bot, 'bang', 4000);
-    } else if (e.k === 'sighted') notice({kind: 'died', ic: 'eye', text: `From the crag, ${who} has seen a pack of wolves in the hills: they will come at nightfall.`, acts: [['Show me', look(e.bot)]], ms: 14000});
+    } else if (e.k === 'relic') {     // (8.4) what the first to look round the ruins, or into the cave, found there
+      notice({kind: 'named', ic: 'compass', text: e.kind === 'cave' ? `${who} went into the cave with a torch, and found ${e.what}.` : `${who} has found ${e.what} in the old ruins. Who left it there?`,
+        acts: [['Show me', () => { openPlace(e.mark); world.lookAt({place: e.mark}, 1.6) || world.lookAt({pos: e.pos}, 1.6); }]], ms: 14000}); world.sign(e.bot, 'bang', 4000);
+    } else if (e.k === 'sighted') notice({kind: 'died', ic: 'eye', text: `From ${e.from || 'the crag'}, ${who} has seen a pack of wolves in the hills: they will come at nightfall.`, acts: [['Show me', look(e.bot)]], ms: 14000});
     else if (e.k === 'born') { notice({kind: 'born', ic: 'sprout', text: `${e.name} was born, ${e.sex === 'she' ? 'a girl, ' : e.sex === 'he' ? 'a boy, ' : ''}the child of ${e.parents.map(pretty).join(' and ')}.`, acts: [['Show me', look(e.bot)]], ms: 14000}); addPin(e.t, 'born'); }
     else if (e.k === 'died') { notice({kind: 'died', ic: 'feather', text: `${e.name} died of ${e.why}, ${plural(e.days, 'day')} old.`, ms: 14000}); addPin(e.t, 'died'); }
     else if (e.k === 'abandoned') notice({kind: 'abandoned', ic: 'leaf', text: e.raising ? 'The raising of a house was given up: it stays as it was.' : `The unfinished ${kindWord(e.kind)} was given up.`});
+    else if (e.k === 'custom' && e.law === 'carve') { notice({kind: e.kept ? 'built' : 'custom', ic: 'stone', ms: 16000, acts: [['Read more', () => openTown('ours')]],
+        text: e.kept ? `Words are carved into the town’s stone, as ${who} proposed, ${e.yes} to ${e.no}: “${e.carved}”` : `${who} proposed words for the town’s stone, and the town said no, ${e.no} to ${e.yes}: “${e.name}”`}); if (e.kept) addPin(e.t, 'custom'); }
+    else if (e.k === 'custom' && e.law === 'feastday') { notice({kind: e.kept ? 'born' : 'custom', ic: 'star', ms: 16000, acts: [['Read more', () => openTown('ours')]],
+        text: e.kept ? `${A.W.name} keeps a feast of its own from now on, as ${who} proposed: ${e.feast}, every year on the day ${e.name}.` : `${who} proposed a feast of the town’s own for the day ${e.name}, and the town said no, ${e.no} to ${e.yes}.`}); if (e.kept) addPin(e.t, 'custom'); }
+    else if (e.k === 'year_named') { notice({kind: 'named', ic: 'book', ms: 16000, text: `The year ${e.year + 1} of ${A.W.name} has ended. The town will remember it as ${e.name}.`, acts: [['Read more', () => openTown('ours')]]}); addPin(e.t, 'year_named'); }
+    else if (e.k === 'painted') { const p = {n: e.picture, t: e.t, bot: e.bot, name: pretty(e.bot), words: e.words, with: e.with, when: e.when};
+      notice({kind: 'born', ic: 'picture', ms: 20000, text: `${who} has painted the town` + (e.words ? `: “${e.words}”` : '.'), acts: [['See the painting', () => viewPainting(p)], ['All paintings', () => openTown('ours')]]}); addPin(e.t, 'painted'); }
+    else if (e.k === 'verse') notice({kind: 'tale', ic: 'sound', ms: 14000, text: `A new verse for the town’s song, sung by ${who}: “${e.text.replace(/\n/g, ' / ')}”`, acts: [['The whole song', () => openTown('ours')]]});
+    else if (e.k === 'custom' && e.work) { notice({kind: e.kept ? 'built' : 'custom', ic: 'star', ms: 18000, acts: [['Read more', () => openTown('town')]],
+        text: e.kept ? `The town has decided on a great work: ${who} proposed to build ${e.a}, ${e.yes} to ${e.no}. ${e.does}` : `${who} proposed that the town build ${e.a}, and the town said no, ${e.no} to ${e.yes}.`}); if (e.kept) addPin(e.t, 'custom'); if (e.pos) crowdSays(e.kept); }
+    else if (e.k === 'elected') { notice({kind: 'custom', ic: 'crown', ms: 18000, acts: [['Show me', look(e.bot)], ['Read more', () => openTown('town')]],
+        text: `${who} is the town’s ${e.name}${e.again ? ' again' : ''}, chosen ${e.yes} to ${e.no} over ${pretty(e.other)}. ${e.does}`}); addPin(e.t, 'elected'); crowdSays(true); world.sign(e.bot, 'heart', 7000); }
+    else if (e.k === 'work') { notice({kind: 'built', ic: e.done ? 'star' : 'hammer', ms: e.done ? 20000 : 10000, acts: [['Show me', site]],
+        text: e.done ? `${cap(e.a)} stands, finished: ${who} laid the last stone. ${String(e.does || '').replace('Once it stands, ', 'From now on ')}` : `Stage ${e.level} of ${e.of} of the ${String(e.a).replace(/^an? /, '')} is finished.`}); if (e.done) { addPin(e.t, 'work'); world.sign(e.bot, 'heart', 7000); } }
     else if (e.k === 'custom') { notice({kind: 'custom', ic: 'scroll', text: e.drop ? (e.kept ? `The town gave up a custom: “${e.was}”` : `${who} wanted a custom gone, and the town kept it: “${e.was}”`)
         : e.kept ? `The town took up a custom ${who} proposed: “${e.text}”` + (e.does ? ` ${e.does}` : '') : `${who} proposed a custom, and the town said no: “${e.text}”`, acts: [['Read more', openStory]], ms: e.does ? 18000 : 14000}); if (e.kept) addPin(e.t, 'custom'); if (e.pos) crowdSays(e.kept); }
     else if (e.k === 'age') { notice({kind: 'built', ic: 'crown', text: `${A.W.name} has grown into a ${e.name}: ${plural(e.people, 'inhabitant')}, ${e.stands} things built.`, acts: [['Read more', openTown], ['Watch how it grew', openFilm]], ms: 16000}); addPin(e.t, 'age'); }
@@ -103,7 +156,7 @@ function news(events) {
       world.ring(e.pos[0], e.pos[1]); bell(e.kind === 'funeral' ? 0.5 : 1);
       const where = e.site ? 'at the meeting place' : 'round a fire in its middle';
       notice({kind: e.kind === 'funeral' ? 'died' : 'tale', ic: e.kind === 'funeral' ? 'feather' : e.kind === 'feast' ? 'star' : 'chat', acts: [['Show me', () => world.lookAt({pos: e.pos}, 1.5)]], ms: 12000,
-        text: e.kind === 'funeral' ? `The bell tolls: ${list(e.names)} ${e.names.length > 1 ? 'are' : 'is'} laid to rest in the graveyard this morning.` : e.kind === 'feast' ? `The bell rings: today is ${e.name}, and the town comes together ${where}.`
+        text: e.kind === 'funeral' ? `The bell tolls: ${list(e.names)} ${e.names.length > 1 ? 'are' : 'is'} laid to rest in the graveyard this morning.` : e.kind === 'feast' && e.wedding ? `The bell rings for ${e.name}: the town comes together ${where} to see the two share a roof.` : e.kind === 'feast' ? `The bell rings: today is ${e.name}, and the town comes together ${where}.`
           : `The bell rings: the town gathers ${where}.`});
     } else if (e.k === 'assembly') {
       const also = (e.shown || []).length ? ` ${pretty(e.shown[0].by)} shows the town ${pro(sexOf(e.shown[0].by)).his} newborn, ${e.shown[0].name}.` : '';
@@ -118,6 +171,28 @@ function news(events) {
     else if (e.k === 'dream') { notice({kind: 'born', ic: 'star', text: `What ${who} longed for all ${pro(sexOf(e.bot)).his} life has come true: ${e.dream}.`, acts: [['Show me', look(e.bot)]], ms: 18000}); addPin(e.t, 'dream'); world.sign(e.bot, 'heart', 8000); }
     else if (e.k === 'pair') { notice({kind: 'born', ic: 'heart', text: `${who} and ${pretty(e.other)} are a pair now.`, acts: [['Show me', look(e.bot)]]}); world.sign(e.bot, 'heart', 6000); world.sign(e.other, 'heart', 6000); }
     else if (e.k === 'catch') notice({kind: 'named', ic: 'star', text: `${who} has caught the biggest fish anyone here has seen: ${e.size} cm.`, acts: [['Show me', look(e.bot)]]});
+    // hard times (7.2): what the sky says is coming, what comes, and how the town gets through it
+    else if (e.k === 'omen') { notice({kind: 'died', ic: e.kind === 'flood' ? 'wave' : e.kind === 'fire' ? 'flame' : e.kind === 'drought' ? 'sun' : 'snow', ms: 20000, acts: [['Read more', () => openTown('town')]],
+        text: `An omen: ${e.text}`}); }
+    else if (e.k === 'calamity' && e.kind === 'fire') { notice({kind: 'died', ic: 'flame', ms: 20000, acts: [['Show me', site]],
+        text: `Fire! ${(e.owners || []).length ? list(e.owners.map(pretty)) + '’s house' : 'A ' + kindWord(e.of)} is burning. Whoever comes with water puts it out; left alone, it burns to the ground.`}); addPin(e.t, 'calamity'); }
+    else if (e.k === 'calamity') { notice({kind: 'died', ic: e.kind === 'flood' ? 'wave' : e.kind === 'drought' ? 'sun' : 'snow', ms: 18000, acts: [['Read more', () => openTown('town')]],
+        text: e.kind === 'flood' ? 'The water has come over its banks.' + (e.fields ? ` ${plural(e.fields, 'field')} by the water ${e.fields === 1 ? 'has' : 'have'} lost what grew on ${e.fields === 1 ? 'it' : 'them'}.` : '') + (e.bridges ? ` ${e.bridges === 1 ? 'A bridge needs' : plural(e.bridges, 'bridge') + ' need'} mending.` : '')
+          : e.kind === 'drought' ? 'A drought: no rain will fall for days, and the fields ripen slowly. Rain sent from the Sky tab ends it.' : 'A blizzard: it snows without a break. Nobody goes out who can help it.'}); addPin(e.t, 'calamity'); }
+    else if (e.k === 'over' && e.kind !== 'fire') notice({kind: 'born', ic: 'sun', text: e.kind === 'flood' ? 'The water has gone back.' : e.kind === 'drought' ? (e.by === 'rain' ? 'Rain at last: the drought is over.' : 'The drought is over.') : 'The blizzard has passed.'});
+    else if (e.k === 'doused') { notice({kind: 'born', ic: 'drop', text: `The fire is out: ${(e.by || []).length ? list(e.by.map(pretty)) + ' put it out' : 'the rain put it out'}${e.burnt ? `, with ${e.burnt}% of it burnt` : ''}.`, acts: [['Show me', site]], ms: 14000}); (e.by || []).forEach(k => world.sign(k, 'heart', 5000)); }
+    else if (e.k === 'burnt') { notice({kind: 'died', ic: 'flame', text: `${(e.owners || []).length ? list(e.owners.map(pretty)) + '’s house' : 'A ' + kindWord(e.kind)} has burnt to the ground.` + ((e.lived || []).length ? ` ${list(e.lived.map(pretty))} ${e.lived.length > 1 ? 'have' : 'has'} no roof now.` : ''), ms: 18000}); addPin(e.t, 'burnt'); }
+    else if (e.k === 'mended') notice({kind: 'built', ic: 'hammer', text: `${who} has mended the ${kindWord(e.kind)} the flood damaged.`, acts: [['Show me', site]]});
+    else if (e.k === 'ill') { notice({kind: 'abandoned', ic: 'fever', text: `${who} has a fever${e.from ? `, caught from ${pretty(e.from)}` : e.why === 'cold' ? ' after a cold night' : e.why === 'hunger' ? ': hunger has weakened ' + pro(sexOf(e.bot)).him : ''}. It passes with rest, and sooner with someone by ${pro(sexOf(e.bot)).his} side.`, acts: [['Show me', look(e.bot)]], ms: 12000}); world.sign(e.bot, 'ill', 6000); }
+    else if (e.k === 'recovered') notice({kind: 'born', ic: 'health', text: `${who}’s fever has passed after ${e.days} days` + ((e.by || []).length ? `: ${list(e.by.map(pretty))} sat with ${pro(sexOf(e.bot)).him}` : '') + (e.remedy ? ', and a remedy helped.' : '.'), acts: [['Show me', look(e.bot)]]});
+    else if (e.k === 'hard') notice({kind: 'tale', ic: 'fever', text: e.kind ? `Hard times from now on (${e.kind === 'many' ? 'many' : 'some'}): fevers come, and calamities, each announced by an omen a day ahead.` : 'The town is spared hard times from now on.'});
+    // generations (7.2): weddings, coming of age, the last of the founders
+    else if (e.k === 'promised') { notice({kind: 'born', ic: 'rings', text: `${who} asked ${pretty(e.other)} to share a roof, and ${pretty(e.other)} said yes. The two are wed when the bell next rings in the evening.`, acts: [['Show me', look(e.bot)]], ms: 16000}); world.sign(e.bot, 'heart', 6000); world.sign(e.other, 'heart', 6000); }
+    else if (e.k === 'wed' && !e.name) notice({kind: 'born', ic: 'rings', text: `${who} and ${pretty(e.other)} share a roof now: their wedding was put off three times, and they did without the feast.`, acts: [['Show me', look(e.bot)]]});
+    else if (e.k === 'wed') { addPin(e.t, 'wed'); world.sign(e.bot, 'heart', 8000); world.sign(e.other, 'heart', 8000); }
+    else if (e.k === 'of_age') { notice({kind: 'born', ic: 'sprout', text: `${who} has come of age and takes up the trade of a ${e.name}` + (e.tool ? `, and is given ${e.tier === 'iron' ? 'an iron' : 'a stone'} ${e.tool} for it.` : '.'), acts: [['Show me', look(e.bot)]], ms: 14000}); world.sign(e.bot, 'heart', 5000); }
+    else if (e.k === 'taught' && e.level) notice({kind: 'named', ic: 'book', text: `${who} has shown ${pretty(e.other)} how the work is done: ${pretty(e.other)} is ${e.level} at it now.`, acts: [['Show me', look(e.other)]]});
+    else if (e.k === 'founders') { notice({kind: 'died', ic: 'feather', text: `${e.name} was the last of those who founded ${A.W.name}. None of them is left.`, ms: 20000}); addPin(e.t, 'founders'); }
     else if (e.k === 'wolves' && e.what === 'came') {          // out of the dark: they are heard before they are seen
       howl(); setTimeout(howl, 9000);
       notice({kind: 'died', ic: 'wolf', text: e.ready ? `Wolves: ${e.n} of them have come out of the dark, as was seen from the crag. Someone stands ready at the tower, and the town sleeps on.`
@@ -147,17 +222,32 @@ function news(events) {
   }
 }
 
-/* What happened since this browser last looked. */
+/* What happened since this browser last looked (8.3). Where it was away half an hour or more (closed, or out of sight),
+   the page opens with the headlines of that time (cards/away.js); a shorter while that the town ran far on gets a
+   notice. And while the page is out of sight, its tab counts the headlines (what gets a mark on the ribbon) nobody saw. */
+const AWAY = 30 * 60 * 1000;
+let unseen = 0;
+const title = () => { document.title = (unseen ? `(${unseen}) ` : '') + `${A.W.name} · Tiiny People`; };
 async function away() {
-  const key = `:seen:${A.W.name}:${A.W.seed}`, seen = Number(kept.get(key) || 0);
-  setInterval(() => kept.set(key, A.W.last), 5000);
-  if (!seen || A.W.last - seen < 180 || seen < A.W.first) return;
-  const cards = (await get(`/api/story?from=${seen}&to=${A.W.last}`)).cards, n = k => cards.filter(c => c.kind === k).length;
-  const bits = [n('built') && plural(n('built'), 'building') + ' finished', n('site') && plural(n('site'), 'site') + ' marked out', n('born') && plural(n('born'), 'child') .replace('childs', 'children') + ' born',
-    n('died') && `${n('died')} died`, (n('custom') + cards.filter(c => c.kind === 'assembly' && c.text).length) && plural(n('custom') + cards.filter(c => c.kind === 'assembly' && c.text).length, 'custom') + ' proposed', n('talk') && plural(n('talk'), 'talk'),
-    cards.some(c => c.kind === 'guest' && c.who === 'trader') && 'the trader came by', cards.some(c => (c.kind === 'assembly' && c.stranger && c.stranger.stays) || c.kind === 'joined') && 'a stranger was taken in',
-    cards.filter(c => c.kind === 'wolves' && c.what === 'came').length && plural(cards.filter(c => c.kind === 'wolves' && c.what === 'came').length, 'night') + ' with wolves'].filter(Boolean);
-  notice({kind: 'tale', ic: 'story', text: `While you were away (since ${when(seen)}): ${bits.length ? bits.join(', ') : 'a quiet time'}.`, acts: [['Read the story', openStory]], ms: 20000});
+  const key = `:seen:${A.W.name}:${A.W.seed}`;
+  let seen = {};
+  try { const v = JSON.parse(kept.get(key) || '{}'); seen = typeof v === 'number' ? {t: v, at: 0} : v || {}; } catch (e) { seen = {}; }      // (until 8.3 only the moment was kept)
+  const keep = () => { if (!document.hidden && A.live) kept.set(key, JSON.stringify({t: A.W.last, at: Date.now()})); };
+  setInterval(keep, 5000);
+  let hidden = null;
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { hidden = {t: A.W.last, at: Date.now()}; return; }
+    unseen = 0; title(); keep();
+    if (hidden && A.live && Date.now() - hidden.at >= AWAY && A.W.last - hidden.t >= 60) openAway(hidden.t, A.W.last, Date.now() - hidden.at);
+    hidden = null;
+  });
+  bus.on('pinned', () => { if (document.hidden && A.live) { unseen++; title(); } });
+  if (!seen.t || seen.t < A.W.first || A.W.last - seen.t < 60) return;
+  if (!seen.at || Date.now() - seen.at >= AWAY) return openAway(seen.t, A.W.last, seen.at ? Date.now() - seen.at : 0);
+  if (A.W.last - seen.t < 180) return;
+  const got = await get(`/api/away?from=${seen.t}&to=${A.W.last}`).catch(() => null);
+  if (got && got.heads) notice({kind: 'tale', ic: 'clock', ms: 20000, text: `While you were away (since ${when(seen.t)}): ` + (got.heads.length ? got.heads[0].text : 'a quiet time.'),
+    acts: got.heads.length > 1 ? [['What else happened', () => openAway(seen.t, A.W.last, Date.now() - seen.at)]] : [['Read the story', openStory]]});
 }
 
 /* Said once for a town, in this browser: its words are written by a chat model, and a better one is on the Tiiny.
@@ -210,7 +300,7 @@ async function start() {
   past.setup(frame, playing, onStatus);
   bus.on('seek', past.seek); bus.on('live', past.goLive); bus.on('play', past.toggle); bus.on('moment', past.moment); bus.on('speed', past.setSpeed);
   bus.on('followed', onFrame);
-  bus.on('progress', () => openTown('progress'));
+  bus.on('progress', () => openTown('progress')); bus.on('sky', () => openTown('sky'));
   bus.on('notice', notice);                                 // (a part of the page that has something to say, without knowing how it is said)
   if (!onlooker()) lead.resume();                           // someone may be led already (the page was loaded anew)           // the stage in the corner badge was pressed
   bus.on('lookat', what => world.lookAt(what, 1.5));        // something without a card of its own: a stretch of the wall

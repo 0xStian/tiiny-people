@@ -1,6 +1,6 @@
 """How towns fare over many days with the stand-in minds (no Tiiny): does anyone starve, what gets built, are children
 born, do they gather when the bell rings. One world per kind of land and seed, each in a process of its own.
-usage: balance.py [DAYS] [SEEDS…] [short] [bold | none]      (short: short lives; bold, none: the wolves of these lands;
+usage: balance.py [DAYS] [SEEDS…] [short] [bold | none] [some | many]      (short: short lives; bold, none: the wolves of these lands; some, many: hard times;
                                                               with TIINY_PEOPLE_NAPS=1 nobody sleeps through the night, as before 5.0)"""
 import json, os, sys, time
 from concurrent.futures import ProcessPoolExecutor
@@ -15,9 +15,9 @@ LANDS = {"valley": {"shape": "valley", "water": 0.5, "forest": 0.5, "rock": 0.5}
 
 
 def run(job):
-    shape, seed, days, life, wolves = job
+    shape, seed, days, life, wolves, hard = job
     from town import engine, host, minds
-    rules = host.rules_for({"bots": 10, "map": LANDS[shape], "life": life, "wolves": wolves})
+    rules = host.rules_for({"classic": True, "bots": 10, "map": LANDS[shape], "life": life, "wolves": wolves, "hard": hard})
     for part, key in (("crops", "step"), ("crops", "aside")):          # (CROPS_STEP, CROPS_ASIDE in the environment: to try the rule for fields with other numbers; CROPS=0: without it)
         if os.environ.get(f"{part.upper()}_{key.upper()}"):
             rules[part][key] = int(os.environ[f"{part.upper()}_{key.upper()}"])
@@ -33,6 +33,8 @@ def run(job):
     met = {"titles": [], "dog": None, "dog_owner": "", "dog_name": "", "barked": 0, "dog_left": 0}       # meeting them: bynames earned, and the dog
     laws = {"taken": [], "down": [], "ended": [], "stayed": [], "planted": 0, "rest_days": 0, "watches": 0}      # customs that count: taken up, voted down, given up again, put to the vote and kept
     land = {"found": [], "visits": {}, "sighted": [], "ready": 0, "seen": {}, "walks": [0, 0], "outposts": {}, "honey": 0, "loose": 0}       # the land's places: when each was found and how, who went there, how much of the land was looked at
+    rough = {"ill": 0, "caught": 0, "well": 0, "days": [], "tended": 0, "remedies": 0, "healer": None, "struck": [], "burnt": 0, "doused": 0, "fever_deaths": 0}      # hard times (7.2)
+    kin = {"weddings": [], "quiet": 0, "of_age": [], "taught": 0, "founders": None}        # generations (7.2)
     s = engine.new_world(seed, rules)
     wild["sheep0"] = len(engine._beasts(s, "sheep"))
     mind = minds.Scripted(seed)
@@ -52,6 +54,31 @@ def run(job):
                 land["walks"][0] += cmd["intent"] == "explore"
         for e in told + engine.step(s, rules):
             k = e["k"]
+            if k == "ill":
+                rough["ill"] += 1; rough["caught"] += e["why"] == "caught"
+            elif k == "recovered":
+                rough["well"] += 1; rough["days"].append(e["days"])
+            elif k == "tended":
+                rough["tended"] += 1
+            elif k == "made" and e["what"] == "remedy":
+                rough["remedies"] += 1
+            elif k == "built" and e["kind"] == "healer":
+                rough["healer"] = rough["healer"] or days_of()
+            elif k == "calamity":
+                rough["struck"].append((days_of(), e["kind"]))
+            elif k in ("burnt", "doused"):
+                rough[k] += 1
+            elif k == "died" and e["why"] == "a fever":
+                rough["fever_deaths"] += 1
+            elif k == "wed":
+                if e.get("name"): kin["weddings"].append(days_of())
+                else: kin["quiet"] += 1
+            elif k == "of_age":
+                kin["of_age"].append((days_of(), e["trade"]))
+            elif k == "taught" and e.get("level"):
+                kin["taught"] += 1
+            elif k == "founders":
+                kin["founders"] = days_of()
             if k == "titled":
                 met["titles"].append((days_of(), e["title"]))
             elif k == "dog" and e["what"] == "stays":
@@ -183,7 +210,7 @@ def run(job):
            "fields": sum(1 for b in s["buildings"].values() if b["kind"] == "field"),
            "trails": sum(1 for v in (s.get("trails") or {}).values() if v >= rules["trails"]["trail"]), "low": round(low, 1), "next": engine._next_age(s, rules), "lived": lived,
            "land": dict(land, there=[m["kind"] for m in (s.get("marks") or {}).values()]), "laws": dict(laws, kept=sorted(engine.laws(s, rules))), "met": dict(met, owner=next((q.get("owner", "") for q in engine._beasts(s, "dog")), "")),
-           "graves": len(s.get("graves") or []), "far": sorted(round(engine.dream_of(s, rules, b)[0], 2) for b in s["bots"].values() if b.get("came_true") is None),
+           "rough": rough, "kin": kin, "graves": len(s.get("graves") or []), "far": sorted(round(engine.dream_of(s, rules, b)[0], 2) for b in s["bots"].values() if b.get("came_true") is None),
            "wild": dict(wild, sheep=[sum(1 for q in engine._beasts(s, "sheep") if q.get("pen")), sum(1 for q in engine._beasts(s, "sheep") if not q.get("pen"))],
                         newcomers=sum(1 for b in s["bots"].values() if b.get("came") is not None), shepherd=bool(engine.trades(s, rules).get("herd")))}
     return {"land": shape, "seed": seed, "alive": len(s["bots"]), "she": she, "he": len(s["bots"]) - she, "born": born, "died": died, "bells": bells, "held": len(seen), "chose": chose, "days": days,
@@ -196,8 +223,9 @@ if __name__ == "__main__":
     days = int(sys.argv[1]) if len(sys.argv) > 1 else 30
     life = "short" if "short" in sys.argv[2:] else "normal"       # with short lives the old die within weeks: for burials, and a second generation
     wolves = next((x for x in sys.argv[2:] if x in ("bold", "none", "shy")), "shy")
+    hard = next((x for x in sys.argv[2:] if x in ("some", "many")), "none")
     seeds = [int(x) for x in sys.argv[2:] if x.isdigit()] or [3, 11]
-    jobs = [(shape, seed, days, life, wolves) for shape in ("valley", "lakeside", "forest", "highlands", "island") for seed in seeds]
+    jobs = [(shape, seed, days, life, wolves, hard) for shape in ("valley", "lakeside", "forest", "highlands", "island") for seed in seeds]
     with ProcessPoolExecutor(max_workers=int(os.environ.get("WORKERS", 4))) as pool:       # (four at a time: a town may be running on this computer)
         for r in pool.map(run, jobs):
             hunger = sum(1 for w in r["died"] if w.startswith("hunger"))
@@ -216,6 +244,10 @@ if __name__ == "__main__":
             G = o["land"]
             print(f"          the land: places there {G['there']}; found (day, what, steps from the middle) {G['found']}; parts looked at by day {json.dumps(G['seen'])}; walks to look around {G['walks'][0]}, of which to somewhere new {G['walks'][1]}; "
                   f"visits {json.dumps(G['visits'], sort_keys=True)}; honey taken {G['honey']}, loose stones {G['loose']}; a pack seen from the crag on days {G['sighted']}, a watch ready when it came {G['ready']}×; outposts built on day {json.dumps(G['outposts'], sort_keys=True)}", flush=True)
+            R, K = o["rough"], o["kin"]
+            print(f"          hard times: {R['ill']} fevers ({R['caught']} caught from another), {R['well']} seen through in {sorted(R['days'])} days, {R['fever_deaths']} died of one; sat with {R['tended']}×, remedies brewed {R['remedies']}, "
+                  f"a healer's hut on day {R['healer']}; calamities (day, what) {R['struck']}, fires put out {R['doused']}, houses burnt down {R['burnt']}", flush=True)
+            print(f"          generations: weddings on days {K['weddings']} (and {K['quiet']} without a feast); came of age (day, trade) {K['of_age']}; lessons that made someone practised {K['taught']}; the last founder died on day {K['founders']}", flush=True)
             C = o["laws"]
             print(f"          customs that count: taken up (day, which, for, against) {C['taken']}; voted down {C['down']}; given up again {C['ended']}; put to the vote again and kept {C['stayed']}; "
                   f"kept at the end {C['kept']}; days of rest held {C['rest_days']}; nights someone went to the tower by turn {C['watches']}; trees planted anew {C['planted']}", flush=True)

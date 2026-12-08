@@ -26,7 +26,7 @@ os.makedirs(out, exist_ok=True)
 for n in sizes:
     data = f"{out}/load{n}"
     shutil.rmtree(data, ignore_errors=True); os.makedirs(data)
-    rules = host.rules_for({"bots": 12, "weather": "gentle", "wolves": "none"})
+    rules = host.rules_for({"classic": True, "bots": 12, "weather": "gentle", "wolves": "none"})
     rec, s = record.Record.create(os.path.join(data, "town.db"), 11, rules, "Loadfield")
     town = runner.Town(rec, s, minds.Scripted(11))
     for _ in range(30 * rules["day"] + 9 * 60):             # thirty days with stand-in minds, to a morning

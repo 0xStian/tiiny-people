@@ -63,11 +63,13 @@ class Catalogue(unittest.TestCase):
     def test_a_custom_is_on_offer_once_the_town_has_what_it_is_about(self):
         s, rules = world(7)
         self.assertEqual((engine.offers(s, rules, "b1"), engine.laws(s, rules)), ([], {}))        # a camp with nothing built: nothing fits yet
-        fits = lambda: [k for k in CAT["kinds"] if engine.fits(s, rules, k)]
+        fits = lambda: [k for k in CAT["kinds"] if engine.fits(s, rules, k) and k not in ("carve", "feastday")]       # (what the town makes its own, 7.3: test_culture.py)
         stands(s, "shelter", (-3, 0), "h70")
         self.assertEqual(fits(), ["dusk"])                                      # a roof to go home to: work could be laid down at dark
+        self.assertFalse(engine.fits(s, rules, "feastday"))
         s["age"] = 1
         self.assertEqual(fits(), ["restday", "dusk", "welcome", "sendon"])      # a village: a day of rest, and what to do about strangers
+        self.assertTrue(engine.fits(s, rules, "feastday"))                      # and a feast of its own, for the day it was founded
         stands(s, "shelter", (-5, 2), "h73")
         self.assertIn("flowers", fits())
         stands(s, "shelter", (-5, -2), "h74")
@@ -101,8 +103,9 @@ class Catalogue(unittest.TestCase):
             self.assertEqual(len(on), CAT["offer"])
             self.assertEqual(len({o["id"] for o in on}), CAT["offer"])
             for o in on:
-                self.assertEqual((o["id"], o["text"], o["gist"], o["does"]), (o["law"], engine.law_text(rules, o["law"], "text", o["colour"]),
-                                                                             engine.law_text(rules, o["law"], "gist", o["colour"]), engine.law_text(rules, o["law"], "does", o["colour"])))
+                name = o.get("name") or o.get("carve") or o.get("occasion") or ""          # (a name for whoever watches, words for the stone, the day of a feast of the town's own)
+                self.assertEqual((o["id"], o["text"], o["gist"], o["does"]), (o["law"], engine.law_text(rules, o["law"], "text", o["colour"], name),
+                                                                             engine.law_text(rules, o["law"], "gist", o["colour"], name), engine.law_text(rules, o["law"], "does", o["colour"], name)))
                 self.assertNotIn("{", o["text"] + o["gist"] + o["does"])
             self.assertEqual(on, engine.offers(s, rules, "b1"))                 # (the same evening, the same offer)
             seen |= {o["id"] for o in on}
@@ -121,8 +124,9 @@ class Catalogue(unittest.TestCase):
         self.assertTrue(engine.fits(s, rules, "flowers"))
         keep(s, "sendon")
         self.assertEqual(len(engine.laws(s, rules)), CAT["most"])
-        self.assertEqual([k for k in CAT["kinds"] if engine.fits(s, rules, k)], ["welcome"])      # only what would take another's place: to welcome strangers ends sending them on
-        self.assertEqual([o["id"] for o in offered(s, rules)], ["welcome"])
+        self.assertEqual([k for k in CAT["kinds"] if engine.fits(s, rules, k)], ["welcome", "feastday"])      # only what would take another's place: to welcome strangers ends sending them on
+                                                                                                        # (and a feast of the town's own, which takes no custom's place)
+        self.assertEqual(sorted(o["id"] for o in offered(s, rules)), ["feastday", "welcome"])
 
     def test_who_is_for_what_follows_from_their_nature(self):
         s, rules = town()
@@ -596,8 +600,9 @@ class OwnWords(unittest.TestCase):
         law = {"law": "dusk", "text": "PLAIN", "gist": CAT["kinds"]["dusk"]["gist"]}
         self.assertEqual(society.own_words("We drop our work when the dark falls so we can wake with strength.", law), "We drop our work when the dark falls so we can wake with strength.")
         self.assertEqual(society.own_words("We must stop working when the sun goes down", law), "We must stop working when the sun goes down.")       # a short one that only lacks its full stop gets it
-        for other in ("We share our food with whoever is hungry.", "we stop work at dark.", "", "Stop working at dark!", "We lay down our tools at dark and then we go home and sleep and wake and then we do it all again and"):
-            self.assertEqual(society.own_words(other, law), "PLAIN", other)     # about something else, not begun with “We”, nothing at all, cut off in the middle
+        self.assertEqual(society.own_words("we stop work at dark", law), "we stop work at dark.")      # (some of them write without capitals: that is their manner, and it stands since 7.1)
+        for other in ("We share our food with whoever is hungry.", "", "Stop working at dark!", "Well, stop working at dark.", "We lay down our tools at dark and then we go home and sleep and wake and then we do it all again and"):
+            self.assertEqual(society.own_words(other, law), "PLAIN", other)     # about something else, nothing at all, not begun with “We”, cut off in the middle
         self.assertFalse(society.says("We share our food with whoever is hungry.", CAT["kinds"]["lanterns"]["gist"]))      # (“hungry” is not “hung”)
         self.assertTrue(society.says("We light a lantern by each door.", CAT["kinds"]["lanterns"]["gist"]))
 

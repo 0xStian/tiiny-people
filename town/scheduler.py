@@ -25,7 +25,7 @@ from .tiiny import Unavailable
 # What the Tiiny calls the kinds of model that can do each of a town's jobs. For talk: its "Text Generation" models,
 # and its "Image-Text-to-Text" ones, which write as the others do and can look at a picture besides (most of the
 # larger ones are listed that way; until version 5.2 a town could not use them at all).
-KIND = {"decision": ("classif",), "chat": ("text generation", "image-text-to-text"), "embedding": ("embed",), "voice": ("text-to-speech", "tts")}
+KIND = {"decision": ("classif",), "chat": ("text generation", "image-text-to-text"), "embedding": ("embed",), "voice": ("text-to-speech", "tts"), "picture": ("text-to-image",)}
 REWRITES = re.compile(r"-PE-|prompt[-_ ]?enhanc", re.I)     # models that only rewrite the words a picture is asked for with: they write no talk
 
 
@@ -34,7 +34,9 @@ def chats(model: dict) -> bool:
     return not (REWRITES.search(str(model.get("id") or "")) or "Prompt Enhance" in (model.get("can") or model.get("supported") or []))
 
 
-ASKS = {"decision": "decision model (a “Text Classification” model such as KnowLine)", "chat": "chat model", "embedding": "embedding model", "voice": "voice model"}
+ASKS = {"decision": "decision model (a “Text Classification” model such as KnowLine)", "chat": "chat model", "embedding": "embedding model", "voice": "voice model",
+        "picture": "picture model (a “Text-to-Image” one, such as Z-Image-Turbo)"}
+ADD_ON = re.compile(r"background-?remove|object-?remove|outpaint|inpaint|upscal|design-?sheet|-edit\b", re.I)      # picture models made for one job: not for painting a town
 SOFT = ("voice",)                       # jobs a town can do without: they never make it wait
 DESCRIBED = re.compile(r"voice-?design", re.I)      # voice models that make a voice from a description in words
 CLONES = re.compile(r"voice-?clone|tts\S*[-_]base\b", re.I)      # and those that copy a voice from a recording: of use beside one that can make the voice to copy
@@ -128,6 +130,8 @@ class Scheduler:
         self._other_at = None
         self._seen, self._gone = set(), {}
         self.have, self.lacks = set(), {}        # jobs the town can do without: those whose model is loaded now, and why the others aren't
+        self.paints = None                       # the picture model the town would paint with, as last seen on the Tiiny ("": none; None: not looked yet)
+        self.painting = ""                       # the picture model the town has borrowed just now, to paint
         self._list, self._list_at = None, 0.0
         self.meter = None                        # called for every request: meter(role, model, purpose, bot, seconds, read, written, prompt, answer)
         self.sampling = {}                       # further fields for every chat request (how freely the model draws its words)
@@ -237,6 +241,7 @@ class Scheduler:
                         raise
                     self.have.discard(role)
                     self.lacks[role] = str(e)
+            self.paints = self.painter()                   # (a picture model is only loaded to paint: see paint())
             if "voice" in self.have and self.copier():     # and the model that keeps each voice the same, where the town's voices are made from descriptions
                 try:
                     self._have("copier", self.copier(), run, pend, now)
@@ -277,6 +282,71 @@ class Scheduler:
 
     def _failed(self):
         self._ok_until = 0.0
+
+    # -- painting ----------------------------------------------------------------------------------------------------
+    PAINT_LOAD = 120.0   # seconds a picture model may take to load
+
+    def painter(self) -> str:
+        """The picture model the town paints with: the one named when starting (if the Tiiny has it), else of the
+        Tiiny's "Text-to-Image" models a plain one (not an add-on made for a single job) that takes the least room.
+        "" when there is none."""
+        try:
+            models = self._models()
+        except Unavailable:
+            return self.paints or ""
+        want = self.named.get("picture")
+        if want:
+            return want if want in {m["id"] for m in models} else ""
+        fits = sorted((m for m in models if any(k in str(m.get("type") or "").lower() for k in KIND["picture"])),
+                      key=lambda m: (bool(ADD_ON.search(m["id"])), float(m.get("npu_usage") or 999), m["id"]))
+        return fits[0]["id"] if fits else ""
+
+    def paint(self, prompt: str, width: int, height: int, bot: str = "") -> bytes:
+        """A picture painted by the Tiiny's picture model (painter()), as PNG bytes. The model is loaded for it when
+        it isn't, and given back right after: it takes room the town's own models don't need in between. Raises
+        Unavailable when there is none, no room beside what is loaded, or the Tiiny is at work for someone else."""
+        with self.ask["picture"]:
+            mid = self.painter()
+            if not mid:
+                raise Unavailable(f"The Tiiny has no {ASKS['picture']}.", "model")
+            run, pend = self.device.running()
+            others = self.device.others_busy()
+            if others:
+                raise Unavailable(f"The Tiiny is working for {' and '.join(others)}. The painting waits until it is free.", "busy")
+            borrowed = mid not in run
+            if borrowed:
+                if pend:
+                    raise Unavailable(f"Loading {' and '.join(short(m) for m in pend)} on the Tiiny…", "loading")
+                used, need = sum(self._share(x) for x in run), self._share(mid)
+                if used + need > 100:
+                    raise Unavailable(f"No room on the Tiiny for {short(mid)} ({need:g}% of the NPU) beside {', '.join(short(x) for x in run)} ({used:g}%): "
+                                      "the town never unloads a model it didn't load, so there is no painting.", "model")
+                self.device.load(mid)
+                with self.lock:
+                    self.ours.add(mid)
+            with self.lock:
+                self.painting = mid
+            try:
+                for _ in range(int(self.PAINT_LOAD)):        # (measured: Z-Image-Turbo is there 3 s after it was asked for)
+                    if not borrowed or mid in self.device.running()[0]:
+                        break
+                    self.nap(1.0)
+                else:
+                    raise Unavailable(f"{short(mid)} did not load on the Tiiny.", "model")
+                t0 = self.clock()
+                data = self.device.paint(mid, prompt, width, height)
+                self._note("picture", mid, "paint", bot, self.clock() - t0, prompt=prompt)
+                return data
+            finally:
+                if borrowed:
+                    try:
+                        self.device.unload(mid)
+                    except Unavailable:
+                        pass
+                with self.lock:
+                    self.painting = ""
+                    if borrowed:
+                        self.ours.discard(mid)
 
     # -- asking ------------------------------------------------------------------------------------------------------
     def _note(self, role, model, purpose, bot, seconds, read=0, written=0, prompt="", answer=""):
@@ -456,6 +526,8 @@ class Scheduler:
             mine = {self.picked.get(r) or self.named.get(r): r for r in self.roles}
             if "copier" in self.have:              # the model that speaks each line in an inhabitant's kept voice
                 mine[self.copier()] = "copier"
+            if self.painting:                      # the picture model, borrowed for a painting
+                mine[self.painting] = "picture"
             for mid in run + [p for p in pend if p not in run]:
                 share = float(catalog.get(mid, {}).get("npu_usage") or 0)
                 out["models"].append({"id": mid, "share": share, "ours": mid in self.ours, "role": mine.get(mid, ""), "loading": mid in pend and mid not in run,
@@ -554,7 +626,7 @@ class Scheduler:
         s = dict(self.stats)
         return {"models": {r: self.picked.get(r) or self.named.get(r) or "" for r in self.roles}, "ours": sorted(self.ours), "held": self.held,
                 "voices": self.voice_mode(), "copier": self.copier() if "voice" in self.roles else "",
-                "voice_ready": "voice" in self.have, "voice_why": "" if "voice" in self.have else self.lacks.get("voice", ""),
+                "voice_ready": "voice" in self.have, "voice_why": "" if "voice" in self.have else self.lacks.get("voice", ""), "painter": self.paints or "",
                 "decisions": s["decisions"], "decision_s": round(s["decision_s"] / s["decisions"], 2) if s["decisions"] else None,
                 "chats": s["chats"], "chat_s": round(s["chat_s"] / s["chats"], 1) if s["chats"] else None, "read": s["read"], "written": s["written"],
                 "hour": self.written_this_hour(), "budget": self.budget, "since": s["since"]}

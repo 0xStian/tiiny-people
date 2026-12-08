@@ -93,7 +93,11 @@ class Ages(unittest.TestCase):
         for i in range(8):
             s["bots"][f"b{20 + i}"] = dict(json.loads(json.dumps(s["bots"]["b1"])), id=f"b{20 + i}", name=f"New{i}")
         self.assertEqual([e["name"] for e in hours(s, rules) if e["k"] == "age"], ["city"])
-        self.assertIsNone(engine._next_age(s, rules))                                         # nothing comes after a city
+        after = engine._next_age(s, rules)                                                    # after a city comes a great city (7.1): it asks for more of everything, a great work and a speaker
+        self.assertEqual((after["name"], after["people"], after["stands"], after["lacks"]), ("great city", [18, 24], [22, 30], ["great_work", "speaker"]))
+        self.assertIn("To be a great city it still needs 24 inhabitants (it has 18), 30 things built (it has 22), a great work and a speaker.", minds.could_use(s, rules))
+        del rules["greater"]; engine._memo.clear()
+        self.assertIsNone(engine._next_age(s, rules))                                         # (in a world that knows no stage after the city, nothing comes after it)
         self.assertNotIn("To be", minds.could_use(s, rules))
 
     def test_a_world_from_before_gets_its_age_when_it_is_opened(self):

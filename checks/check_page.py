@@ -34,7 +34,7 @@ try:
     for e in ev: kinds[e["k"]] = kinds.get(e["k"], 0) + 1
     check("the town reached its second day with words, sites, a custom and a chronicle", w["last"] >= 1500 and all(kinds.get(k) for k in ("say", "plan", "site", "built", "custom", "chronicle", "bio")), str(kinds))
     met = get("/api/events?from=0&kinds=bell,assembly,dispersed&limit=200")["events"]
-    loud = [e for e in ev if e["k"] == "say" and e.get("to") == "all"]
+    loud = [e for e in ev if e["k"] == "say" and e.get("to") == "all" and e.get("topic") != "the founding"]      # (a world of 8.0: what one of the founders said when they had chosen where to settle comes first)
     custom = next((e for e in ev if e["k"] == "custom"), {})
     check("on its first evening the bell rang, the town gathered, someone proposed aloud and those who came voted",
           [e["k"] for e in met][:3] == ["bell", "assembly", "dispersed"] and loud and loud[0]["text"] == custom.get("text") and custom.get("pos") == met[0]["pos"]
@@ -175,7 +175,7 @@ try:
         pg.click("#dock [data-card=people]"); pg.wait_for_timeout(900); pe = txt(".card.right")
         check("People: everyone with how they are and what they do", pg.locator(".card.right .person").count() == 10 and "null" not in pe and "undefined" not in pe, pe[-120:])
         drawn = pg.evaluate("[...document.querySelectorAll('.card.right .signs canvas')].map(c => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) n += d[i] > 0; return n; })")
-        check("People: what the signs over their heads mean, each drawn", len(drawn) == 11 and all(n > 20 for n in drawn) and "Humming a tune, or whistling" in pe and "Has met someone" in pe and "Has something in mind" in pe and "Voted for it" in pe and "Voted against it" in pe, f"{drawn} {pe[-260:]}")
+        check("People: what the signs over their heads mean, each drawn", len(drawn) == 13 and "Has a fever" in pe and all(n > 20 for n in drawn) and "Humming a tune, or whistling" in pe and "Has met someone" in pe and "Has something in mind" in pe and "Voted for it" in pe and "Voted against it" in pe and "Asking whoever watches for something" in pe, f"{drawn} {pe[-260:]}")
         pg.evaluate("document.querySelector('.card.right .signs').scrollIntoView({block: 'end'})"); pg.wait_for_timeout(200); pg.screenshot(path=f"{out}/check-signs.png")
         pg.click("#dock [data-card=tiiny]"); pg.wait_for_timeout(900); ti = txt(".card.right")
         check("Tiiny: the three models and what they did", "KnowLine-4B-Gen5.5" in ti and "Qwen3-8B" in ti and "Qwen3-Embedding-0.6B" in ti and "choices" in ti, ti[:200])

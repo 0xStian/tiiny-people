@@ -23,7 +23,7 @@ def prepare(name, season, minute, moon):
     """A town of ten whose homes have stood for six days; eight are known for a trade, two are children; two places have names."""
     data = f"{out}/{name.lower()}"
     shutil.rmtree(data, ignore_errors=True); os.makedirs(data, exist_ok=True)
-    rules = host.rules_for({"bots": 10, "season": season, "weather": "usual" if season == "winter" else "none", "wolves": "none"})
+    rules = host.rules_for({"classic": True, "bots": 10, "season": season, "weather": "usual" if season == "winter" else "none", "wolves": "none"})
     rec, state = record.Record.create(os.path.join(data, f"{name.lower()}.db"), 5, rules, name)
     day = rules["day"]
     def fits(d):
@@ -51,7 +51,7 @@ def prepare(name, season, minute, moon):
     trades = list(rules["skills"]["trades"])
     fire = next(b for b in state["buildings"].values() if b["kind"] == "meeting_place")
     for i, b in enumerate(state["bots"][k] for k in ids):
-        b.update(hunger=10.0, energy=88.0, pack={"food": 4}, home=homes[i % len(homes)], skill={trades[i]: 60 + i} if i < len(trades) else {}, born=t - 300 * day)
+        b.update(hunger=10.0, energy=88.0, pack={"food": 4}, home=homes[i % len(homes)], skill={trades[i]: 60 + i} if i < 8 else {}, born=t - 300 * day)      # (the eight grown-ups; since 7.2 there is a ninth trade, healing: the children have none)
         for o in ids:
             if o != b["id"]:
                 b["bonds"][o] = {"k": 0.3, "l": 0.2}

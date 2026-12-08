@@ -4,11 +4,11 @@
    The living world arrives a tick at a time, and not evenly: a tick in which a mind had to be asked comes late, the
    ones after it in a hurry. So the picture trails the newest moment a little (the playhead) and moves on at the pace
    the ticks really keep; a creature is drawn where it was at the playhead's moment, on the tiles it really walked. */
-import { A, bus, get, doing, cap } from './util.js';
+import { A, bus, get, doing, cap, OFFICE } from './util.js';
 import { TW, TH, iso, uniso, oval, poly, line } from './iso.js';
-import { drawTile, drawNode, drawBuilding, drawPatina, drawPlace, buildingBox, drawCampfire, drawWay, drawLamp, drawDeck, drawWallTile, drawGrave, drawGarland, drawSheep, drawWolf, drawDog, wolfEye, drawDeer, drawBird, look, nodeLook, treeSway, reedSway, NODE_BOX } from './models.js';
+import { drawStake, drawFlames, drawTile, drawNode, drawBuilding, drawWear, drawPatina, drawPlace, buildingBox, drawCampfire, drawCrate, drawWay, drawLamp, drawDeck, drawWallTile, drawGrave, drawGarland, drawSheep, drawWolf, drawDog, drawBear, drawFox, drawMice, drawCat, drawTreasure, wolfEye, drawDeer, drawBird, look, nodeLook, treeSway, reedSway, NODE_BOX } from './models.js';
 import { drawCreature, emote, MOOD_WORD } from './creature.js';
-import { lookOf, drawSky } from './weather.js';
+import { lookOf, drawSky, drawSign, lightOf, falling } from './weather.js';
 
 export const cam = {x: 32, y: 32, z: 1, follow: true, to: null, zto: null};
 export const clicks = {take: null};      // while an inhabitant is led (play.js): what was clicked in the picture goes there first, with the tile and what grows on it
@@ -26,7 +26,7 @@ export const shown = {thoughts: {}, ribbons: [], count: null, signs: {}, beasts:
 export function setNodes(list, v) {
   nodes = new Map(list.map(n => [n[0] + ',' + n[1], [n[2], n[3]]])); nodesV = v;
   ground.nodes = new Map(); ground.listKey = '';             // what grows, patch by patch (the land's places have drawings of their own)
-  for (const n of list) if (n[2] !== 'honey' && n[2] !== 'loose') into(ground.nodes, pkey(n[0], n[1]), {x: n[0], y: n[1], kind: n[2], stock: n[3], key: n[0] + n[1]});
+  for (const n of list) if (n[2] !== 'honey' && n[2] !== 'loose') into(ground.nodes, pkey(n[0], n[1]), {x: n[0], y: n[1], kind: n[4] === 'fallen' ? 'log' : n[4] === 'blight' ? 'blighted' : n[2], stock: n[3], key: n[0] + n[1]});      // (a tree the storm felled lies on the ground; a bush the blight is on withers)
 }
 let trod = new Map(), waysV = -1;       // trails worn into the land and paved paths: "x,y" -> 1 | 2 | 3
 let wall = null;                        // the town's wall as it is planned: {box, closed, hue, parts: [{kind, tiles, done}]}
@@ -47,7 +47,11 @@ export const theGraves = () => graves;
 let places = [], looked = null;         // the places out on the land that someone has found: [{id, kind, x, y, name, by, t}]; and the parts of the land the town has looked around in ("bx,by"; null in a world without places)
 export function setLand(list, seen) { places = list || []; looked = seen ? new Set(seen.map(p => p[0] + ',' + p[1])) : null; }
 export const thePlaces = () => places;
-export const PLACE = {spring: 'hot spring', stones: 'old standing stones', greattree: 'giant tree', beetree: 'bee tree', crag: 'lookout crag'};
+export const PLACE = {spring: 'hot spring', stones: 'old standing stones', greattree: 'giant tree', beetree: 'bee tree', crag: 'lookout crag',
+  ruins: 'old ruins', waterfall: 'waterfall', cave: 'cave', pond: 'lily pond'};      // (the last four: a land of its own, since 8.4)
+export const PLACE_A = {spring: 'a hot spring', stones: 'a ring of old standing stones', greattree: 'a giant tree', beetree: 'a bee tree', crag: 'a lookout crag',
+  ruins: 'the ruins of an old house', waterfall: 'a waterfall', cave: 'a cave', pond: 'a lily pond'};
+const TALL = {crag: [78, 26], greattree: [78, 26], waterfall: [56, 14], cave: [50, 10]};      // (how high a place stands: where the camera looks, where its name goes)
 export const placeWord = p => p.name ? `${p.name} (the ${PLACE[p.kind] || 'place'})` : `the ${PLACE[p.kind] || 'place'}`;
 export const theWall = () => wall;
 
@@ -114,7 +118,7 @@ function bake(ix, iy, s, L, old) {
 }
 /* The ready picture of what grows at n, leaning `step` screen pixels at its top. */
 function sprite(n, step, s, L) {
-  const key = n.kind + '|' + nodeLook(n.x, n.y, n.kind, n.stock) + '|' + step;
+  const key = n.kind + '|' + nodeLook(n.x, n.y, n.kind, n.stock, L.world) + '|' + step;
   let sp = ground.sprites.get(key);
   if (!sp) {
     const [bx, by, bw, bh] = NODE_BOX, c = paper(Math.ceil(bw * s), Math.ceil(bh * s)), g = c.getContext('2d'), [sx, sy] = iso(n.x, n.y);
@@ -186,6 +190,7 @@ export function show(frame, isLive, flow = isLive) {
   } else if (flow && newest && frame.t === newest.t) F[F.length - 1] = frame;          // the same moment, told again (the town's state changed, not its time)
   else { play.frames = [frame]; play.at = [now]; play.t = frame.t; }
   A.cur = frame; A.gotAt = now;
+  if (frame.center) A.W.center = frame.center;              // (a world of 8.0: its middle is where the founders chose to settle)
   for (const b of frame.folk) { A.names[b.id] = b.name; A.hues[b.id] = b.hue; }
   if (frame.nodes) { setNodes(frame.nodes, frame.nodes_v); setWays(frame.ways, frame.ways_v || 0, frame.wall, frame.graves || []); setLand(frame.places, frame.seen); }
   else if ((frame.nodes_v !== nodesV || (frame.ways_v || 0) !== waysV) && (isLive || flow || now - landAt > 600)) {       // what grows was gathered, a trail has worn in, or a part of the wall stands: the land is fetched anew
@@ -280,6 +285,8 @@ function where(id, tau) {
 export function sign(id, kind, ms = 3500) { signs[id] = {kind, until: performance.now() + ms}; }
 let rung = null;                // the bell has just been rung there: rings go out from the place
 export function ring(x, y) { rung = {x, y, at: performance.now()}; }
+let streak = null;              // (something happens every day) a star has just fallen: its streak across the sky
+export function shootingStar(pos) { streak = {pos, at: performance.now()}; }
 
 export function flyTo(x, y, z = null) { cam.follow = false; cam.to = {x, y, z}; cam.zto = null; }
 /* "Look": the camera goes to something that was named in a card or a notice, and marks it for a few seconds, so that
@@ -291,7 +298,7 @@ function whereIs(what) {
   const cur = A.cur;
   if (!what || !cur) return null;
   if (what.building) { const b = cur.buildings.find(x => x.id === what.building); return b ? [b.x, b.y, buildingBox(b)[2] + 16] : null; }
-  if (what.place) { const q = places.find(x => x.id === what.place); return q ? [q.x, q.y, q.kind === 'crag' || q.kind === 'greattree' ? 78 : 44] : null; }
+  if (what.place) { const q = places.find(x => x.id === what.place); return q ? [q.x, q.y, (TALL[q.kind] || [44])[0]] : null; }
   if (what.bot) { const b = cur.by[what.bot], p = b && (drawnAt[b.id] || [b.x, b.y]); return p ? [p[0], p[1], 46] : null; }
   return what.pos ? [what.pos[0], what.pos[1], 30] : null;
 }
@@ -421,7 +428,7 @@ function drawMap(g, dpr, toScreen, cur, k, dark, cw, ch) {
     wrote.unknown = [...Array(Math.ceil(h / n) * Math.ceil(w / n)).keys()].filter(i => !looked.has((i % Math.ceil(w / n)) + ',' + Math.floor(i / Math.ceil(w / n)))).length;
   }
   const named = cur.buildings.filter(b => b.name && b.done).map(b => ({name: b.name, p: spot(b), house: b.kind === 'house'}));
-  for (const q of places) named.push({name: q.name || cap(`the ${PLACE[q.kind] || 'place'}`), p: toScreen(...iso(q.x, q.y)), plain: true, high: q.kind === 'crag' || q.kind === 'greattree' ? 26 : 0});
+  for (const q of places) named.push({name: q.name || cap(`the ${PLACE[q.kind] || 'place'}`), p: toScreen(...iso(q.x, q.y)), plain: true, high: (TALL[q.kind] || [0, 0])[1]});
   if (graves.length) named.push({name: 'The graveyard', p: toScreen(...iso(graves.reduce((s, q) => s + q[0], 0) / graves.length, graves.reduce((s, q) => s + q[1], 0) / graves.length)), plain: true});
   const onScreen = n => n.p[0] > -30 && n.p[0] < cw + 30 && n.p[1] > 40 && n.p[1] < ch - 60, within = n => n.p[0] >= x0 && n.p[0] <= x1 && n.p[1] >= y0 && n.p[1] <= y1;
   // (A town of 35 named buildings: the two columns hold what the window has room for. Where it has not, the houses' names give way first: they are
@@ -476,11 +483,13 @@ function drawLabels(g, dpr, toScreen) {
     const [sx, sy] = toScreen(l.wx, l.wy), top = sy - l.h * cam.z;
     if (l.name && (cam.z >= 0.75 || l.strong || l.say)) {
       g.font = `${l.strong ? 700 : 600} ${l.strong ? 12 : 11}px ${FONT}`; g.textAlign = 'center';
-      const word = l.tag || l.name, w = g.measureText(word).width + 12; let ny = sy + 7 * cam.z;
+      const post = l.office && OFFICE[l.office];                                 // whoever holds an office wears its mark by the name
+      const word = l.tag || l.name, w = g.measureText(word).width + 12 + (post ? 11 : 0); let ny = sy + 7 * cam.z;
       for (let i = 0; i < 6 && hits(tags, sx - w / 2, ny, w, 15); i++) ny += 16;
       tags.push([sx - w / 2, ny, w, 15]);
       g.fillStyle = l.tag ? 'rgba(96,58,22,.9)' : l.strong ? 'rgba(36,28,20,.86)' : 'rgba(36,28,20,.58)'; g.beginPath(); g.roundRect(sx - w / 2, ny, w, 15, 7.5); g.fill();      // (someone from elsewhere: a tag of another colour)
-      g.fillStyle = '#fff'; g.fillText(word, sx, ny + 11);
+      g.fillStyle = '#fff'; g.fillText(word, sx + (post ? 5.5 : 0), ny + 11);
+      if (post) { const mx = sx - w / 2 + 9, my = ny + 7.5; g.fillStyle = post[1]; g.beginPath(); g.moveTo(mx, my - 4.6); g.lineTo(mx + 4.2, my); g.lineTo(mx, my + 4.6); g.lineTo(mx - 4.2, my); g.closePath(); g.fill(); g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineWidth = 1; g.stroke(); }
     }
     if (!l.say) continue;
     const loud = l.to === 'all', now = latest[pair(l)] === l.say.t, k = (now ? 1 : 0.9) * (loud ? 1.22 : 1), weight = loud ? 700 : 500;      // said to everyone, at the assembly: bigger and bolder
@@ -544,7 +553,7 @@ function drawLabels(g, dpr, toScreen) {
   if (labels.count) {                          // how the count went: over the fire, for as long as the town stands there
     const c = labels.count, [sx, sy] = toScreen(c.wx, c.wy);
     g.font = `700 13px ${FONT}`;
-    const head = c.kept ? `The town takes ${c.guest ? 'the stranger in' : 'it up'}, ${c.yes} to ${c.no}` : `The town says no, ${c.no} to ${c.yes}`;
+    const head = c.office ? `The town has chosen, ${c.yes} to ${c.no}` : c.kept ? `The town takes ${c.guest ? 'the stranger in' : 'it up'}, ${c.yes} to ${c.no}` : `The town says no, ${c.no} to ${c.yes}`;
     g.font = `500 12px ${FONT}`;
     const lines = wrap(g, `“${c.text}”`, 250, 2); g.font = `700 13px ${FONT}`;
     const bw = Math.max(g.measureText(head).width + 34, ...lines.map(s => { g.font = `500 12px ${FONT}`; return g.measureText(s).width + 26; })), bh = 26 + lines.length * 15;
@@ -597,12 +606,17 @@ function drawLabels(g, dpr, toScreen) {
 const FONT = 'ui-rounded, "Nunito", "Quicksand", system-ui, sans-serif';
 
 function toolOf(b, walking) {
+  if (b.task === 'guard' || (b.task === 'search' && A.cur && A.cur.clock && A.cur.clock.night)) return 'lantern';      // (something happens every day) a light in the dark: watching the store, searching the forest
+  if (b.task === 'burn' && !b.moving) return 'torch';
+  if (b.task === 'outing' && !b.moving && !walking && (places.find(q => q.id === b.arg) || {}).kind === 'cave') return 'torch';      // (8.4) into the cave with a torch
+  if (b.guest === 'bard' && !b.moving && !walking) return 'lute';
   if (walking || b.moving || !b.task) return null;
   if (b.task === 'gather') { const n = nodes.get(b.x + ',' + b.y); return b.arg === 'wood' ? 'axe' : ['stone', 'ore', 'clay'].includes(b.arg) ? 'pick' : n && n[0] === 'fish' ? 'rod' : 'basket'; }
   if (b.task === 'make') {            // at the workshop and the smithy it hammers; at the weaver's and the kiln its hands are enough
     const site = A.cur && A.cur.buildings.find(x => x.id === b.at);
     return site && (site.kind === 'workshop' || site.kind === 'smithy') ? 'hammer' : null;
   }
+  if (b.task === 'leisure' && b.arg === 'fish') return 'rod';              // (lives of their own) fishing for fun
   return {help: 'hammer', farm: 'hoe', found: 'stake', pave: 'hammer', wall: 'hammer'}[b.task] || null;
 }
 /* What the tool in its hand is made of: 'stone', 'iron', or '' for one that works with what it found. */
@@ -614,9 +628,20 @@ function carried(b) {
   return goods.length ? goods[0][0] : null;
 }
 
+/* The land that lies beside water: where a flood stands. Worked out once for a world's land. */
+const shores = {of: null, tiles: []};
+function shoreOf(W) {
+  if (shores.of === W.rows) return shores.tiles;
+  const rows = W.rows, h = rows.length, w = rows[0].length, out = [];
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (rows[y][x] !== '~' && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => (rows[y + dy] || '')[x + dx] === '~')) out.push([x, y]);
+  shores.of = rows; shores.tiles = out;
+  return out;
+}
+
 /* What the small signs over heads mean, for whoever points at one. */
 export const SIGN = {zzz: 'asleep', dots: 'thinking of what to say', heart: 'full of warmth', note: 'humming a tune', whistle: 'whistling, uneasy', cloud: 'upset',
-  bulb: 'has a new plan', thought: 'has something in mind', pondering: 'a thought is taking shape', bang: 'has met someone', aye: 'voted for it', nay: 'voted against it'};
+  bulb: 'has a new plan', thought: 'has something in mind', pondering: 'a thought is taking shape', bang: 'has met someone', aye: 'voted for it', nay: 'voted against it',
+  wish: 'asking whoever watches for something', ill: 'has a fever'};
 const UNEASY = ['hungry', 'starving', 'freezing', 'soaked', 'hurt', 'angry', 'lonely', 'grieving'];
 /* What an inhabitant does by itself, drawing aside: it hums when it is idle and cheerful (or at work, if that is its way), its
    tool makes a sound when it comes down, and a few quirks show. `near`: how close to the middle of the picture it is (0 to 1). */
@@ -630,7 +655,7 @@ function ways(b, G, near, t, now, say, L) {
     f.swing = s;
   }
   const feast = A.cur && A.cur.meet && A.cur.meet.kind === 'feast' && A.cur.meet.open && b.task === 'attend';       // at a feast everyone sings, each a tune of its own
-  const hums = !say && !G.walking && !asleep && (feast || (b.task === 'idle' && b.mood === 'cheerful') || (tool && tool !== 'rod' && quirk.startsWith('hums while')) || (tool === 'rod' && quirk.startsWith('sings to the fish')));
+  const hums = !say && !G.walking && !asleep && (feast || (b.task === 'idle' && b.mood === 'cheerful') || (b.task === 'leisure' && b.arg === 'sing') || (b.guest === 'bard' && !b.leaving) || (tool && tool !== 'rod' && quirk.startsWith('hums while')) || (tool === 'rod' && quirk.startsWith('sings to the fish')));
   const whistles = !say && !asleep && !hums && quirk.startsWith('whistles when') && UNEASY.includes(b.mood);
   f.sign = hums ? 'note' : whistles ? 'whistle' : null;
   if (f.sign && A.live && now - f.hum > 9000 + (b.hue % 7) * 700) { f.hum = now; bus.emit('hum', {id: b.id, hue: b.hue, stage: b.stage, near, whistle: whistles}); }
@@ -648,11 +673,15 @@ function drawBot(g, b, wx, wy, t, now, cur, F) {
   const say = speaks(b, now, cur.t), talking = !!say && (!A.live || say.shown < say.text.length + 30);
   g.save(); g.translate(sx, sy); g.scale(size, size);
   const held = toolOf(b, walking);
-  const load = lively || asleep ? null : carried(b);
+  F.held = held;
+  const load = lively || asleep ? null : b.douses ? 'water' : carried(b);
   if (load) F.load = load;
   drawCreature(g, b, {t, dir: Q.face || G.face, moving: walking, stride: lively ? t / (Q.run ? 55 : 80) + b.hue : G.stride, asleep, sit: !!Q.sit && !talking, speaking: talking, tool: held, tier: held ? tierOf(b, held) : '',
-    carry: load, selected: b.id === A.selected, pack: b.guest || ''});
-  if (Q.bath) { oval(g, 0, 0.6, 10.5, 4.2, 'rgba(79,164,172,.9)'); oval(g, -2.5, -0.4, 4, 1.1, 'rgba(255,255,255,.32)'); }      // up to its middle in the warm water
+    carry: load, selected: b.id === A.selected, pack: b.guest || '', ill: b.ill != null, wreath: !!(cur.meet && cur.meet.wedding && cur.meet.wedding.includes(b.id))});
+  if (Q.bath) { oval(g, 0, 0.6, 10.5, 4.2, Q.bath === 'lake' ? 'rgba(84,140,196,.92)' : 'rgba(79,164,172,.9)'); oval(g, -2.5, -0.4, 4, 1.1, 'rgba(255,255,255,.32)'); }      // up to its middle in the warm water (or in the lake: a swim)
+  if (Q.flowers) for (const [fx, fy, c] of [[5, -7, '#f2c94c'], [6.5, -9, '#e85a7a'], [4, -9.5, '#f6f2e8']]) { line(g, [5, -4, fx, fy + 1], '#3b7d3c', 0.8); oval(g, fx, fy, 1.5, 1.3, c); }      // a few flowers in hand
+  if (Q.whittle) { line(g, [3, -6, 7, -9], '#c9a26a', 2); for (let i = 0; i < 3; i++) { const f = ((t / 900) + i / 3) % 1; oval(g, 5 + i * 2, -5 + f * 8, 0.9, 0.6, `rgba(214,184,138,${1 - f})`); } }      // a stick, and shavings falling
+  if (Q.stars) for (let i = 0; i < 3; i++) { const f = ((t / 1300) + i / 3) % 1; oval(g, -8 + i * 8, -34 - i * 3 - f * 4, 1.1 * (1 - f) + 0.3, 1.1 * (1 - f) + 0.3, `rgba(255,244,190,${0.9 * (1 - f)})`); }      // it looks up: stars
   g.restore();
   const top = asleep ? 15 : 30 * size, hy = sy - top - 9;
   const s = signs[b.id];
@@ -665,11 +694,15 @@ function drawBot(g, b, wx, wy, t, now, cur, F) {
   else if (A.live && !say && !F.think && pondering(b.id)) shown = 'pondering';                             // a thought of its own is being written
   else if (!say && F.think && !F.full) shown = F.think.kind === 'plan' ? 'bulb' : 'thought';              // it has one, shown small: point at it to read it
   else if (!say && b.task === 'raise') shown = 'heart';
+  else if (!say && b.asks) shown = 'wish';                                                                 // it stands and asks whoever watches for something
+  else if (!say && b.ill != null) shown = 'ill';                                                           // a fever
+  else if (!say && b.lost === 'astray') shown = 'cloud';                                                   // (something happens every day) a child lost in the forest
+  else if (!say && b.tends && !b.moving) shown = 'heart';                                                  // it sits with someone who is ill
   else if (F.sign) shown = F.sign;
   else if (!say && (b.mood === 'hurt' || b.mood === 'angry')) shown = 'cloud';
   if (shown) emote(g, shown === 'whistle' ? 'note' : shown, shown === 'zzz' ? sx + 12 : sx, shown === 'zzz' ? sy - 20 : hy, t);
   F.shown = shown;
-  labels.push({id: b.id, wx: sx, wy: sy, h: top + (shown && shown !== 'zzz' ? 14 : 0), name: b.name, tag: b.guest ? `${b.name} · ${b.guest}` : '', say, to: b.said_to, strong: b.id === A.selected || !!b.guest, hue: b.hue,
+  labels.push({id: b.id, wx: sx, wy: sy, h: top + (shown && shown !== 'zzz' ? 14 : 0), name: b.name, office: b.office || '', tag: b.guest ? `${b.name} · ${b.guest}` : '', say, to: b.said_to, strong: b.id === A.selected || !!b.guest, hue: b.hue,
     think: F.full ? F.think : null});
 }
 /* Is the Tiiny writing a thought for this one right now (a plan, an evening thought, a passing thought)? */
@@ -890,7 +923,7 @@ function draw(t) {
   const y0 = Math.max(0, Math.floor(Math.min(...cs.map(c => c[1]))) - 1), y1 = Math.min(W.size[1] - 1, Math.ceil(Math.max(...cs.map(c => c[1]))) + 1);
   const seen = (x, y) => { const [sx, sy] = iso(x, y); return Math.abs(sx - cx) < hw + TW && Math.abs(sy - cy) < hh + TH; };
   const things = [], L = lookOf(cur, W, play.t - cur.t);                 // the season, the snow that lies, the wind
-  const m0 = cur.clock.minute + (play.t - cur.t), dusk0 = m0 >= W.night[0] ? Math.min(1, (m0 - W.night[0]) / 60) : m0 < W.night[1] - 60 ? 1 : m0 < W.night[1] ? (W.night[1] - m0) / 60 : 0;      // how dark it is (for the lanterns)
+  const m0 = cur.clock.minute + (play.t - cur.t), light = lightOf(((m0 % W.day) + W.day) % W.day, L.season, W), dusk0 = light.dark;      // how dark it is, and how warm the light (for the lanterns, and the picture)
   const whose = A.thoughts || 'all';                                     // whose thoughts are shown over heads: everyone's, only the followed one's, nobody's
   const lamps = [], shine = [];          // the lanterns that burn, and where the moon lies on the water
   const decks = new Map();               // the planks of the bridges, tile by tile: laid from the town's own shore outward
@@ -906,8 +939,8 @@ function draw(t) {
   if (S !== ground.asked) { ground.asked = S; ground.since = now; }
   const room = Math.sqrt(BUDGET / (Math.max(1, inView.length) * PW * PH)), fits = room >= Math.min(S, MOST) ? Math.min(S, MOST) : Math.max(0.25, Math.floor(room * 4) / 4);
   if (!ground.scale || (now - ground.since > 140 && Math.abs(fits - ground.scale) > 1e-6)) { ground.scale = fits; ground.sprites.clear(); ground.inked = 0; }       // (while the view is still coming closer, what there is is shown at the new size)
-  const sig = L.season + L.from + Math.round(L.mix * 24) + ':' + Math.round(L.snow * 24);
-  if (sig !== ground.sig) { ground.sig = sig; ground.sprites.clear(); ground.inked = 0; ground.L = look(L.season, {from: L.from, mix: Math.round(L.mix * 24) / 24, snow: Math.round(L.snow * 24) / 24, sky: L.sky, rows: L.rows}); }
+  const sig = L.season + L.from + Math.round(L.mix * 24) + ':' + Math.round(L.snow * 24) + ':' + L.dry + (L.world ? ':' + L.world.climate : '');
+  if (sig !== ground.sig) { ground.sig = sig; ground.sprites.clear(); ground.inked = 0; ground.L = look(L.season, {from: L.from, mix: Math.round(L.mix * 24) / 24, snow: Math.round(L.snow * 24) / 24, sky: L.sky, rows: L.rows, dry: L.dry, world: L.world}); }
   const ready = ground.on && S <= MOST * 1.0001, exact = Math.abs(S - ground.scale) < 1e-6;
   const tileAt = (x, y) => {
     drawTile(g, x, y, W.rows[y][x], t, L);
@@ -936,6 +969,12 @@ function draw(t) {
     if (z >= 0.9) for (const [, , k] of inView) for (const [x, y] of ground.water.get(k) || []) if (seen(x, y)) drawTile(g, x, y, '~', t, L);       // water close by moves
     if (now - ground.swept > 2000) { ground.swept = now; for (const [k, e] of ground.at) if (now - e.used > 6000) ground.at.delete(k); }
   } else for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (seen(x, y)) tileAt(x, y);
+  shown.dry = L.dry || 0; shown.fires = cur.buildings.filter(b => b.fire).map(b => b.id); shown.blizzard = !!(cur.sky && cur.sky.blizzard);       // (for whoever checks what it draws)
+  if (cur.calamity && cur.calamity.kind === 'flood' && cur.calamity.upon) {       // a flood: the water stands over the land beside it
+    g.save(); g.globalAlpha = 0.72;
+    for (const [x, y] of shoreOf(W)) if (x >= x0 && x <= x1 && y >= y0 && y <= y1 && seen(x, y)) drawTile(g, x, y, '~', t, L);
+    g.restore(); shown.flood = true;
+  } else shown.flood = false;
   for (const [k, deck] of decks) { const [x, y] = k.split(',').map(Number); if (seen(x, y)) drawDeck(g, x, y, deck, L); }
   if ((cur.age || 0) >= 2) for (const [, , k] of inView) for (const [x, y] of ground.lamps.get(k) || []) if (seen(x, y)) { drawLamp(g, x, y, dusk0 > 0.5, t); if (dusk0 > 0.5) lamps.push([x, y]); }
   if (dusk0 > 0.5) for (const [, , k] of inView) for (const [x, y] of ground.shine.get(k) || []) if (seen(x, y)) shine.push([x, y]);
@@ -946,7 +985,7 @@ function draw(t) {
     ground.list.sort((a, b) => a.key - b.key || a.y - b.y);
   }
   const m = cur.clock.minute + (play.t - cur.t), [dusk, dawn] = W.night;
-  const dark = m >= dusk ? Math.min(1, (m - dusk) / 60) : m < dawn - 60 ? 1 : m < dawn ? (dawn - m) / 60 : 0;
+  const dark = light.dark;
   const me = A.selected && cur.by[A.selected];
   // What they do when nothing is asked of them, on the page only: two children with nothing to do chase each other (one
   // alone skips about where it stands), a feast is danced round its fire, and of an evening whoever idles by the fire sits down.
@@ -977,9 +1016,32 @@ function draw(t) {
       const f = fires.find(f => Math.abs(f.x - b.x) + Math.abs(f.y - b.y) <= 3), d = f ? (f.x - at[b.id][0]) - (f.y - at[b.id][1]) : 0;
       if (f) poses[b.id] = {sit: true, face: Math.abs(d) > 0.05 ? (d > 0 ? 1 : -1) : 0};         // and looks into the fire
     } }
+  const R = W.rows, wet = (x, y) => R[y] && (R[y][x] === '~' || R[y][x] === ':');      // (lives of their own) free time: by the water, in it, on the ice, with the children, at somebody's work
+  const toWater = b => [[1, 0], [-1, 0], [0, 1], [0, -1]].find(([dx, dy]) => wet(b.x + dx, b.y + dy)) || [0.4, 0.4];
+  for (const b of cur.bots) if (b.task === 'leisure' && still(b) && !poses[b.id]) {
+    const kind = String(b.arg).split(':')[0], [dx, dy] = toWater(b), side = (dx - dy) > 0 ? 1 : -1;
+    if (kind === 'fish' || kind === 'sing') poses[b.id] = {sit: true, face: side, to: [b.x + dx * 0.3, b.y + dy * 0.3]};
+    else if (kind === 'swim') poses[b.id] = {bath: 'lake', face: side, to: [b.x + dx * (0.85 + 0.12 * Math.sin(t / 900 + b.hue)), b.y + dy * (0.85 + 0.12 * Math.cos(t / 1100 + b.hue))]};
+    else if (kind === 'skate') { const f = Math.sin(t / 700 + b.hue); poses[b.id] = {run: true, face: f > 0 ? side : -side, to: [b.x + dx * (0.9 + 0.5 * f) + dy * 0.4 * Math.cos(t / 700), b.y + dy * (0.9 + 0.5 * f) + dx * 0.4 * Math.cos(t / 700)]}; }
+    else if (kind === 'play') { const kid = cur.bots.filter(o => o.stage === 'child').sort((p, q) => (Math.abs(p.x - b.x) + Math.abs(p.y - b.y)) - (Math.abs(q.x - b.x) + Math.abs(q.y - b.y)))[0];
+      const turn = t / 600 + b.hue, c = kid ? [(kid.x + b.x) / 2, (kid.y + b.y) / 2] : [b.x, b.y]; poses[b.id] = {run: true, to: [c[0] + Math.cos(turn) * 0.7, c[1] + Math.sin(turn) * 0.7], face: -Math.sin(turn) - Math.cos(turn) > 0 ? 1 : -1}; }
+    else poses[b.id] = {sit: true, flowers: kind === 'flowers', whittle: kind === 'whittle', stars: kind === 'stars', face: 0};
+  }
   for (const b of cur.bots) if (b.task === 'outing' && still(b)) {           // out at one of the land's places: in the warm water, under the tree, up on the ledge
     const q = places.find(q => q.id === b.arg && q.x === b.x && q.y === b.y);
-    if (q && q.kind !== 'beetree') poses[b.id] = q.kind === 'crag' ? {up: 21, to: [b.x + 0.16, b.y - 0.1]} : {sit: true, bath: q.kind === 'spring', to: q.kind === 'spring' ? [b.x, b.y] : [b.x + 0.2, b.y + 0.38]};
+    const [fx, fy] = (q && q.face) || [1, 0], swim = q && q.kind === 'waterfall' && L.season === 'summer';
+    if (q && q.kind === 'ruins') poses[b.id] = {to: [b.x + 0.85, b.y - 0.35], face: -1};                                  // (8.4) beside the old walls, looking at them (not in front: they are low)
+    else if (q && q.kind === 'cave') poses[b.id] = {to: [b.x + fx * 0.9 - fy * 0.3, b.y + fy * 0.9 - fx * 0.3], face: fx ? -1 : 1};      // beside the cave's mouth, a torch in hand
+    else if (q && (q.kind === 'waterfall' || q.kind === 'pond')) poses[b.id] = swim ? {sit: true, bath: true, to: [b.x + fx * 0.72, b.y + fy * 0.72]} : {sit: true, to: [b.x + fx * 0.3 - fy * 0.15, b.y + fy * 0.3 - fx * 0.15], face: fx ? 1 : -1};
+    else if (q && q.kind !== 'beetree') poses[b.id] = q.kind === 'crag' ? {up: 21, to: [b.x + 0.16, b.y - 0.1]} : {sit: true, bath: q.kind === 'spring', to: q.kind === 'spring' ? [b.x, b.y] : [b.x + 0.2, b.y + 0.38]};
+  }
+  const bard = (cur.guests || []).find(q => q.guest === 'bard'), bear = (cur.beasts || []).find(q => q.kind === 'bear'), tl = (cur.tales && cur.tales.now) || [];      // (something happens every day)
+  const toward = (b, x, y) => (x - b.x) - (y - b.y) > 0 ? 1 : -1, racing = tl.some(i => i.kind === 'race' && i.stage === 'running');
+  for (const b of cur.bots) if (!poses[b.id]) {
+    if (b.task === 'listen' && still(b)) poses[b.id] = {sit: true, face: bard ? toward(b, bard.x, bard.y) : 0};          // round the fire, listening to the bard
+    else if (b.task === 'race' && racing && b.moving) poses[b.id] = {run: true};                                          // running the race
+    else if (b.task === 'chase' && still(b) && bear) poses[b.id] = {dance: true, face: toward(b, bear.x, bear.y)};       // shouting and waving at the bear
+    else if (b.task === 'lost' && b.lost === 'astray' && still(b)) poses[b.id] = {sit: true, face: 0};                    // a lost child sits down under a tree
   }
   for (const b of cur.bots) {            // into a game or a ring and out of it again without a jump
     const q = poses[b.id], o = lead[b.id] = lead[b.id] || [0, 0], want = q && q.to ? [q.to[0] - at[b.id][0], q.to[1] - at[b.id][1]] : [0, 0];
@@ -987,7 +1049,8 @@ function draw(t) {
     if (!q && Math.abs(o[0]) + Math.abs(o[1]) < 0.02) { delete lead[b.id]; continue; }
     at[b.id] = [at[b.id][0] + o[0], at[b.id][1] + o[1]]; drawnAt[b.id] = at[b.id];
   }
-  shown.poses = Object.fromEntries(Object.entries(poses).map(([id, q]) => [id, q.alone ? 'skip' : q.run ? 'play' : q.dance ? 'dance' : q.up ? 'lookout' : q.bath ? 'bathe' : 'sit']));
+  shown.poses = Object.fromEntries(Object.entries(poses).map(([id, q]) => [id, q.alone ? 'skip' : q.run ? 'play' : q.dance ? 'dance' : q.up ? 'lookout' : q.bath === 'lake' ? 'swim' : q.bath ? 'bathe'
+    : q.whittle ? 'whittle' : q.flowers ? 'flowers' : q.stars ? 'stars' : q.sit ? 'sit' : 'stand']));
   // Who is where: whoever sleeps at home is indoors; a home's window is lit at night while someone who lives there is
   // up, a workplace's while someone is at work inside. Light falls on the ground from all of these (drawn last).
   const house = Object.fromEntries(cur.buildings.map(b => [b.id, b])), lit = {}, abed = {}, lights = [], glints = [];
@@ -1003,7 +1066,7 @@ function draw(t) {
   const moon = cur.clock.moon == null ? 2 : cur.clock.moon, moonlight = 1 - Math.abs(4 - moon) / 4;       // 0 with no moon, 1 when it is full
   const folks = {};                      // who lives where: a home shows it (the trade one of them is known for; a child)
   for (const b of cur.bots) if (b.home) (folks[b.home] = folks[b.home] || []).push(b);
-  shown.patina = {}; shown.lanterns = 0;
+  shown.patina = {}; shown.wear = {}; shown.lanterns = 0;
   for (const b of cur.buildings) if (seen(b.x, b.y)) things.push([b.x + b.y, b.kind === 'field' ? -1 : 1, () => {
     const born = seenAt[b.id], fin = doneAt[b.id], [sx, sy] = iso(b.x, b.y);
     let s = 1;
@@ -1011,15 +1074,20 @@ function draw(t) {
     if (fin && now - fin < 700) { const f = (now - fin) / 700; s = 1 + Math.sin(f * Math.PI) * 0.12; }
     if (s !== 1) { g.save(); g.translate(sx, sy); g.scale(s, s); g.translate(-sx, -sy); }
     if (hover === b.id) { g.save(); g.globalAlpha = 0.9; oval(g, sx, sy + 2, 36, 17, 'rgba(255,240,170,.35)'); g.restore(); }
-    const glow = dark > 0.3 && !!lit[b.id] && b.done;
-    drawBuilding(g, b, {t, night: dark > 0.5, lit: glow, hue: b.hue, cost: (W.buildings[b.kind] || {}).cost || {}, snow: L.snow, gathered: !!cur.meet && cur.meet.site === b.id, flock: flocks[b.id], laws: cur.laws,
-      water: b.kind === 'jetty' ? [[1, 0], [0, 1], [-1, 0], [0, -1]].find(([dx, dy]) => (W.rows[b.y + dy] || '')[b.x + dx] === '~') || [1, 0] : null, frozen: L.season === 'winter' && L.mix > 0.5});
+    const glow = dark > 0.3 && !!lit[b.id] && b.done, age = b.done ? (cur.t - (b.stands == null ? b.since || 0 : b.stands)) / W.day : 0;
+    const benv = {world: W.look, L, t, age, night: dark > 0.5, lit: glow, hue: b.hue, cost: (W.buildings[b.kind] || {}).cost || {}, snow: L.snow, gathered: !!cur.meet && cur.meet.site === b.id, flock: flocks[b.id], laws: cur.laws,
+      scorched: b.scorched != null ? Math.max(0, 1 - (cur.t - b.scorched) / (4 * W.day)) : 0,
+      water: b.kind === 'jetty' ? [[1, 0], [0, 1], [-1, 0], [0, -1]].find(([dx, dy]) => (W.rows[b.y + dy] || '')[b.x + dx] === '~') || [1, 0] : null, frozen: L.season === 'winter' && L.mix > 0.5};
+    drawBuilding(g, b, benv);
+    const worn = drawWear(g, b, benv).concat(benv.wore || []);              // (8.4) what the years have done to it
+    if (worn.length) shown.wear[b.id] = worn;
     if (b.done && HOMES.has(b.kind)) {                                       // what has gathered round a home, with time and with who lives there
       const mine = folks[b.id] || [], known = b.kind === 'house' ? mine.filter(x => (b.owners || []).includes(x.id)).concat(mine) : mine;
-      const got = drawPatina(g, b, {t, L, snow: L.snow, laws: cur.laws, home: {age: (cur.t - (b.stands == null ? b.since || 0 : b.stands)) / W.day, trade: (known.find(x => x.trade) || {}).trade || '', child: mine.some(x => x.stage === 'child')}});
+      const got = drawPatina(g, b, {t, L, world: W.look, snow: L.snow, laws: cur.laws, home: {age, trade: (known.find(x => x.trade) || {}).trade || '', child: mine.some(x => x.stage === 'child')}});
       if (got.length) shown.patina[b.id] = got;
     }
     if (s !== 1) g.restore();
+    if (b.fire) { drawFlames(g, b, t, b.fire); lights.push([sx, sy - 8, 70 + 50 * b.fire, 0.75, true]); }      // it burns
     if (glow) lights.push([sx + 6, sy + 7, HOMES.has(b.kind) ? 54 : 44, 0.5, b.kind === 'workshop' || b.kind === 'smithy' || b.kind === 'kiln']);
     if (b.kind === 'meeting_place' && b.done && (dark > 0.3 || (cur.meet && cur.meet.site === b.id))) lights.push([sx, sy, 92, 0.6, true]);
     if (b.kind === 'bridge' && b.done && dark > 0.5) lights.push([sx, sy - 4, 30, 0.3]);
@@ -1037,7 +1105,7 @@ function draw(t) {
     const [bx0, by0, bx1, by1] = wall.box, at = rising.get(i), k = q.done ? 1 : at ? at[0] : 0;
     q.tiles.forEach(([x, y], j) => {
       if (!seen(x, y)) return;
-      const along = y === by0 || y === by1 ? 'x' : 'y';          // the top and the bottom of the ring run along x, its sides along y
+      const along = q.along ? q.along[j] : y === by0 || y === by1 ? 'x' : 'y';          // the top and the bottom of the ring run along x, its sides along y (a wall that follows its town says for each tile)
       things.push([x + y, 1, () => {
         drawWallTile(g, x, y, {kind: q.kind, along, k, begun: !!at, hue: wall.hue}, {t, night: dark > 0.5, snow: L.snow, laws: cur.laws});
         if (at && j === 0) { const [sx, sy] = iso(x, y); g.fillStyle = 'rgba(30,22,14,.55)'; g.beginPath(); g.roundRect(sx - 17, sy + 13, 34, 5, 2.5); g.fill(); g.fillStyle = '#ffd76a'; g.beginPath(); g.roundRect(sx - 16, sy + 14, Math.max(2, 32 * at[0]), 3, 1.5); g.fill(); }
@@ -1046,11 +1114,39 @@ function draw(t) {
   });
   if (cur.meet && !cur.meet.site && cur.meet.kind !== 'funeral' && seen(cur.meet.x, cur.meet.y)) things.push([cur.meet.x + cur.meet.y, 1, () => { drawCampfire(g, cur.meet.x, cur.meet.y, t); lights.push([...iso(cur.meet.x, cur.meet.y), 92, 0.6, true]); }]);
   if (cur.meet && cur.meet.kind === 'feast' && seen(cur.meet.x, cur.meet.y)) things.push([cur.meet.x + cur.meet.y - 2.6, 1, () => drawGarland(g, cur.meet.x, cur.meet.y, t, dark > 0.5)]);       // a feast: lanterns on a string round the fire
+  const gift = cur.watch && cur.watch.gift;                                    // what whoever watches left by the fire: a crate that nobody brought
+  if (gift && seen(gift.pos[0], gift.pos[1])) things.push([gift.pos[0] + gift.pos[1] + 0.95, 1, () => { drawCrate(g, gift.pos[0] + 0.66, gift.pos[1] + 0.3, gift.what, t); lights.push([...iso(gift.pos[0] + 0.66, gift.pos[1] + 0.3), 24, 0.3]); }]);
+  shown.gift = gift ? gift.what : null;
   for (const q of places) if (seen(q.x, q.y)) things.push([q.x + q.y, 0, () => {       // the places someone has found out on the land
     if (hover === 'place:' + q.id) oval(g, ...iso(q.x, q.y), 30, 14, 'rgba(255,240,170,.35)');
-    drawPlace(g, q.x, q.y, q.kind, {L, t, night: dark > 0.5, stock: (nodes.get(q.x + ',' + q.y) || [0, 0])[1]});
+    drawPlace(g, q.x, q.y, q.kind, {L, t, night: dark > 0.5, stock: (nodes.get(q.x + ',' + q.y) || [0, 0])[1], face: q.face});
   }]);
   shown.places = places.filter(q => seen(q.x, q.y)).map(q => q.id);
+  for (const s of (cur.arriving && cur.arriving.sites) || []) if (seen(s.x, s.y)) things.push([s.x + s.y + 0.6, 1, () => drawStake(g, s.x, s.y, s.n, s.why, t, cam.z)]);      // a world of 8.0 at its start: where the founders may settle
+  shown.stakes = ((cur.arriving && cur.arriving.sites) || []).filter(s => seen(s.x, s.y)).map(s => s.n); shown.look = L.world ? L.world.climate : null;
+  const tal = cur.tales || {};          // (something happens every day) what an incident leaves on the land: a star that fell, mice at the store and the town's cat, what the town keeps
+  shown.tales = {now: (tal.now || []).map(i => `${i.kind}:${i.stage}`), treasures: (tal.treasures || []).map(q => q.kind), mice: [], cat: tal.cat || null, streak: !!(streak && now - streak.at < 4200),
+    felled: 0, blighted: 0};
+  for (const patch of ground.nodes.values()) for (const n of patch) { if (n.kind === 'log') shown.tales.felled++; else if (n.kind === 'blighted') shown.tales.blighted++; }
+  for (const i of tal.now || []) if (i.kind === 'star' && i.stage === 'lies' && i.spot && seen(i.spot[0], i.spot[1])) things.push([i.spot[0] + i.spot[1], 0, () => {
+    const [x, y] = iso(i.spot[0], i.spot[1]), pulse = 0.75 + 0.25 * Math.sin(t / 500);      // where it came down: a scorched ring in the grass, and the stone glowing in it
+    oval(g, x, y + 1, 15, 7, 'rgba(70,55,40,.35)'); oval(g, x, y + 1, 10, 4.6, 'rgba(40,32,24,.35)');
+    const r = g.createRadialGradient(x, y - 6, 0, x, y - 6, 46); r.addColorStop(0, `rgba(200,228,255,${0.55 * pulse})`); r.addColorStop(1, 'rgba(200,228,255,0)');
+    g.fillStyle = r; g.beginPath(); g.arc(x, y - 6, 46, 0, 7); g.fill();
+    g.save(); g.translate(x, y); g.scale(1.6, 1.6); drawTreasure(g, 0, 0, 'star', t, true); g.restore(); lights.push([x, y - 4, 70, 0.75]); }]);
+  for (const q of tal.treasures || []) if (seen(q.pos[0], q.pos[1])) things.push([q.pos[0] + q.pos[1] + 0.5, 1, () => {
+    const [x, y] = iso(q.pos[0] + 0.42, q.pos[1] + 0.28); drawTreasure(g, x, y, q.kind, t, dark > 0.5); if (q.kind === 'star') lights.push([x, y - 4, 34, 0.45]); }]);
+  for (const b of cur.buildings) if (b.kind === 'store' && seen(b.x, b.y)) {
+    if (b.mice) { shown.tales.mice.push(b.id); things.push([b.x + b.y + 0.6, 1, () => { const [x, y] = iso(b.x, b.y); drawMice(g, x, y + 6, t, b.mice); }]); }
+    if (tal.cat === b.id) things.push([b.x + b.y + 0.7, 1, () => { const [x, y] = iso(b.x + 0.55, b.y + 0.4); drawCat(g, x, y, t); }]);
+  }
+  if (streak && now - streak.at < 4200) things.push([1e9, 9, () => {         // a star falls: a streak of light across the sky, and a flash where it comes down
+    const [ex, ey] = iso(streak.pos[0], streak.pos[1]), f = Math.min(1, (now - streak.at) / 1500), sx0 = ex - 300, sy0 = ey - 360;
+    const hx = sx0 + (ex - sx0) * f, hy = sy0 + (ey - sy0) * f, tail = Math.max(0, f - 0.35);
+    if (f < 1) { const gr = g.createLinearGradient(sx0 + (ex - sx0) * tail, sy0 + (ey - sy0) * tail, hx, hy); gr.addColorStop(0, 'rgba(255,250,220,0)'); gr.addColorStop(1, 'rgba(255,250,225,.95)');
+      g.strokeStyle = gr; g.lineWidth = 3; g.lineCap = 'round'; g.beginPath(); g.moveTo(sx0 + (ex - sx0) * tail, sy0 + (ey - sy0) * tail); g.lineTo(hx, hy); g.stroke(); oval(g, hx, hy, 3.2, 3.2, 'rgba(255,255,240,1)'); }
+    else { const k = (now - streak.at - 1500) / 2700; oval(g, ex, ey - 4, 34 * (1 - k) + 6, 17 * (1 - k) + 3, `rgba(220,235,255,${0.75 * (1 - k)})`); }
+  }]);
   for (const [x, y, id, , hue] of graves) if (seen(x, y)) things.push([x + y, 0, () => {
     if (hover === 'grave:' + id) oval(g, ...iso(x, y), 18, 9, 'rgba(255,240,170,.35)');
     drawGrave(g, x, y, hue, L, !!cur.meet && cur.meet.kind === 'funeral' && Math.abs(cur.meet.x - x) + Math.abs(cur.meet.y - y) <= 1);
@@ -1085,9 +1181,11 @@ function draw(t) {
     if (!seen(wx, wy)) continue;
     creatures.push([q, wx, wy]);
     things.push([wx + wy + 0.2, 2, () => {
-      const [sx, sy] = iso(wx, wy), k = q.kind === 'sheep' ? 1.3 : q.kind === 'dog' ? 1.25 : 1.55;          // (as big beside an inhabitant as they should be)
+      const [sx, sy] = iso(wx, wy), k = q.kind === 'sheep' ? 1.3 : q.kind === 'dog' ? 1.25 : q.kind === 'bear' ? 1.6 : q.kind === 'fox' ? 1.2 : 1.55;          // (as big beside an inhabitant as they should be)
       g.save(); g.translate(sx, sy); g.scale(k, k);
       if (q.kind === 'dog') drawDog(g, 0, 0, {t: t + 311, dir: G.face, walking: G.walking, stride: G.stride, asleep: q.asleep && !G.walking});
+      else if (q.kind === 'bear') drawBear(g, 0, 0, {t, dir: G.face, walking: G.walking, stride: G.stride * 0.8, eating: !G.walking && !q.full});      // (something happens every day)
+      else if (q.kind === 'fox') drawFox(g, 0, 0, {t, dir: G.face, walking: G.walking, stride: G.stride});
       else if (q.kind === 'sheep') drawSheep(g, 0, 0, {t: t + Number(q.id.slice(1)) * 977, dir: G.face, walking: G.walking, stride: G.stride, lamb: q.lamb, bare: !q.lamb && q.wool < 0.5, night: dark > 0.5});
       else { drawWolf(g, 0, 0, {t: t + Number(q.id.slice(1)) * 613, dir: G.face, walking: G.walking, stride: G.stride, full: q.full, howl: !G.walking && !q.full && Math.sin(t / 2600 + Number(q.id.slice(1)) * 2.1) > 0.82}); eyes.push(wolfEye(sx, sy, G.face, k)); }
       g.restore();
@@ -1121,7 +1219,7 @@ function draw(t) {
   if (counted) {                               // the count has been taken: said over the fire, for everyone watching
     const votes = Object.values(cur.meet.votes || {}), yes = votes.filter(v => v).length, [fx0, fy0] = iso(cur.meet.x, cur.meet.y);
     if (!draw.counted || draw.counted.t !== counted.t) draw.counted = {t: counted.t, at: now};
-    labels.count = {wx: fx0, wy: fy0, text: counted.text, kept: counted.kept, guest: !!counted.stranger, yes, no: votes.length - yes, age: A.live ? now - draw.counted.at : 1e9};
+    labels.count = {wx: fx0, wy: fy0, text: counted.text, kept: counted.kept, guest: !!counted.stranger, office: counted.office || '', yes, no: votes.length - yes, age: A.live ? now - draw.counted.at : 1e9};
   } else draw.counted = null;
   const held = cur.meet && cur.meet.open && cur.meet.kind && !labels.count ? cur.meet : null;
   if (held) { const [fx0, fy0] = iso(held.x, held.y); labels.banner = {wx: fx0, wy: fy0, text: held.kind === 'feast' ? cap(held.name) : `${held.name} ${held.name.includes(',') ? 'are' : 'is'} laid to rest`, feast: held.kind === 'feast'}; }
@@ -1152,7 +1250,7 @@ function draw(t) {
   if (pointer) {
     const px = (pointer[0] - cw / 2) / z + cx, py = (pointer[1] - ch / 2) / z + cy;
     for (const b of cur.folk) { if (indoors.has(b.id)) continue; const [bx, by] = iso(...at[b.id]), d = Math.hypot(px - bx, (py - by + 18) * 0.8); if (d < 24 && (!who || d < who[0])) who = [d, bx, by, b]; }
-    for (const [q, wx, wy] of creatures) { const [sx, sy] = iso(wx, wy), d = Math.hypot(px - sx, (py - sy + 8) * 1.2); if (d < 14 && (!tip || d < tip[0])) tip = [d, sx, sy, {id: 'beast:' + q.id, beast: q.kind === 'wolf' ? 'a wolf' : q.led ? 'a sheep on its way home' : q.lamb ? 'a lamb' : 'a wild sheep'}]; }
+    for (const [q, wx, wy] of creatures) { const [sx, sy] = iso(wx, wy), d = Math.hypot(px - sx, (py - sy + 8) * 1.2); if (d < 14 && (!tip || d < tip[0])) tip = [d, sx, sy, {id: 'beast:' + q.id, beast: q.kind === 'wolf' ? 'a wolf' : q.kind === 'bear' ? 'a bear, at the berry bushes' : q.kind === 'fox' ? 'a fox, off with what it took' : q.kind === 'dog' ? (q.name || 'a dog') : q.led ? 'a sheep on its way home' : q.lamb ? 'a lamb' : 'a wild sheep'}]; }
     for (const b of cur.buildings) { const [sx, sy] = iso(b.x, b.y), d = Math.hypot(px - sx, (py - sy + 10) * 1.3); if (d < 30 && (!tip || d < tip[0])) tip = [d, sx, sy, b]; }
     for (const [x, y, id, name] of graves) { const [sx, sy] = iso(x, y), d = Math.hypot(px - sx, (py - sy + 6) * 1.3); if (d < 14 && (!tip || d < tip[0])) tip = [d, sx, sy, {id: 'grave:' + id, grave: name}]; }
     for (const q of places) { const [sx, sy] = iso(q.x, q.y), d = Math.hypot(px - sx, (py - sy + 14) * 0.8); if (d < 26 && (!tip || d < tip[0])) tip = [d, sx, sy, {id: 'place:' + q.id, place: q}]; }
@@ -1160,6 +1258,17 @@ function draw(t) {
     if (tip) hover = tip[3].id;
   }
   g.setTransform(1, 0, 0, 1, 0, 0);
+  if (light.warm > 0.01) {                    // (8.4) the gold of a low sun before it sets, the pink of a morning: over everything, and brightest on the side it comes from
+    const w = light.warm * (1 - 0.7 * falling().gloom), eve = light.kind === 'dusk';
+    g.globalCompositeOperation = 'multiply';
+    g.fillStyle = eve ? `rgba(255,${Math.round(204 - 64 * w)},${Math.round(128 - 58 * w)},${0.52 * w})` : `rgba(255,${Math.round(214 - 24 * w)},${Math.round(206 - 16 * w)},${0.5 * w})`;
+    g.fillRect(0, 0, cv.width, cv.height);
+    g.globalCompositeOperation = 'screen';
+    const sun = g.createLinearGradient(eve ? 0 : cv.width, cv.height * 0.05, eve ? cv.width * 0.85 : cv.width * 0.15, cv.height * 0.75);     // (the sun goes down in the west: the left of the picture; it comes up on the right)
+    sun.addColorStop(0, eve ? `rgba(255,${Math.round(178 - 40 * w)},70,${0.42 * w})` : `rgba(255,196,186,${0.36 * w})`); sun.addColorStop(0.55, eve ? `rgba(255,150,70,${0.12 * w})` : `rgba(255,196,186,${0.1 * w})`); sun.addColorStop(1, 'rgba(255,170,80,0)');
+    g.fillStyle = sun; g.fillRect(0, 0, cv.width, cv.height);
+    g.globalCompositeOperation = 'source-over';
+  }
   if (dark) { g.fillStyle = `rgba(12,18,52,${(0.62 - 0.16 * moonlight) * dark})`; g.fillRect(0, 0, cv.width, cv.height); }      // a night with no moon is darker than one with a full moon
   for (const [x, y] of lamps) lights.push([...iso(x, y), 30, 0.34]);
   if (dark > 0.15 && (lights.length || shine.length || sparks.length)) {   // light on the ground: warm from windows, lanterns and fires; pale where the moon lies on the water
@@ -1178,6 +1287,7 @@ function draw(t) {
     g.globalCompositeOperation = 'source-over';
     g.setTransform(1, 0, 0, 1, 0, 0);
   }
+  shown.light = {dark: Math.round(light.dark * 100) / 100, warm: Math.round(light.warm * 100) / 100, kind: light.kind};
   shown.night = {dark: Math.round(dark * 100) / 100, moon, tint: Math.round((0.62 - 0.16 * moonlight) * dark * 100) / 100, shine: dark > 0.15 && moonlight > 0.2 ? shine.length : 0};
   shown.indoors = [...indoors];
   shown.lit = Object.keys(lit).filter(id => house[id] && house[id].done && dark > 0.3); shown.abed = Object.fromEntries(Object.entries(abed).map(([id, names]) => [id, names.length])); shown.lights = lights.length;
@@ -1209,6 +1319,9 @@ function draw(t) {
   }
   g.setTransform(1, 0, 0, 1, 0, 0);
   drawSky(g, cw, ch, dpr, t, L, L.season, dark);
+  const sent = cur.watch && cur.watch.sign;                                    // a sign that was sent: a rainbow by day, a light with a tail by night
+  if (sent && !over) drawSign(g, cw, ch, dpr, sent.kind, (play.t - sent.t) / Math.max(1, sent.until - sent.t), t);
+  shown.sky = sent ? sent.kind : null;
   if (tip) {
     const [, wx, wy, b] = tip, kind = (b.kind || '').replace('_', ' '), [sx, sy] = toScreen(wx, wy);
     const need = Object.entries(b.need || {}).map(([r, n]) => `${n} ${r}`).join(' and ');
@@ -1228,8 +1341,8 @@ function draw(t) {
   drawLabels(g, dpr, toScreen);
   if (who) {
     const [, wx, wy, b] = who, [sx, sy] = toScreen(wx, wy), sign = (fx[b.id] || {}).shown;
-    const text = b.guest ? `${b.name}, ${b.guest === 'trader' ? 'a trader' : 'a stranger'}: ${doing(b)[0]}`
-      : `${b.name}: ${doing(b)[0]}` + (sign && SIGN[sign] && !['zzz', 'thought', 'bulb'].includes(sign) ? `, ${SIGN[sign]}` : '') + ` (${MOOD_WORD[b.mood] || b.mood})`;
+    const text = b.guest ? `${b.name}, ${{trader: 'a trader', bard: 'a bard', peddler: 'a peddler', traveller: 'a traveller'}[b.guest] || 'a stranger'}: ${doing(b)[0]}`
+      : `${b.name}${b.office && OFFICE[b.office] ? `, the town’s ${OFFICE[b.office][0]}` : ''}: ${doing(b)[0]}` + (sign && SIGN[sign] && !['zzz', 'thought', 'bulb'].includes(sign) ? `, ${SIGN[sign]}` : '') + ` (${MOOD_WORD[b.mood] || b.mood})`;
     g.setTransform(dpr, 0, 0, dpr, 0, 0); g.font = `600 12px ${FONT}`; g.textAlign = 'center';
     const w = g.measureText(text).width + 16, x = Math.max(w / 2 + 6, Math.min(cw - w / 2 - 6, sx));
     g.fillStyle = 'rgba(255,253,246,.97)'; g.strokeStyle = 'rgba(60,45,30,.5)'; g.lineWidth = 1.5;
@@ -1242,6 +1355,7 @@ function draw(t) {
   shown.count = labels.count ? {text: labels.count.text, kept: labels.count.kept, yes: labels.count.yes, no: labels.count.no} : null;
   shown.signs = Object.fromEntries(cur.bots.filter(b => fx[b.id] && fx[b.id].shown).map(b => [b.id, fx[b.id].shown]));
   shown.loads = Object.fromEntries(cur.bots.filter(b => fx[b.id] && fx[b.id].load).map(b => [b.id, fx[b.id].load]));
+  shown.tools = Object.fromEntries(cur.folk.filter(b => fx[b.id] && fx[b.id].held).map(b => [b.id, fx[b.id].held]));      // what each holds (a bard's lute, a lantern in the dark …)
   if (over) { g.setTransform(dpr, 0, 0, dpr, 0, 0); over(g, cw, ch, cur); }
   g.setTransform(1, 0, 0, 1, 0, 0);
   const took = performance.now() - now;          // how it runs: what a picture takes to work out, and how many there are in a second (Settings shows both)

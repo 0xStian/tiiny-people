@@ -8,7 +8,7 @@ import { lookAt, setHeld } from '../world.js';
 import { drawTile, drawPlace, look } from '../models.js';
 
 let me = null;
-const GROUND = {spring: '^', stones: '.', greattree: 'f', beetree: 'f', crag: '^'};
+const GROUND = {spring: '^', stones: '.', greattree: 'f', beetree: 'f', crag: '^', ruins: '.', waterfall: '^', cave: '^', pond: '.'};
 
 export async function openPlace(id) {
   const card = openCard('left', 'place:' + id, {title: '…', ic: 'compass', onClose: () => { if (me && me.card === card) { me = null; setHeld(null); } }});
@@ -17,13 +17,14 @@ export async function openPlace(id) {
   await refresh();
 }
 function picture(d) {                 // the place as it looks in this season, on a tile of its own ground
-  const cv = el('canvas', 'place-pic'), dpr = window.devicePixelRatio || 1, w = 300, h = d.kind === 'crag' || d.kind === 'greattree' ? 190 : 130;
+  const cv = el('canvas', 'place-pic'), dpr = window.devicePixelRatio || 1, w = 300, h = d.kind === 'crag' || d.kind === 'greattree' ? 190 : d.kind === 'waterfall' || d.kind === 'cave' ? 160 : 130;
   cv.width = w * dpr; cv.height = h * dpr; cv.style.width = `${w}px`; cv.style.height = `${h}px`;
   cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', `${cap(d.a)} as it looks now`);
   const g = cv.getContext('2d'), sky = A.cur.sky || {}, L = look(A.cur.clock.season, {snow: sky.snow || 0});
   g.setTransform(dpr * 2.2, 0, 0, dpr * 2.2, w / 2 * dpr, (h - 34) * dpr);
   for (const [x, y] of [[-1, -1], [0, -1], [-1, 0], [0, 0], [1, 0], [0, 1]]) drawTile(g, x, y, GROUND[d.kind] || '.', 0, L);
-  drawPlace(g, 0, 0, d.kind, {L, t: 0, night: false, stock: d.stock ? d.stock[0] : 0});
+  if (d.face) drawTile(g, d.face[0], d.face[1], '~', 0, L);        // (8.4) the water before a waterfall or a pond
+  drawPlace(g, 0, 0, d.kind, {L, t: 0, night: false, stock: d.stock ? d.stock[0] : 0, face: d.face});
   return cv;
 }
 async function refresh() {
@@ -42,6 +43,7 @@ async function refresh() {
   out.push(el('h3', '', 'Found by'), el('div', 'chips', chip(d.by), el('span', 'muted', `on ${when(d.t)}`)));
   if (d.name && d.named_by) out.push(el('p', 'muted', `${A.names[d.named_by] || 'Its finder'} gave it its name.`));
   out.push(el('h3', '', 'What it is good for'), el('p', '', d.gives));
+  if (d.relic) out.push(el('h3', '', 'What was found there'), el('div', 'chips', chip(d.relic.by), el('span', 'muted', `found ${d.relic.what}, on ${when(d.relic.t)}`)));      // (8.4)
   if (d.stock) {
     const [left, of, what] = d.stock, fill = el('b'); fill.style.width = `${left / of * 100}%`; fill.style.background = 'var(--sun)';
     out.push(el('div', 'need', icon(what === 'food' ? 'berry' : 'stone', 18), el('div', 'meter', fill), el('span', '', d.kind === 'beetree' ? (left ? `${left} of ${of} honey to take` : 'the comb is empty for now') : left ? `${left} of ${of} loose stones left` : 'the loose stones are all carried off')));

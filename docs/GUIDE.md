@@ -80,8 +80,11 @@ Stop it with Ctrl+C. The town gives its models back to the Tiiny and goes on fro
 
 ![The world maker: choices on the left, the world they make on the right](images/maker.png)
 
-- **The land:** valley, lakeside, deep forest, highlands or island; more or less water, forest and rock; three sizes.
-  A seed makes the land: the same seed and choices always give the same world. Below the picture it says how much
+- **The land:** valley, lakeside, deep forest, highlands or island; more or less water, forest and rock; three sizes;
+  and a climate (birch vale, pine highland, oak lowland, reedy marsh, rocky coast, or **Surprise me**: the seed
+  chooses). A seed makes the land: the same seed and choices always give the same world. Beside the picture it says
+  where the founders come into the land and the three places where they may settle, marked with stakes in the
+  picture ([A place of its own](#a-place-of-its-own)). Below the picture it says how much
   wood, stone and food lies within a creature's reach (and reeds, clay and ore, for what the town will make later),
   whether there is water worth a bridge and how many wild sheep graze on its far meadows, and warns when that is
   too little to build a town on. A land with nothing beyond its water gets a small island in the water nearest the
@@ -98,6 +101,56 @@ Stop it with Ctrl+C. The town gives its models back to the Tiiny and goes on fro
   *no Tiiny* is chosen to begin with, and the maker says so: a world with full minds would stand and wait for a
   Tiiny that is not there.
 
+### A place of its own
+
+Every world made from version 8.0 on is a place unlike any other (a world from before stays as it was):
+
+![The first morning of a new world: the founders stand at the edge of the land; three stakes with words mark where they may settle: below the rocks near the birch wood, at the edge of the birch wood with stone at hand, by the river with stone at hand. The land nobody has looked around in yet lies under a haze](images/founding.png)
+
+- **Its land.** Rivers run down from its high ground to a lake, the sea or the edge of the land; where one runs
+  shallow there is a ford, waded slowly. Its climate colours it and decides what grows: pines in a highland, birches
+  in a vale, round oaks in a lowland, willows and reeds in a marsh, pines and bare rock by the sea; and the roofs and
+  walls of its houses. Clay is dug by the water; a marsh has much of it, a highland little, and more ore.
+- **The founding.** The world begins with the founders at the edge of the land, where they came in. Three places lie
+  ahead, each with a numbered stake and a few words. On a Tiiny each founder is asked which one, and votes for the one
+  its odds draw; the place most are for is where the town stands (a notice says how many were for it, and the view
+  goes there). They walk there and make camp, and the one of them who likes company best says a few words. With
+  stand-in minds each votes by its nature: the careful for good soil or the river, the hard-working for the wood or
+  the rocks, the sociable and the generous for the water, the curious for the wood or the open meadow. It takes about ten seconds on a Tiiny; the world waits meanwhile.
+- **Where things go.** Whoever starts a building is offered two or three places for it, each in words ("a house by the
+  water, next to Mira's house"; "a kiln near the clay pits"; "a field on dark soil, beside the other fields"), and the
+  decision model chooses one with the building (the question then asks "Which one, and where?"). Each kind of
+  building likes its own places: the store and the meeting place the middle and the paths, a workshop the edge of the
+  wood or the rocks, a kiln clay, a weaver reeds and water, a smithy ore, a field good soil near water and other
+  fields, a pen open meadow, a shrine high ground, a mill the river, a house its partner's, its parents' and its
+  friends' houses, the paths and the water. Stand-in minds lean the same way by their nature.
+- **Its wall** follows the town round, a few steps out from what stands, with towers where it turns and a gate in each
+  quarter where the most feet go. Water and the edge of the land close it where the town reaches that far.
+- **Each house its own** (since 8.4): which way its ridge runs, how steep its roof is, how many windows it has and
+  where, a round window under the gable, a porch over the door, at which end the chimney stands, a stovepipe on a
+  timber house. It follows from the house itself, so it is the same every time you look.
+- **The years show** (since 8.4). A roof darkens and gathers moss (none shows under snow), damp creeps up the foot of
+  the walls, and on one building in three ivy climbs a corner, higher every week (or a creeper, red in autumn and
+  bare in winter). An old timber wall gets a mended board; a workshop that has stood a few days hangs out a sign of
+  what is made there: a saw, a horseshoe, a spool, herbs, an arrow. Like what gathers round the homes, this is on the
+  page only.
+- **Four more kinds of place** lie out on its land (since 8.4), beside the five every land has (see "The land has
+  secrets" below), each where the ground is right for it:
+
+  | Place | Where | What it gives |
+  |---|---|---|
+  | The ruins of an old house | Open ground | Dressed stone to carry home, three at a time; whoever first looks round them finds something its people left behind (an old clay cup, a bronze pin in the shape of a bird …) |
+  | A waterfall | Where water falls over rock (not every land has one) | Fish below it; in summer a swim in its pool, which rests and gladdens; in winter it hangs frozen |
+  | A cave | A rock face looking out on open ground | Ore at its mouth; nobody inside it gets wet; whoever first goes in with a torch finds paintings on its walls |
+  | A lily pond | The water's edge | Reeds round it; a quiet place to sit, and two who sit there together come away closer |
+
+  A world made by 8.0 to 8.3 gets them the first time 8.4 opens it, out where nobody has looked yet.
+
+  ![The four more kinds of place on a summer evening: the ruins of an old house, with someone looking at them; a waterfall falling into a pool, someone swimming in it; a cave in a mound of rock, someone beside its mouth with a torch; reeds and lilies at the edge of a lake, someone sitting by them](images/places.png)
+
+  *A lakeside town of stand-in minds on its sixth day, at half past nine on a clear summer evening: someone is out
+  at each of the four.*
+
 ## Watching a town
 
 - **The town** fills the window. Drag to look around, scroll or pinch to zoom. Click an inhabitant to follow her or
@@ -106,12 +159,24 @@ Stop it with Ctrl+C. The town gives its models back to the Tiiny and goes on fro
   live there and how much stands) and the row of buttons. In a narrow window the buttons move closer together, then
   drop their words (point at one to read what it is), and at last the badge drops the weather and the counts.
 - **Watch** (the first button at the top) turns the town into a show: the page steps aside, and a director takes
-  the camera. It looks at what is worth seeing, in this order: wolves, the town gathered round its fire, a birth or
-  a death, a guest, a quarrel or a making-up, a talk, something built; and when nothing happens it walks beside one
-  of them for a while, each in turn. It stays until a scene is over (a talk is shown from its first word or not at
-  all, and never left in its middle for something smaller), and one line under the picture says what you are
-  looking at. While you watch this way the town chooses its own speed. A touch gives the camera back, with the
-  speed it had. **Follow the action** under **Settings** is the same director with the page left as it is.
+  the camera. It looks at what is worth seeing, in this order: wolves, the town gathered round its fire (or a star
+  falling), a birth or a death, somebody's work that has just been finished, what happens to the town (a lost child,
+  a bear, a bard's song, a footrace it follows), a guest, a quarrel or a making-up, a talk, something built; and when
+  nothing happens it walks beside one of them for a while, each in turn. At dawn and at dusk it pans slowly across
+  the town, and when a storm comes up it looks out over the water. It stays until a scene is over (a talk is shown
+  from its first word or not at all, and never left in its middle for something smaller), and one line under the
+  picture says what you are looking at. While you watch this way the town chooses its own speed. A touch gives the
+  camera back, with the speed it had. **Follow the action** under **Settings** is the same director with the page
+  left as it is.
+- **While you were away.** Come back after half an hour or more (the page closed, or out of sight in another tab)
+  and the page opens with what happened meanwhile: the headlines, the weightiest first (the town grown into a new
+  stage, a great work or somebody's own work that stands, a death, a birth, newcomers taken in, an incident and how
+  it ended, the newest painting with a button to see it), three of a kind at the most, each with **Show me**; how
+  much else happened; and the chronicle of those days, where it was written. **Show me everything** flies the
+  camera from one to the next, a few seconds each, with the headline under the picture (**Next** and **Stop**
+  beside it; a touch on the town ends it too). Away for a shorter while that the town ran far on, a notice gives the
+  weightiest headline. While the page is out of sight, its tab counts the headlines nobody has seen yet: “(3)
+  Quietcombe · Tiiny People”.
 - **The faces on the left** are everyone who lives there. The ring says how they are, the small sign what they do.
 - **Signs over heads:** point at an inhabitant and the page says what the sign means.
 
@@ -155,6 +220,14 @@ Stop it with Ctrl+C. The town gives its models back to the Tiiny and goes on fro
 - **Seasons and weather** are drawn and, with the speaker on, heard: flowers in spring, turning and falling leaves
   in autumn, snow on the ground, the roofs and the bare trees in winter; rain with rings on the water, storms with
   lightning and bending trees, snowfall, fog, the shadows of clouds. The badge at the top names the sky.
+- **The light of the hour.** A summer's evening has its golden hour, warmest on the side where the sun goes down, then
+  a blue twilight; a morning begins pink. The nearer winter, the sooner it gets dark: on a winter's evening it is dark
+  from about eight, while in summer it stays light until the town goes to bed. Deep night is the same all year.
+  Clouds and rain dull the gold.
+
+  ![A town in the golden hour of a summer evening: warm light over its houses, each of its own shape, its fields and the water](images/golden-hour.png)
+
+  *The same town at half past nine on a clear summer evening.*
 - **Nights.** A home's window is lit for as long as someone who lives there is up. When the last of them is asleep
   it goes dark and a "zz" rises from the roof: whoever sleeps at home is indoors and is not drawn (point at the
   house to read who sleeps inside). Whoever has no bed lies by the fire. Windows, lanterns and fires throw warm
@@ -186,7 +259,8 @@ Stop it with Ctrl+C. The town gives its models back to the Tiiny and goes on fro
 
   *Quietcombe on its last recorded morning, day 87. The names are its inhabitants' own.*
 - **The land has secrets.** Out on every land lie places nobody knows of, up to five of them: a hot spring, a ring
-  of old standing stones, a giant tree, a bee tree, a lookout crag. Whoever comes within two tiles of one finds it. A
+  of old standing stones, a giant tree, a bee tree, a lookout crag (and on a land of its own four more: see "A place of
+  its own" above). Whoever comes within two tiles of one finds it. A
   notice says who, what and where; the finder gives it a name; from then on it stands in the picture and on the map,
   and a click on it opens its card. Of a place nobody has found, the page is told nothing.
 - **Looking around has a point.** Whoever walks off to look around goes to the nearest part of the land in which
@@ -255,25 +329,33 @@ Stop it with Ctrl+C. The town gives its models back to the Tiiny and goes on fro
     file of this program's own). **Save this picture** saves what you see. All of them hold the town alone, with
     the day written on it. A picture of any view can be saved under **Settings**, too.
   - **The chronicle as a book** opens every day's entry on one page that prints well, each with what the day is
-    remembered by.
-- **Town** has two tabs. **Town** shows what the place is (a camp, a village, a town, a city) and what it still
-  needs to become more, who lives where and in whose house, what is put by, what stands, how far the wall is, the
+    remembered by; the years are headed by the names the town gave them, and the town's stone and its song close it.
+- **Town** has four tabs. **Town** shows what the place is (a camp, a village, a town, a city, a great city) and
+  what it still needs to become more, who holds its offices and which great works it has
+  ([After the city](#after-the-city)), who lives where and in whose house, what is put by, what stands, how far the wall is, the
   customs (with what each of those that count changes, and since when), who stands with whom (circles of friends,
   and who is at odds), the trades and who is known for each, what has been made so far, and how the town grew.
-- **Progress**, its other tab, is what the town has reached, as a tree. The badge in the corner says the stage
+- **Sky**, the third tab, is where you do something to the town: see [Whoever watches](#whoever-watches).
+- **Ours**, the fourth, is what the town has made its own: its paintings, its song, the words in its stone, its
+  years and the feasts it founded. See [Their own culture](#their-own-culture).
+- **Progress**, the tab between them, is what the town has reached, as a tree. The badge in the corner says the stage
   ("town"); press that word and the tab opens.
 
   ![The Progress tab beside a town: camp, village and town reached on days 1, 2 and 27, the city next with what it asks for, and under it the tree of what the town has reached](images/progress.png)
-  - **The stages** stand on one line: camp, village, town, city, each with the day it was reached. Under it, what
-    the next one asks for, in numbers: "18 inhabitants: 12 of 18", "22 things built: 22 of 22", a smithy, a closed
+  - **The stages** stand on one line: camp, village, town, city, great city, each with the day it was reached.
+    Under it, what the next one asks for, in numbers: "18 inhabitants: 12 of 18", "22 things built: 22 of 22", a smithy, a closed
     wall round it.
-  - **The tree** has seven branches: homes (a shelter, a house of one's own, a brick house with a chimney, two
+  - **The tree** has nine branches (ten where times are hard): homes (a shelter, a house of one's own, a brick house with a chimney, two
     floors and a garden), food (what the land gives, fields, the store, a pen and its sheep, lambs, the jetty,
     honey), making (the workshop and its stone tools; the weaver's hut, cloth, clothes; the kiln, bricks; the
     smithy, iron, iron tools), the town's works (well, meeting place, monument, paved ways, bridges, the wall from
-    its marking out to its closing, lodge and quarry), living together (assemblies, customs, feasts, pairs,
-    children, strangers taken in, trade, bynames, dreams come true, the dog), the land (how much of it has been
-    looked at, every place found, wolves turned back), and the trades (whom the town knows as its woodcutter,
+    its marking out to its closing, lodge and quarry, and each of the four great works through its stages), living
+    together (assemblies, customs, feasts, pairs, children, strangers taken in, trade, bynames, dreams come true,
+    the dog, and the three offices), whoever watches (something nobody
+    can explain, a town that believes, a wish spoken and one answered, the shrine, a name), hard times (fevers seen
+    through, the healer's hut, a remedy, the Healer, each kind of calamity come through), generations (weddings, the
+    young come of age, a trade passed on, the founders' time over), the land (how much of
+    it has been looked at, every place found, wolves turned back), and the trades (whom the town knows as its woodcutter,
     mason, builder, farmer, fisher, weaver, smith, shepherd).
   - **Every entry is in one of four states:** reached (with the day, who did it, and how many there are now),
     under way (with how far it is), possible now, or not yet possible, and then it says what it waits for
@@ -696,7 +778,8 @@ dog that has taken to him. (The words are those of a larger chat model, Qwen3.6-
   the wolves back from the tower twice), the Finder (found two places out on the land), the Farwalker (the first
   to cross the water to land nobody had set foot on), the Peacemaker (made up three quarrels), the Lawgiver (two
   customs of hers or his were taken up), the Open-handed (gave of her or his food six times), the Angler (the
-  biggest fish anyone has seen), the Shepherd (the one the town knows for its sheep). The first to get there is
+  biggest fish anyone has seen), the Shepherd (the one the town knows for its sheep), the Heard (asked whoever
+  watches over the town twice, and was answered twice). The first to get there is
   called so from then on, and nobody else; whoever has earned one keeps it. The models are told, and the story and
   the ribbon mark the day.
 - **Stories by the fire.** From half past seven in the evening, when three or more are still up near the meeting
@@ -749,6 +832,327 @@ You can be one of them. Their choices are made by a model; for one inhabitant at
   go. Nothing needs a Tiiny but the words: in a town with stand-in minds you lead, point and build, and nobody
   answers.
 - **What it is not:** an action game. The world moves in its own minutes; you say what to do and watch it done.
+
+### Whoever watches
+
+![Rokna stands at the shrine and says “You watch over us. Please let the rain fill the fields.”; beside the town the Sky tab lists six deeds and her wish, with a button to grant it; the Town button carries a star](images/sky.png)
+
+*Rokna asks for rain at the shrine, and the Sky tab offers to grant it. (A recorded town, set up for the picture: her
+words are the ones a Tiiny wrote for her when this was probed.)*
+
+They do not know that you are there. Since 7.0 you can do things to the town that nobody in it can explain. What
+they make of that is theirs.
+
+- **One deed a world day,** from the **Sky** tab of the Town card:
+  - **Send rain.** It rains until the end of the stretch of sky after next (six to nine world hours). Fields and
+    berries grow faster, as under any rain. In winter it is snow.
+  - **Clear the sky,** for as long, whatever was coming. A storm ends at once.
+  - **Leave food, wood or stone:** a crate by the fire, with 14 food, 12 wood or 10 stone. It goes into the store
+    (in a camp without one, into the arms of whoever stands nearest), and the crate lies there for half a day.
+  - **Show a sign:** a rainbow by day, a light with a long tail by night, for three world hours.
+
+  A button is grey when its deed can't be done just now, and says why: it rains already, or today's deed is done.
+  A deed enters the world as a command like any other, so the past plays the same, and a past day shows the sky it
+  had.
+- **What they make of it.** Every grown inhabitant believes, more or less, that someone watches over the town:
+  "rain is only rain", wondering, believing, certain. Whoever is awake and sees a deed believes more (a sign most
+  of all; a gift is seen by whoever is near the fire), and whoever sleeps through it only hears of it. The curious
+  come to it sooner, the stubborn later. It fades a little with every day on which nothing comes. Children make
+  nothing of it yet.
+- **The models are told.** Before every choice and every line, one sentence says what this inhabitant makes of it
+  ("Sena believes that someone watches over the town."), and for a day after a deed what happened ("Today rain
+  came out of a sky that held none."). So it shows in what they choose, say and vote, and two who see it
+  differently talk about it.
+- **Wishes.** Whoever believes may ask for what the town is short of: food when the store is nearly empty, a clear
+  sky after a storm or long rain, rain for fields that stand dry, wood or stone for what is being built. A town
+  that lacks nothing asks for a sign that someone is there, every third day at the most.
+  - One of the town a day sets out, to the shrine or to the fire, and asks aloud. The chat model writes the
+    words.
+  - A notice tells you, with **Grant it**. The Town button carries a star while a wish waits, and the Sky tab
+    lists it with **Grant**. Granting is the day's deed.
+  - A wish waits one world day. Granted, whoever asked gives thanks, believes much more, and the others a little
+    more. Left unanswered, whoever asked believes a little less.
+  - Rain that falls by itself, or a sky that clears, is taken for an answer too. Who can tell?
+- **A name for you.** Once half of the grown ones believe, a name for whoever watches is the matter of the next
+  assembly. The proposer names you (the chat model's words), the town votes, and from then on wishes, thoughts
+  and the page use the name. Voted down, the matter rests for five days. The name is a custom beside the five a
+  town keeps, and like any custom it can be given up again.
+- **A shrine.** A village of which half believes may build one, for 10 stone and 4 wood. Wishes are spoken there
+  from then on.
+- **Two customs that count.** "We leave a share of every harvest at the shrine, for whoever watches over us":
+  two food of every harvest, and what the town believes no longer fades. "We thank no one but ourselves for what
+  we have": nobody asks for anything, and what the town believes fades three times as fast. Taking up one ends
+  the other.
+- **The Heard** is the byname of the first who asked twice and was answered twice.
+- **Where it shows:** who believes what on the Sky tab and on each card, a filter **The sky** in the story, a blue
+  mark on the time ribbon for each deed, and a branch **Whoever watches** in Progress.
+- **Without a Tiiny** it all works. A wish has no words then, and the name is one of the world's own ("the Quiet
+  One", "the Far Eye").
+- **A watching device** sees the signs and the wishes, and can do no deed.
+- **A town from before 7.0** is given all this when it is opened. Nothing has happened to it yet, so nobody
+  believes anything.
+- **How much one deed moves them** (of 1; believing begins at 0.5, asking at 0.45, certainty at 0.8): seeing a
+  deed 0.22, a sign 0.30, hearing of one 0.08; being answered 0.35 for whoever asked and 0.12 for the others;
+  a wish that came by itself 0.15; one that nothing came of takes 0.08 away; a day takes 0.012.
+
+### After the city
+
+![The four great works, each in its three stages: a lighthouse, a mill and bakery, a school and a bathhouse](images/great-works.png)
+
+*The four great works, each as it stands after its first, its second and its third stage.*
+
+A city is not the end. Since 7.1 a city can take on a great work, a town fills offices, and there is a fifth stage.
+
+- **A great work is decided on at the assembly.** On an evening that has no other matter (no stranger, no quarrel
+  to be had out, no office to fill), one of those who stand there proposes one of the great works the city could
+  still build. The proposer chooses which (the decision model, from those on offer) and says it in her or his own
+  words; the town votes. Voted down, that work rests for five days.
+- **Everyone builds it, in three stages.** Someone marks out its place: the lighthouse at the water's edge, the
+  bathhouse two steps from the hot spring, the others in the town. Its first storey takes stone and wood; its
+  walls 20 bricks and 12 stone; what makes it what it is 4 iron, 4 cloth and 12 wood. So a city needs its kiln,
+  its smithy and its weaver for it. One great work at a time, and each of them once. A stage that nobody works
+  on waits, however long.
+- **What each changes, once all three stages stand:**
+
+  | Great work | What it changes |
+  |---|---|
+  | Lighthouse | The trader comes every third day instead of every fifth, and strangers every sixth instead of every ninth |
+  | Mill and bakery | Every harvest gives half as much again, food in the store keeps twice as long, and the town can grow to forty |
+  | School | Every child grows up practised at a trade, and everyone gets practised half as fast again |
+  | Bathhouse at the hot spring | A bath in the hot spring rests twice as much, and heals. It needs the spring found |
+
+  The day it stands is kept with a feast.
+- **Offices** are filled from a town on, one office an evening, each for a season:
+  - **Who stands for it:** the two grown inhabitants who have done most of what the office is about, and are of
+    the nature for it. For the speaker that is customs taken up and quarrels made up; for the keeper of the
+    store, food given away; for the captain of the watch, wolves turned back from the tower. Nobody holds two.
+  - **How it goes:** each of the two says in one sentence why it should be the one (the chat model, told what
+    the office is about and what speaks for the one who speaks). Everyone else who stands there is asked whom of
+    the two she or he is for (the decision model), told how she or he stands to each and what each has done. The
+    question is put both ways round, because a model leans to whoever is named first. The two are each for
+    themselves. More voices win; a tie goes to whoever has done more.
+  - **What each changes:**
+
+    | Office | What it changes while someone holds it |
+    |---|---|
+    | Speaker | Quarrels brought before the town are settled more often, and whoever is far out on the land is sent word when the bell rings |
+    | Keeper of the store | The trader leaves half as much again for what is taken, and food in the store keeps half as long again |
+    | Captain of the watch | On winter nights one of them keeps watch at the tower by turns, without a custom for it. It needs a tower |
+
+  - Whoever holds an office wears its mark by the name: a small diamond, gold for the speaker, green for the
+    keeper, blue for the captain. When a season is over the office is open again, and at once when whoever held it
+    has died.
+- **The great city** is the fifth stage: 24 inhabitants, 30 things built, a great work that stands, and a speaker.
+- **Where it shows:** the Town card lists the offices and the great works; a great work's own card shows its three
+  stages and what the one that is rising still waits for; Progress has both; the story tells an election with the
+  assembly it happened at.
+
+  ![A great city from the north: its lighthouse at the water's edge and its school behind a crowd; the Town card lists who holds the three offices and the great works that stand](images/great-city.png)
+
+  *A copy of Quietcombe that went on for forty days with stand-in minds: a great city on its day 127, with all
+  four great works. Luli, among the crowd, wears the captain's mark.*
+- **Without a Tiiny** all of it works: each of the stand-in minds is for whichever of the two it likes better, with
+  some chance in it, and nobody makes a speech.
+- **A town from before 7.1** is given all this when it is opened.
+
+### Hard times
+
+![A house burns at night, glowing in the dark town, and a ring of inhabitants stands round it with water](images/hard-times.png)
+
+*A copy of Quietcombe that went on with stand-in minds, with a fire set up for the picture: a house burns on a
+clear night, and the town has come with water.*
+
+A town can have hard times: fevers, and now and then a calamity. **The world maker asks** (none, some or many), and
+**Settings** has the same three for a town that exists already, from that moment on. A town from before 7.2 has none
+until you switch them on there.
+
+- **Fevers.** Once an hour the world looks at each inhabitant: on a cold or wet night everyone has a small chance of a
+  fever, and whoever the cold has bitten, whoever is hungry and whoever is old a greater one ("many" makes it more
+  than twice as likely as "some"). A town of fewer than five is spared. A fever is caught in a talk with someone who
+  has one, and at the bedside.
+- **What a fever does.** Whoever has one is drawn pale, with a drop over the head, and under a blanket when lying
+  down. It can only lie down, eat, fetch food, or stay on its feet, weak as it is; it walks slowly, and every choice
+  tells it that it has a fever. It passes with rest: a day and a half to two days in a bed under a roof, longer
+  outdoors, much longer on its feet. Up and about with it, or hungry, it grows weak; **the old and the hungry can die
+  of a fever**. In the old it lasts half as long again and wears them down even in bed: an old one alone outdoors
+  dies of it, alone in a bed comes through weak, and with someone by the bed and a remedy is well again in three
+  days. Whoever got over one is spared another for twelve days.
+- **Care.** Whoever stands within forty steps may go and sit with one who is ill (one at a time, and not again for a
+  while): it mends faster for four hours, is given food if it is hungry, and **a remedy**, if the one who sits there
+  carries one, halves what is left of the fever. Sitting with the ill is practice at healing, and whoever has seen
+  three through a fever is called **the Healer**. One who sits at a bedside may catch it.
+- **The healer's hut and herbs.** Where times are hard, herbs grow in the forest (placed once, from numbers of their
+  own: the rest of the land stays as it was). A town with hard times wants a healer's hut; there a remedy is brewed
+  from three herbs. A town brews as many as it has ill, and one to spare.
+- **Two customs** can be proposed once the town has known two fevers: "We keep whoever is ill apart until the fever
+  has passed" (nobody walks up to someone ill for a talk, and nobody catches it at the bedside) and "We sit with our
+  ill by turns, so that nobody lies alone" (from four in the afternoon it is someone's turn for each one who is ill,
+  and whoever is sat with mends almost twice as fast for a while). Taking up one ends the other.
+- **Calamities.** Once a day the world asks whether this season brings one: "some" gives about every second season
+  one, "many" nearly every season. Never more than one a season, never in its last two days, and a camp is spared.
+  The sky announces it a day ahead with an **omen**, which everyone is told, and which the Town card shows:
+
+  | Calamity | Season | Omen | What it does |
+  |---|---|---|---|
+  | Flood | spring | the water runs brown and high | for a day the water stands over the land beside it: fields there lose what grows on them and cannot be sown, half of the paved ways by the water wash out, bridges need mending (3 wood) |
+  | Fire | summer | the air stands still and hot | a house or a shelter catches fire in the night; whoever is within earshot wakes. Whoever comes with water puts it out (a bucket at a time, quicker where a well stands), and so does rain; left alone it burns to the ground and whoever lived there has no roof |
+  | Drought | summer | a ring of dust round the sun | four days without rain: fields ripen half as fast, berries come back slowly, the land is drawn straw-coloured. Rain sent from the Sky tab ends it |
+  | Blizzard | winter | a ring round the moon, a north wind | more than a day of snow without a break: nobody is called out to an assembly, nobody fishes, and the cold bites whoever is outdoors harder |
+
+- **How hard is hard.** Measured with stand-in minds (`checks/balance.py`, ten towns of forty days for each level,
+  on the world maker's five lands): with "some", one to nine fevers a town, each seen through in about two days, and
+  one to three calamities; with "many", three to thirteen fevers and three to five calamities. Every fire was put
+  out, and nobody died of a fever: a town sits with its ill and brews remedies. With short lives and many hard times,
+  five towns of ninety days had 34 to 71 fevers each and lost nobody to one (ten or eleven each died of old age):
+  in one of them the town sat with its ill 225 times and brewed 35 remedies. With fewer births than without hard times, those towns ended somewhat smaller.
+
+### Generations
+
+In every town, hard times or not:
+
+- **Weddings.** Two grown ones who are close and know each other well (and are not kin, and are a pair with nobody)
+  may ask each other to share a roof. On a Tiiny the one who is asked answers yes or no (the decision model). Said
+  yes to, the two are promised, and everyone is told; when the bell next rings in the evening the town keeps their
+  **wedding** with a feast (unless a feast day comes first, or one of them lies ill: it waits). The two wear wreaths,
+  and each says a vow to the other in a sentence (the chat model; the second hears the first). From then on they are
+  a pair and share a roof; two who are wed may raise a child together, whoever they are. If one of them stays away
+  three evenings running, they share a roof without the feast.
+- **Coming of age.** On the day a child born in the town is grown, it takes up a trade. On a Tiiny the decision model
+  chooses, from the trades the town has the place for (weaving where there is a weaver's hut, and so on), told what
+  each is and which of them the young one has practised already; with stand-in minds, what it has practised most, or
+  the trade the town has the fewest hands for. It starts practised at it and is given the best tool for it the town
+  can make.
+- **What the old pass on.** Whoever is skilled at a trade (a hundred pieces of that work) may show someone a
+  generation younger, a child or a young grown one, how the work is done: a talk with a purpose, after which the
+  young one has four pieces of that work more. A young one is shown something every few days, and nobody teaches all
+  day. And of an evening by the fire, every other time, the oldest who sits there tells of a day on which someone it
+  knew died (as the chronicle has that day).
+- **The founders.** The day the last of those who founded the town dies is a notice, a mark on the time ribbon, a
+  line in the chronicle, and a card in the story.
+- **The families.** The People card has a second view, **Families**: everyone who has lived in the town, the dead
+  too, by generation (the founders and whoever came from elsewhere first), each couple with when they were wed or
+  became a pair, and their children.
+
+### Their own culture
+
+What a town makes its own grows out of what it remembers: the day it was founded, each new stage it reaches, the day
+its wall is closed, each great work it finishes, its first wedding, and the death of the last of its founders. The
+**Ours** tab of the Town card lists all of it.
+
+- **The stone.** Once the town has a monument it carves words into it, first for its founding and then, each time,
+  for the newest thing it remembers (a wedding is not carved: a stone is for everyone). At the next assembly one of
+  those who stand there proposes the words, and the town votes. On a Tiiny the proposer finds its own words (the chat
+  model: one line, twelve words at the most); with stand-in minds they are the plain ones, "The wall was closed on day
+  40.". A stone holds twelve lines. They are on the Ours tab and on the monument's own card.
+- **A feast of their own.** An assembly may found a feast for a day the town remembers: the oldest one that has no
+  feast yet. It is kept every year on that day, like the harvest feast, three at the most. On the day of one of the
+  world's own feasts the two are one feast: "the feast of the founding and the thaw feast".
+- **Years with names.** When a year ends (every 28 days), the chronicler names it after what the town remembers of it,
+  "the year of" and a few words ("the year of the closed wall"). Where nobody writes, or no name comes within half a
+  day, it is named plainly: after the last thing the town remembers of that year, or after what there was most of
+  ("the year of the children", "the year of farewells"), or "the quiet year". The names head the years in the book.
+- **The town's song**, on a Tiiny. At every feast, after the toast, one of those who like company sings an older
+  verse of the song again and then a new one: two lines about the one thing that mattered most since the feast
+  before, told what the chronicle says of those days and the verse before it. The song is on the Ours tab and at the
+  end of the book.
+- **Paintings**, on a Tiiny that has a picture model (a "Text-to-Image" one, such as Z-Image-Turbo). The morning
+  after a season ends, one of them paints the town: the chat model says what is in the picture as that one would
+  paint it, told what stands in the town, and the picture model paints it, 576 by 384. Each of them paints in turn,
+  the most curious first. The town stands still for the twenty seconds or so it takes (the Tiiny answers little else
+  meanwhile) and the page says why. The picture model is loaded only for the painting and given back right after;
+  where there is no room for it beside what is loaded, there is no painting (a town never unloads a model it did not
+  load). **Paint the town now** on the Ours tab asks for one at any time; **Settings → Paintings** switches off the
+  ones at the end of each season. A painting is kept in the world's file (about half a megabyte) and goes with it.
+  Press one to see it large, with what its painter said of it.
+
+  ![Four paintings of the same town on wooden boards: standing stones round a fire, red houses above a stone wall, two thatched houses beside a monument under a bridge, and four bridges round a fire](images/paintings.png)
+
+  *Quietcombe as four of its inhabitants painted it on a Tiiny, each told what stands in the town. Rokna: “I paint the
+  stone monument from the meadow. The centre is the fire at the meeting place.” Mido: “I see the wall and the bridge in
+  the rain, with the store at the heart.” Asaro: “I paint the wall and the bridge and the houses with thatch roofs. The
+  stone monument stands in the middle.” Luli: “I paint the wall and the bridges with my hands. The fire burns in the
+  middle of the town.”*
+- **Where else it shows:** notices, the story (a filter **Ours**), the Progress tab (a branch **Their own**), and what
+  the town knows when it is asked.
+
+### Lives of their own
+
+In a world made from version 8.0 on (and one made with 8.0, once 8.1 opens it), every grown inhabitant wants
+something beyond today:
+
+![An autumn evening in a lakeside town: a wooden lookout tower and a hut with a mossy roof at the edge of the wood, gardens in flower, orchards in autumn colours, benches by the water; two fish from the shore and one sings, with a note over the head](images/lives.png)
+
+- **An ambition.** Two at a time, in the evening, someone without one is offered three things it might set its heart
+  on, the ones that suit it best: by its nature, its trade, its town and its land. On a Tiiny the decision model
+  chooses (every one named first once, so that the order sways nothing), and the chat model writes, in its own words,
+  why it matters; with stand-in minds it chooses by its nature. From then on the models are told of it every time,
+  together with how far it has come, so its plans and choices follow it. Its card says what it is, how far, and what
+  came true before.
+- **A work of its own** carries its maker's name when it stands: **an orchard** (it bears fruit from its second week
+  on, for anyone to pick, except in winter), **a garden** beside its home, **a lookout** on high ground (from up there
+  the land within sight counts as looked at, and on a winter's evening a pack in the hills is seen before nightfall),
+  **a bench** where the view is best, **a hut** in the woods, **a cairn** for someone it was close to who has died
+  (whoever mourns is comforted there), **a tavern** (one in a town). Its maker chooses where, of two or three places
+  told in words, marks it out and brings what it takes; anyone may help. A town has one lookout and one tavern, and
+  three orchards, two huts, three benches and four gardens at the most.
+- **Something to come to:** to walk to every corner of the land (four walks far out), to become the town's master of
+  its trade, to make peace with someone it has fallen out with.
+- **When it comes true** there is a notice, the maker of a work says a few words to those who come to look, and the
+  first to make a work of a kind may be called after it: the Planter, the Gardener, the Lookout, the Hermit, the Host,
+  the Wanderer. After four days or so it sets its heart on something new. A work outlives its maker and keeps the name;
+  whoever finishes one its maker left is told of.
+- **Free time.** On a day of rest, from five in the evening and at night, those who are neither hungry nor worn out
+  can spend an hour on something: fishing for fun, a swim (summer), sliding on the ice (winter), playing with the
+  children, whittling at home, singing by the water, picking flowers (spring and summer), watching the stars (a clear
+  night), an evening at somebody's work. In a storm only whittling at home. It cheers, and whoever spends it side by side
+  grows a little closer.
+- **Stages ask for fewer inhabitants** in such a world: a town ten, a city fifteen.
+
+### Something happens every day
+
+In a world made from version 8.0 on (and one made with 8.0 or 8.1, once 8.2 opens it), a storyteller keeps the days
+from being alike. Every morning at six it looks back over the last two days: after quiet ones something is likely to
+happen today, after lively ones less so, and never more than two things at once. Each kind comes in its seasons and
+some days after the last of its kind; a falling star and an old map come twice in a town's life at the most. Each is
+told in a notice as it happens, marked on the time ribbon, written into the chronicle, and given a card in the story
+with what was said about it.
+
+![An autumn evening in a lakeside town: a wandering bard with a lute sits by the fire, and the whole town has sat down round it to listen](images/tales.png)
+
+- **A wandering bard** comes in the afternoon and waits by the fire with a lute. From half past five whoever wants can
+  go and listen; at half past seven the bard sings the town's past in four lines (the chat model writes them from what
+  the town remembers: its founding, its years, its works, its dead), and those who listened are moved. The bard goes on
+  in the morning.
+- **A peddler** sets up by the store with three of: seedlings of berry bushes (four bushes planted near the town, ripe
+  two days later), a hive of bees (honey from then on, except in winter), a cat for the store (no mice ever again), an
+  iron tool for whoever does most of a trade and has none. Whoever keeps the store (or else the eldest) chooses which,
+  and the town pays for it with what its store has most of to spare.
+- **A family of travellers**, two of them or a pair with their child, asks the assembly to stay, as a stranger does.
+  Taken in, the family lives in the town from then on, under one roof where there is room.
+- **A lost child.** In the afternoon a child wanders off into the forest; at seven in the evening the town misses it
+  and anyone can go and search (its parents first of all). Whoever finds it brings it home and says a few words to it;
+  the first to find one is called the Seeker. Nobody found it by morning: it finds its own way home, frightened.
+- **A bear** comes to the berry bushes in summer or autumn and eats them bare, one bush after another. Whoever comes
+  near it alone runs for home; two or more together, shouting and waving, drive it off (the first is called the
+  Bearchaser). Otherwise it goes back into the forest in the evening.
+- **A time of plenty** (summer, autumn): every berry bush near the town full at once, one more for every picking of
+  berries, catch of fish or take of honey for three days, and a feast of plenty that evening.
+- **A blight** (spring, summer) on a few berry bushes spreads to more every day unless the sick ones are cut out and
+  burnt; after a few days it burns itself out.
+- **Mice in the store** eat a little of its food every hour until traps are set and their holes stopped up (or four
+  days have passed).
+- **A falling star** streaks across a clear night sky and comes down out on the land, glowing where it lies. By day
+  whoever wants can go and look for it; whoever finds it chooses where the star-stone is kept: by the town's fire, at
+  home, or on the grave of someone dear. Nobody found it in three days: it sinks into the moss.
+- **An old map**, found by someone at work in the forest or the rock, leads to a place nobody knows of yet, or to a
+  hoard of the people who lived there long ago (stone, ore, and something the town keeps by its fire).
+- **A footrace** on a feast day: whoever wants lines up by the fire in the morning, and at noon they run out to a
+  meadow and back. The winner calls out; the first winner is called the Swift.
+- **Food gone from the store** in the night. In the morning a few suspect whoever was up then, who is hurt by it. That
+  evening anyone can keep watch at the store; whoever does sees what it was. Otherwise its tracks are found the next
+  morning. Either way those who suspected are ashamed, and the one they suspected says so before everyone.
+- **A storm** now and then fells a stretch of forest near the town: the trees lie on the ground and are cut up in half
+  the time.
 
 ## The Tiiny
 
@@ -856,7 +1260,7 @@ buttons it could not use are not there:
 | | A watching device | With `--open`, and in a container |
 |---|---|---|
 | The town as it happens, every card, the story, Progress, the past, the film, voices | yes | yes |
-| Speed and pause, a question to an inhabitant or to the town, a dream, leading someone, a stranger of your making | no | yes |
+| Speed and pause, a question to an inhabitant or to the town, a dream, a deed, a wish granted, leading someone, a stranger of your making | no | yes |
 | Worlds: making, opening, stopping, removing, bringing in, downloading; who thinks for the town | no | yes |
 | The Tiiny: finding it, logging in, choosing and fetching models; voices and quick nights | no | yes |
 
@@ -1008,6 +1412,7 @@ given them). And any world can be asked about: what its record knows is put into
 |---|---|
 | `tiiny_people.py` | Starts it |
 | `town/engine.py`, `rules.json`, `mapgen.py`, `bots.py` | The world: what exists, what is possible, what a minute changes. No model is asked here |
+| `town/lives.py`, `tales.py`, `places.py` | For worlds made from 8.0 on: ambitions, works of their own and free time; the storyteller and its incidents (`static/js/tales.js` tells them on the page); the four more kinds of place |
 | `town/minds.py` | What the decision model is told and how its odds become a choice; the stand-in minds |
 | `town/society.py`, `memory.py` | Plans, talk, evening thoughts, customs, names, portraits, the chronicle; what bots remember |
 | `town/tiiny.py`, `scheduler.py`, `setup.py` | Talking to the Tiiny, sharing it, getting it ready |
@@ -1017,8 +1422,8 @@ given them). And any world can be asked about: what its record knows is put into
 | `town/known.py` | What the record knows, as sentences, and which of them bear on a question about the town |
 | `static/js/play.js` | Being one of them: the bar of whoever leads an inhabitant, what a click in the picture offers, a talk typed, a word to the assembly, coming as someone new |
 | `town/host.py` | The worlds on this computer: making, opening, backing up |
-| `static/js/watch.js`, `film.js`, `gif.js`, `book.js` | Watch mode, the film of the town so far (and the GIF it can be saved as), the chronicle as a book |
-| `static/js/cards/` | The cards: an inhabitant, a building, a place out on the land, the town (and its Progress tab), the story, the people, the Tiiny, settings |
+| `static/js/watch.js`, `film.js`, `gif.js`, `book.js`, `cards/away.js` | Watch mode (and the tour of what happened while you were away), the film of the town so far (and the GIF it can be saved as), the chronicle as a book, what happened while you were away |
+| `static/js/cards/` | The cards: an inhabitant, a building, a place out on the land, the town (and its Progress, Sky and Ours tabs), the story, the people, the Tiiny, settings |
 | `town/net.py` | The page on the network: which requests are meant for this computer, who counts as this computer, under which addresses others find it |
 | `Dockerfile`, `compose.yaml`, `docker/start.py` | The container: what the image holds, how it is started, and the entry script that chooses whose files the town's are |
 | `town/server.py`, `static/` | The page. `static/sheet.html` shows every building, tree and creature the town is drawn from, in every season; `/?season=winter&sky=snow` shows a town under any sky |

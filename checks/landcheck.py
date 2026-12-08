@@ -24,7 +24,7 @@ def prepare(name, season, minute, wolves="none"):
     """A town of ten with what a town has, and its three outposts out on the land; everyone at home with nothing to do for a while."""
     data = f"{out}/{name.lower()}"
     shutil.rmtree(data, ignore_errors=True); os.makedirs(data, exist_ok=True)
-    rules = host.rules_for({"bots": 10, "season": season, "weather": "none", "wolves": wolves})
+    rules = host.rules_for({"classic": True, "bots": 10, "season": season, "weather": "none", "wolves": wolves})
     if wolves != "none":
         rules["wolves"]["chance"] = {"shy": 1.0, "bold": 1.0}
     rec, state = record.Record.create(os.path.join(data, f"{name.lower()}.db"), 7, rules, name)

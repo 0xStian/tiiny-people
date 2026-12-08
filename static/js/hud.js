@@ -113,6 +113,7 @@ function dock(worlds) {
   for (const [key, label, ic] of worlds && !onlooker() ? [...DOCK, ['worlds', 'Worlds', 'worlds']] : DOCK) {      // (worlds are opened and closed on the computer that runs them)
     const b = el('button', 'btn', icon(ic, 20), el('span', 'label', label)); b.type = 'button'; b.dataset.card = key; b.title = label;
     if (key === 'tiiny') b.append(el('span', 'pulse'));
+    if (key === 'town') b.append(el('span', 'wishmark', icon('star', 11)));          // shown while someone's wish waits for an answer
     b.onclick = () => bus.emit('card', key);
     box.append(b);
   }
@@ -141,7 +142,7 @@ export function notice({kind = 'info', ic = 'info', text, acts = [], ms = 9000})
 
 /* ---- why the town stands still ---- */
 const WAIT = {locked: 'The Tiiny is locked', unset: 'No Tiiny chosen yet', login: 'This computer isn’t logged in to the Tiiny', off: "The Tiiny isn't answering", busy: 'The Tiiny is busy with something else', loading: "Loading the town's minds", model: 'A model is missing',
-  held: 'The town has let go of the Tiiny', pause: 'Paused', error: 'Something went wrong'};
+  held: 'The town has let go of the Tiiny', pause: 'Paused', error: 'Something went wrong', painting: 'The town is being painted'};
 let waitSig = '';
 function waiting() {
   const S = A.S, show = S.paused && A.live, sig = show ? S.kind + '|' + S.why : '';
@@ -154,15 +155,15 @@ function waiting() {
   if (mine && S.kind === 'pause') { const b = el('button', 'btn go small', icon('play', 14), 'Go on'); b.onclick = () => post('/api/pace', {hold: false}); acts.append(b); }
   if (mine && S.kind === 'locked') { const b = el('button', 'btn go small', icon('unlock', 14), 'Unlock it'); b.title = 'With the key this computer already has'; b.onclick = async () => { b.disabled = true; const r = await post('/api/setup/unlock'); if (r.error) notice({kind: 'abandoned', ic: 'info', text: r.error}); }; acts.append(b); }
   if (mine && ['locked', 'login', 'unset', 'off', 'model'].includes(S.kind) && A.app && A.app.worlds) { const b = el('button', 'btn small', icon('tiiny', 14), S.kind === 'login' ? 'Log in' : S.kind === 'model' ? 'See what is missing' : 'Open Tiiny'); b.onclick = () => openSetup(); acts.append(b); }
-  box.replaceChildren(el('span', 'token', icon(S.kind === 'pause' ? 'pause' : S.kind === 'locked' ? 'lock' : 'wait', 20)),
+  box.replaceChildren(el('span', 'token', icon(S.kind === 'pause' ? 'pause' : S.kind === 'locked' ? 'lock' : S.kind === 'painting' ? 'picture' : 'wait', 20)),
     el('div', '', el('h3', '', WAIT[S.kind] || 'The town stands still'), el('p', 'muted', S.why), acts.children.length ? acts : null));
 }
 
 /* ---- the time ribbon ---- */
 let pins = [], trackSig = '', dragging = false, tipEl = null;
-const PIN = {born: '#3f9a57', died: '#6f665b', built: '#9a6a3f', site: '#f2b53a', custom: '#8a5fc0', abandoned: '#988b78', age: '#e0506e', wall: '#7f8a94', dream: '#e8b83a', feast: '#e07a3a', wolves: '#3f4650', joined: '#2f8f8a', titled: '#c9962a'};
+const PIN = {painted: '#5f8fbf', year_named: '#8a7a5a', calamity: '#c75a2c', burnt: '#8a2f22', founders: '#5a5048', wed: '#e07aa0', born: '#3f9a57', died: '#6f665b', built: '#9a6a3f', site: '#f2b53a', custom: '#8a5fc0', abandoned: '#988b78', age: '#e0506e', wall: '#7f8a94', dream: '#e8b83a', feast: '#e07a3a', wolves: '#3f4650', joined: '#2f8f8a', titled: '#c9962a', deed: '#5aa0d8', elected: '#b07ad8', work: '#e0506e', tale: '#d08a2a'};
 export function setPins(list) { pins = list; trackSig = ''; }
-export function addPin(t, kind) { pins.push([t, kind]); trackSig = ''; }
+export function addPin(t, kind) { pins.push([t, kind]); trackSig = ''; bus.emit('pinned', kind); }      // (a headline: the tab counts those nobody saw)
 function track() {
   const W = A.W, box = $('track'), cv = box.querySelector('canvas'), w = box.clientWidth, h = box.clientHeight;
   const sig = [w, h, W.first, Math.floor(W.last / 30), pins.length].join();
@@ -237,5 +238,16 @@ function ribbonState() {
 }
 
 export function initHud({worlds = false} = {}) { dock(worlds); ribbon(); addEventListener('resize', fitDock); addEventListener('resize', () => { trackSig = ''; if (A.cur) track(); }); }
-export function onFrame() { if (!A.cur) return; badge(A.cur); roster(A.cur); track(); ribbonState(); waiting(); }
+/* A wish waits for an answer: the Town button says so (its Sky tab is where it can be granted). */
+let wishSig = null;
+function wishes(frame) {
+  const n = A.live && frame.watch ? frame.watch.wishes.length : 0;
+  if (n === wishSig) return;
+  wishSig = n;
+  const b = $('dock').querySelector('[data-card="town"]');
+  if (!b) return;
+  b.classList.toggle('wished', n > 0);
+  b.title = n ? `Town · ${n === 1 ? 'a wish waits' : n + ' wishes wait'} for an answer (the Sky tab)` : 'Town';
+}
+export function onFrame() { if (!A.cur) return; badge(A.cur); roster(A.cur); track(); ribbonState(); waiting(); wishes(A.cur); }
 export function onStatus() { if (A.W) { track(); ribbonState(); waiting(); } }

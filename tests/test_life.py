@@ -504,11 +504,12 @@ class Words(WithThoughts):
         town = self.town(arrange=arrange)
         events = self.held(town)
         self.assertEqual([e["k"] for e in events if e["k"] in ("bell", "feast", "assembly", "custom", "dispersed")], ["bell", "feast", "dispersed"])       # no custom is proposed at a feast
-        self.assertEqual([t for _, t in self.loud(events)], ["Eat, all of you, and sing: we have earned this day together."])
+        self.assertEqual([t for _, t in self.loud(events)], ["Eat, all of you, and sing: we have earned this day together.",
+                                                              "We raised our roofs against the rain,\nAnd stood together through the pain."])      # the toast, and a verse for the town's song (engine 28)
         asked = [c["messages"][-1]["content"] for c in self.chats() if "says a few words to everyone" in c["messages"][-1]["content"]][0]
         self.assertIn("It is the harvest feast. The harvest is in, and the store is full for the winter.", asked)
         card = [c for c in story.cards(town.record, 0, town.state["tick"]) if c["kind"] == "feast"][0]
-        self.assertEqual((card["name"], card["ate"], len(card["lines"])), ("the harvest feast", 2 * len(card["there"]), 1))       # two each, also for whoever came late
+        self.assertEqual((card["name"], card["ate"], len(card["lines"])), ("the harvest feast", 2 * len(card["there"]), 2))       # two each, also for whoever came late
         self.assertGreaterEqual(len(card["there"]), 8)
         facts = self.thoughts._day_facts(town.state, town.rules, 2 * host.RULES["season_days"] + 2, {})
         self.assertTrue(any(f.startswith("The town kept the harvest feast: ") and "food from the store and sang" in f for f in facts), facts)

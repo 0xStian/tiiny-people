@@ -22,7 +22,7 @@ if busy or pending:
     sys.exit("the Tiiny is in use: not now")
 data = f"{out}/tw"
 shutil.rmtree(data, ignore_errors=True); os.makedirs(data)
-rules = host.rules_for({"bots": 10, "season": "summer"})
+rules = host.rules_for({"classic": True, "bots": 10, "season": "summer"})
 rec, state = record.Record.create(f"{data}/outward.db", 3, rules, "Outward")
 cx, cy = state["center"]
 t = state["tick"] = rules["day"] * 9 + 420                   # seven in the morning of the tenth day
