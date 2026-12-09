@@ -1340,6 +1340,8 @@ class OnTiiny:
         """What someone sets its heart on, of what it was offered: asked with every one named first once; it is for
         the one its odds draw."""
         bot, kinds = state["bots"][bid], state["wants"][bid]["kinds"]
+        if len(kinds) < 2:
+            return {"bot": bid, "ambition": kinds[0], "odds": {kinds[0]: 1.0}, "model": self.sched.model("decision").split("/")[-1]}
         told = {k: engine.lives.words(state, rules, k, bot) for k in kinds}
         days = max(1, state["tick"] // rules["day"])
         ask = AMBITION.format(name=bot["name"], town=state.get("name") or "the town", days=f"{days} days" if days > 1 else "a day", **botlib.pro(bot))
