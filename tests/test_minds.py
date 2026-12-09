@@ -628,3 +628,23 @@ class TheUsualChatModel(unittest.TestCase):
         fits = {m["id"]: m.get("about", "") for m in s.overview()["fits"]["chat"]}
         self.assertIn("more naturally", fits[large["id"]])
         self.assertIn("1.2 s a line", fits[CHAT])
+
+
+class AmbitionGuard(Base):
+    """When only one ambition kind is offered, the mind takes it without asking the model.
+    The Tiiny rejects a choice with fewer than 2 criteria (HTTP 400). The guard short-circuits
+    before any decision request is sent, so the town does not halt."""
+
+    def test_one_kinds_are_taken_without_asking_the_model(self):
+        # Put exactly one ambition kind on offer for one bot; ask the mind to pick.
+        town = self.town()
+        s = town.state
+        s.setdefault("wants", {})
+        bid = sorted(s["bots"])[0]
+        s["wants"][bid] = {"t": s["tick"], "kinds": ["orchard"]}
+        # No /v1/systemone request was sent to the Tiiny: the guard took the only kind.
+        n_sys = sum(1 for r in self.fake.requests if "/v1/systemone" in r["path"])
+        cmd = town.minds._ambition(s, RULES, bid)
+        self.assertEqual(cmd["ambition"], "orchard")
+        self.assertEqual(cmd["odds"], {"orchard": 1.0})
+        self.assertEqual(sum(1 for r in self.fake.requests if "/v1/systemone" in r["path"]), n_sys)
