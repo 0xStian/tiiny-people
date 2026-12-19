@@ -7,6 +7,16 @@ The first number of a version is a round of work that changed what a town is, th
 a third, where there is one, a fix.
 A world made by any version opens in every later one, and goes on under the newer rules from the moment it is opened.
 
+## [Unreleased]
+
+### Fixed
+
+- A town that had run for a while could stop for good with "The Tiiny answered 400: questions.q0: choice needs
+  2..255 criteria, got 1". Late in a town's life someone may be offered only one ambition in the evening (what they
+  have done is not offered again, the works are at their most, the rest taken by others), and the decision model was
+  still asked to choose among that one. Whoever is offered a single ambition now takes it without asking. A town
+  that stopped this way goes on the moment it is opened again.
+
 ## [8.4] - 2026-12-08
 
 What round 8 had planned for the look of a world and the land and then left out, now in: the light of the hour,

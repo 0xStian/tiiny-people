@@ -326,6 +326,22 @@ class OnTheTiiny(WithThoughts):
         self.assertEqual(engine.digest(rec.latest()), engine.digest(s))
 
 
+class OnlyOneLeft(unittest.TestCase):
+    def test_a_single_offer_is_taken_without_asking_the_tiiny(self):
+        """Late in a town's life only one ambition may be left to offer; a choice of one is no question (the Tiiny
+        answers 400: a choice needs 2..255 criteria)."""
+        s, rules, _ = founded(43)
+        bid = sorted(s["bots"])[0]
+        kind = sorted(rules["lives"]["ambitions"]["kinds"])[0]
+        s["wants"] = {bid: {"t": s["tick"], "kinds": [kind]}}
+
+        class NoAsking:
+            def decide(self, *a, **k):
+                raise AssertionError("asked the Tiiny a choice of one")
+
+        self.assertEqual(minds.OnTiiny(NoAsking(), seed=43)._ambition(s, rules, bid), {"bot": bid, "ambition": kind})
+
+
 class Seen(unittest.TestCase):
     def test_the_page_and_the_story_are_told(self):
         rules = land_rules(41, "lakeside")
