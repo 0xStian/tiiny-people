@@ -15,11 +15,12 @@ the program again did not help. A town that stopped that way goes on where it st
 ### Fixed
 
 - **The town that stopped for good** ([issue 1](https://github.com/0xStian/tiiny-people/issues/1), in every version
-  since 8.1). After two weeks or more, a single ambition is now and then all that is left to offer someone in the
-  evening. The town asked the Tiiny to choose among that one, the Tiiny refuses a choice of one, and the same question
-  was asked again every two seconds while the town stood still. Where there is one thing to choose, it is now taken
-  without a question: an ambition, a place to settle, a custom to propose. (In a town whose inhabitants only choose and
-  do not speak, an evening with a single custom on offer used to pass without a proposal.)
+  since 8.1). In the evening a few inhabitants are offered ambitions to choose from. From about the third week on, a
+  single one is often all that is left: in eight test towns, 17 of the 26 offers between day 21 and day 31. The town
+  asked the Tiiny to choose among that one, the Tiiny refuses a choice of one, and the same question was asked again
+  every two seconds while the town stood still. So sooner or later this met nearly every town. Where there is one thing
+  to choose, it is now taken without a question: an ambition, a place to settle, a custom to propose. (In a town whose
+  inhabitants only choose and do not speak, an evening with a single custom on offer used to pass without a proposal.)
 - **No refused question holds a town for good any more.** What the whole town waits for (where the founders settle,
   what someone sets its heart on, what is bought from a peddler, the trade of a young one who comes of age, whether a
   stranger may stay) is asked three times when the Tiiny answers with an error. Then it is settled by who the
