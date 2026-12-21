@@ -455,6 +455,21 @@ class Told(WithThoughts):
         sang = [c for c in cards if c["kind"] == "incident" and c["tale"] == "bard" and c["what"] == "sang"]
         self.assertTrue(sang and sang[0].get("words"))
 
+    def test_a_ware_the_tiiny_never_chooses_is_chosen_by_nature(self):
+        s, rules = town()
+        at(s, rules, 4, 8)
+        tales.begin(s, rules, "peddler", [])
+        for _ in range(6 * 60):
+            if s["tales"]["asks"]:
+                break
+            turn(s, rules)
+        ask = copy.deepcopy(s["tales"]["asks"][0])
+        self.assertGreater(len(ask["of"]), 1)
+        cmds = [c for c in self.always_refused(minds.OnTiiny(self.sched, seed=43), s, rules, "has come to the store with wares from far away") if "tale" in c]
+        self.assertEqual(cmds, [{"tale": ask["id"], "pick": tales.by_nature(s, rules, ask)}])
+        engine.command(s, rules, cmds[0])
+        self.assertFalse(s["tales"]["asks"])                                             # (it is settled, and nobody is asked again)
+
 
 if __name__ == "__main__":
     unittest.main()

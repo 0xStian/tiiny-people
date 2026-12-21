@@ -326,6 +326,68 @@ class OnTheTiiny(WithThoughts):
         self.assertEqual(engine.digest(rec.latest()), engine.digest(s))
 
 
+class OneLeft(WithThoughts):
+    """Sooner or later someone is offered a single ambition. Asked to choose among that one, the Tiiny
+    answered 400, the same question was asked again every two seconds, and the town stood still for good (issue 1)."""
+    def stuck(self, *kinds):
+        """A town at the minute after the evening's offers, with one of its people offered just these."""
+        s, rules, _ = founded(43)
+        ready(s, rules)
+        at(s, rules, 16, 19, 1)
+        rec, s2 = record.Record.create(os.path.join(self.dir.name, "x.db"), 43, rules, "T")
+        self.addCleanup(rec.close)
+        s2.clear()
+        s2.update(copy.deepcopy(s))
+        bid = sorted(s2["bots"])[0]
+        s2["wants"] = {bid: {"t": s2["tick"], "kinds": list(kinds)}}
+        rec._snapshot(s2)
+        self.thoughts = society.Thoughts(self.sched, rec, seed=43, sync=True)
+        self.addCleanup(self.thoughts.stop)
+        return runner.Town(rec, s2, minds.OnTiiny(self.sched, seed=43, thoughts=self.thoughts)), bid
+
+    def heart(self):
+        return [r for r in self.fake.asked("/v1/systemone") if "heart on, for the days to come" in json.dumps(r["body"]["questions"])]
+
+    def test_it_is_taken_without_a_question_and_the_town_goes_on(self):
+        town, bid = self.stuck("bench")
+        t = town.state["tick"]
+        got = [e for _ in range(5) for e in town.turn()]
+        self.assertEqual(town.state["tick"], t + 5)
+        chosen = [e for e in got if e["k"] == "ambition" and e["what"] == "chosen"]
+        self.assertEqual([(e["bot"], e["kind"]) for e in chosen], [(bid, "bench")])
+        self.assertNotIn("model", chosen[0])                               # (no model chose it, and none is named for it)
+        self.assertFalse(self.heart())
+        self.assertEqual(town.state["bots"][bid]["ambition"]["kind"], "bench")
+
+    def test_a_question_the_tiiny_always_refuses_does_not_hold_the_town_for_good(self):
+        town, bid = self.stuck("bench", "garden", "hut")
+        self.fake.refuses = "heart on, for the days to come"
+        t = town.state["tick"]
+        for _ in range(minds.OnTiiny.GIVE_UP - 1):                         # it says what is wrong, and asks again ...
+            e = self.why(town.turn)
+            self.assertEqual((e.kind, town.state["tick"]), ("error", t))
+        got = town.turn()                                                  # ... and then settles it as a town without a Tiiny does
+        self.assertEqual(town.state["tick"], t + 1)
+        chosen = [e for e in got if e["k"] == "ambition" and e["what"] == "chosen"]
+        self.assertEqual([e["bot"] for e in chosen], [bid])
+        self.assertIn(chosen[0]["kind"], ("bench", "garden", "hut"))
+        self.assertNotIn("model", chosen[0])
+        self.assertEqual(len(self.heart()), minds.OnTiiny.GIVE_UP)
+        self.assertEqual(engine.digest(town.record.latest()), engine.digest(town.state))      # (and the past plays again as it was)
+
+    def test_a_tiiny_that_is_away_is_waited_for_however_long_it_takes(self):
+        town, bid = self.stuck("bench", "garden", "hut")
+        self.fake.locked = True
+        for _ in range(3 * minds.OnTiiny.GIVE_UP):                         # (locked, off or busy with another app: that passes, and nothing is settled without it)
+            self.clock.t += 60
+            self.assertEqual(self.why(town.turn).kind, "locked")
+        self.fake.locked = False
+        self.clock.t += 60
+        got = town.turn()
+        chosen = [e for e in got if e["k"] == "ambition" and e["what"] == "chosen"]
+        self.assertEqual([(e["bot"], e.get("model")) for e in chosen], [(bid, "KnowLine-4B-Gen5.5")])
+
+
 class Seen(unittest.TestCase):
     def test_the_page_and_the_story_are_told(self):
         rules = land_rules(41, "lakeside")

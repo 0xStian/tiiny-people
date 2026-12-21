@@ -815,6 +815,16 @@ class Words(WithThoughts):
         self.assertEqual(len(asked), 10)
         self.assertEqual(kinds(engine.command(s, rules, cmds[0]), "turned")[0]["no"], 10)
 
+    def test_a_stranger_the_tiiny_never_answers_for_is_answered_by_who_they_are(self):
+        s, rules, g = waiting(welcome=5.0)                       # a town that takes everyone in
+        sched = __import__("town.scheduler", fromlist=["x"]).Scheduler(self.dev, roles=("decision",), clock=self.clock)
+        self.fake.lean = {"attend": 400}
+        assembled(s, rules)
+        steps(s, rules, minds.ADMIT_AFTER)
+        cmds = [c for c in self.always_refused(minds.OnTiiny(sched, seed=1), s, rules, "asks at the assembly whether") if "admit" in c]
+        self.assertEqual([(c["admit"], len(c["yes"]), c["no"], "model" in c) for c in cmds], [(g["id"], 10, [], False)])
+        self.assertEqual(kinds(engine.command(s, rules, cmds[0]), "joined")[0]["yes"], 10)
+
 
 class Told(unittest.TestCase):
     """What the story and the page are given of it."""

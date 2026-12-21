@@ -223,12 +223,10 @@ class Scripted:
     def pending(self, state, rules) -> list:
         out = []
         if state.get("arriving"):                     # the founders choose where to settle, each by its nature
-            votes = engine.settle_votes(state, rules)
-            return [{"settle": founding(votes, len(state["arriving"]["sites"])), "votes": votes}]
+            return [settled_by_nature(state, rules)]
         meet = state.get("assembly")
         if meet and meet["open"] and meet.get("stranger") and state["tick"] - meet["open"] >= ADMIT_AFTER:      # a stranger asks to stay: those who stand there answer by who they are
-            yes, no = engine.welcome(state, rules, [k for k in sorted(state["bots"]) if engine.attending(state, state["bots"][k])])
-            out.append({"admit": meet["stranger"], "yes": yes, "no": no})
+            out.append(admitted_by_nature(state, rules))
         out += dog_named(state, rules)
         for bid in sorted(state.get("wants") or {}):       # (lives of their own) whoever was offered ambitions this evening sets its heart on one, by its nature
             out.append({"bot": bid, "ambition": ambition_by_nature(state, rules, bid)})
@@ -886,6 +884,18 @@ def ambition_by_nature(state, rules, bid: str) -> str:
     return kinds[0] if x < 0.6 or len(kinds) == 1 else kinds[1] if x < 0.85 or len(kinds) == 2 else kinds[2]
 
 
+def settled_by_nature(state, rules) -> dict:
+    """The founders choose where to settle, each by its nature: the command."""
+    votes = engine.settle_votes(state, rules)
+    return {"settle": founding(votes, len(state["arriving"]["sites"])), "votes": votes}
+
+
+def admitted_by_nature(state, rules) -> dict:
+    """A stranger asks to stay, and those who stand at the assembly answer by who they are: the command."""
+    yes, no = engine.welcome(state, rules, [k for k in sorted(state["bots"]) if engine.attending(state, state["bots"][k])])
+    return {"admit": state["assembly"]["stranger"], "yes": yes, "no": no}
+
+
 def founding(votes: dict, n: int):
     """The place most founders are for (ties to the one named first): its number."""
     counts = [sum(1 for v in votes.values() if v == i) for i in range(n)]
@@ -1035,7 +1045,7 @@ class OnTiiny:
     `thoughts` (society.Thoughts) adds what the chat model writes: plans, talk, reflections; without it the bots
     choose from moment to moment."""
 
-    GIVE_UP = 3      # after this many answers without odds for one bot, it does nothing for a while and the town goes on
+    GIVE_UP = 3      # after this many answers without odds for one bot, it does nothing for a while and the town goes on (and what the whole town waits for is settled without the Tiiny: _answered)
     AT_ONCE = 2      # choices that are being made beside the world at the same time: two requests on their way to the Tiiny are answered the sooner (scheduler.AT_ONCE)
     PATIENCE = 10.0  # seconds: whoever has waited this long for its choice, the world waits with (see `pending`)
     beside = True    # choices can be made beside the world (whoever turns the world may give `pending` a moment `until`)
@@ -1075,6 +1085,23 @@ class OnTiiny:
         if not odds:
             raise Unavailable("The decision model answered without odds.", "error")
         return odds
+
+    def _answered(self, key: str, ask, by_nature):
+        """What comes of a question the whole town waits for (`ask`). A Tiiny that is off, locked, busy or loading is
+        waited for, however long it takes: that passes. An answer that is an error need not pass: the same question
+        was asked again every two seconds, also after a restart, and the town stood still for good (issue 1). So
+        after GIVE_UP of those it is settled as in a town without a Tiiny (`by_nature`), and the town goes on."""
+        try:
+            cmd = ask()
+        except Unavailable as e:
+            if e.kind != "error":
+                raise
+            self._failed[key] = self._failed.get(key, 0) + 1
+            if self._failed[key] < self.GIVE_UP:
+                raise
+            cmd = by_nature()
+        self._failed.pop(key, None)
+        return cmd
 
     def choose(self, state, rules, bid) -> dict:
         """Ask the model what this bot does next; returns the command."""
@@ -1149,15 +1176,17 @@ class OnTiiny:
                 raise Unavailable(f"{self.thoughts.painting['name']} is painting the town on the Tiiny…", "painting")
         if state.get("arriving") and (tick, "settle") not in self._made:      # the founders choose where to settle: each is asked, and the world waits
             self.sched.ready()
-            self._made[(tick, "settle")] = self._settle(state, rules)
+            self._made[(tick, "settle")] = self._answered("settle", lambda: self._settle(state, rules), lambda: settled_by_nature(state, rules))
         for bid in sorted(state.get("wants") or {}):          # (lives of their own) whoever was offered ambitions this evening: asked which it sets its heart on
             if (tick, "ambition:" + bid) not in self._made and bid in state["bots"]:
                 self.sched.ready()
-                self._made[(tick, "ambition:" + bid)] = self._ambition(state, rules, bid)
+                self._made[(tick, "ambition:" + bid)] = self._answered("ambition:" + bid, lambda: self._ambition(state, rules, bid),
+                                                                       lambda: {"bot": bid, "ambition": ambition_by_nature(state, rules, bid)})
         for ask in list((state.get("tales") or {}).get("asks") or ()):      # (something happens every day) what is decided for the town: whoever decides is asked
             if (tick, "tale:" + ask["id"]) not in self._made and ask["bot"] in state["bots"]:
                 self.sched.ready()
-                self._made[(tick, "tale:" + ask["id"])] = self._tale(state, rules, ask)
+                self._made[(tick, "tale:" + ask["id"])] = self._answered("tale:" + ask["id"], lambda: self._tale(state, rules, ask),
+                                                                         lambda: {"tale": ask["id"], "pick": engine.tales.by_nature(state, rules, ask)})
         mine = engine.led(state)                     # whoever watches the town chooses for this one: the model is not asked
         need = [bid for bid in sorted(state["bots"]) if engine.free(state["bots"][bid]) and (tick, bid) not in self._made and bid != mine]
         if need or self.sched.held or self.sched.eager:      # told to let go: the world stands still at once, not at the next choice;
@@ -1179,7 +1208,8 @@ class OnTiiny:
                 self._made[(tick, bid)] = {"bot": bid, "intent": "idle", "why": "no answer from the decision model"}
         for bid in of_age(state, rules):           # whoever came of age this morning takes up a trade: the decision model chooses, from what the town offers
             if (tick, "trade:" + bid) not in self._made:
-                self._made[(tick, "trade:" + bid)] = self._trade(state, rules, bid)
+                self._made[(tick, "trade:" + bid)] = self._answered("trade:" + bid, lambda: self._trade(state, rules, bid),
+                                                                    lambda: {"bot": bid, "trade": engine.trade_for(state, rules, state["bots"][bid])})
         year = engine.year_due(state, rules)       # a year has ended: the chronicler names it; where nobody writes, or no name has come by half a day on, it is named after what the town remembers of it
         if year is not None and (tick, "year") not in self._made and (not self.thoughts or tick - (year + 1) * engine.year_days(rules) * rules["day"] >= rules["day"] // 2):
             self._made[(tick, "year")] = {"year": year, "name": engine.year_name(state, rules, year)}
@@ -1187,7 +1217,8 @@ class OnTiiny:
             for cmd in dog_named(state, rules):
                 self._made[(tick, "dog")] = cmd
         if not self.thoughts and (tick, "") not in self._made:          # a town that only chooses still answers a stranger who asks to stay: each of those who stand there is asked
-            asked = self._admit(state, rules) or self._elect(state, rules) or self._propose(state, rules)
+            asked = (self._answered("admit", lambda: self._admit(state, rules), lambda: admitted_by_nature(state, rules))
+                     or self._elect(state, rules) or self._propose(state, rules))
             if asked:
                 self._made[(tick, "")] = asked
         return self._words + [self._made[k] for k in sorted(self._made)]
@@ -1308,7 +1339,7 @@ class OnTiiny:
             who = own
             on = engine.offers(state, rules, who["id"])
         name, pro = who["name"], botlib.pro(who)
-        if on[0].get("first") and len(on) == 1:
+        if len(on) == 1:                   # (the only one on offer: nothing to choose)
             pick = on[0]
         else:                              # (of several great works, or of several customs, the proposer chooses)
             odds = self._ask(situation(state, rules, who["id"], self._lately(state, rules, who["id"])), WHICH_CUSTOM.format(name=name, **pro),
@@ -1340,6 +1371,8 @@ class OnTiiny:
         """What someone sets its heart on, of what it was offered: asked with every one named first once; it is for
         the one its odds draw."""
         bot, kinds = state["bots"][bid], state["wants"][bid]["kinds"]
+        if len(kinds) < 2:                 # (sooner or later one is all that is left to offer: it is taken, and nobody is asked)
+            return {"bot": bid, "ambition": kinds[0]}
         told = {k: engine.lives.words(state, rules, k, bot) for k in kinds}
         days = max(1, state["tick"] // rules["day"])
         ask = AMBITION.format(name=bot["name"], town=state.get("name") or "the town", days=f"{days} days" if days > 1 else "a day", **botlib.pro(bot))
@@ -1364,6 +1397,8 @@ class OnTiiny:
         """Where the founders settle: each of them is asked which of the places it wants (the places named in both
         orders), and each is for the one its odds draw; the place most are for is where the town stands."""
         arr = state["arriving"]
+        if len(arr["sites"]) < 2:          # (a land with a single place to settle: nothing to choose)
+            return settled_by_nature(state, rules)
         told = {f"s{i + 1}": s["why"] for i, s in enumerate(arr["sites"])}
         votes = {}
         for bid in sorted(state["bots"], key=lambda k: int(k[1:])):

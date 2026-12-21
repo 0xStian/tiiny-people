@@ -7,6 +7,32 @@ The first number of a version is a round of work that changed what a town is, th
 a third, where there is one, a fix.
 A world made by any version opens in every later one, and goes on under the newer rules from the moment it is opened.
 
+## [8.4.1] - 2026-12-21
+
+A town could stand still for good with "The Tiiny answered 400: … choice needs 2..255 criteria, got 1", and starting
+the program again did not help. A town that stopped that way goes on where it stood as soon as this version opens it.
+
+### Fixed
+
+- **The town that stopped for good** ([issue 1](https://github.com/0xStian/tiiny-people/issues/1), in every version
+  since 8.1). After two weeks or more, a single ambition is now and then all that is left to offer someone in the
+  evening. The town asked the Tiiny to choose among that one, the Tiiny refuses a choice of one, and the same question
+  was asked again every two seconds while the town stood still. Where there is one thing to choose, it is now taken
+  without a question: an ambition, a place to settle, a custom to propose. (In a town whose inhabitants only choose and
+  do not speak, an evening with a single custom on offer used to pass without a proposal.)
+- **No refused question holds a town for good any more.** What the whole town waits for (where the founders settle,
+  what someone sets its heart on, what is bought from a peddler, the trade of a young one who comes of age, whether a
+  stranger may stay) is asked three times when the Tiiny answers with an error. Then it is settled by who the
+  inhabitants are, as in a town without a Tiiny, and the town goes on. A Tiiny that is off, locked, loading or busy
+  with another app is waited for, as before.
+
+### Tests
+
+- The stand-in Tiiny refuses a choice of one, as the real one does. It used to answer it, which is why no test saw this.
+- `checks/setupcheck.py` failed on lands where the founders walk far to their place: it now waits until they are there.
+
+Thanks to DocHogan, who found this and tracked down the cause, and to DocHogan and DNSGeek, who each sent a fix.
+
 ## [8.4] - 2026-12-08
 
 What round 8 had planned for the look of a world and the land and then left out, now in: the light of the hour,

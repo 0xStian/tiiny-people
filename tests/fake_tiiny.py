@@ -42,6 +42,20 @@ def odds_for(state: str, labels: list, lean: dict) -> dict:
     return {k: v / total for k, v in w.items()}
 
 
+def refused(questions: dict, words: str = "") -> str:
+    """What the real one says when it refuses a request for decisions, as far as that is known ("" when it answers):
+    a choice of one, above all. This stand-in used to answer those, and so no test saw what stopped towns for good on
+    a Tiiny (issue 1). `words`: a question that holds these is refused as well (a refusal nobody has thought of)."""
+    if len(questions) > 64:
+        return "at most 64 are supported"
+    for qid, q in questions.items():
+        if q["type"] == "choice" and not 2 <= len(q["criteria"]) <= 255:
+            return f"questions.{qid}: choice needs 2..255 criteria, got {len(q['criteria'])}"
+        if words and words in q.get("instructions", ""):
+            return f"questions.{qid}: refused by the test"
+    return ""
+
+
 TALKS = (   # for a stand-in that is to keep a town talking (`vary`): a real model writes something new each time, and a town refuses what was said before
     ("The berries by the grey rocks are ripe.", "Then I take a basket there at noon.", "One will pick berries at noon."),
     ("A heron stood in the reeds this morning.", "It comes whenever the mist lifts.", "They watched for the heron."),
@@ -256,6 +270,7 @@ class FakeTiiny:
         self.locked, self.busy, self.load_time = False, [], 0.0
         self.vary, self.turn = False, 0          # vary: a talk is another exchange each time (for a town that is to keep talking)
         self.lean, self.yes, self.no_odds, self.as_list = {}, 0.8, False, False
+        self.refuses = ""                  # a decision question that holds these words is refused (a 400), however often it is asked
         self.say = None                    # set to make the chat model write this, whatever it is asked
         self.newer, self.system = False, "0.0.0"    # newer: it answers like a Tiiny since TiinyOS 0.1.56 (it no longer says its name and version itself); system: its version
         self.names = []                    # names it gives to what was built, one after the other (then the usual one)
@@ -497,6 +512,9 @@ class FakeTiiny:
             if path == "/v1/embeddings":
                 texts = body["input"] if isinstance(body["input"], list) else [body["input"]]
                 return 200, {"data": [{"index": i, "embedding": vector(t)} for i, t in enumerate(texts)]}
+            wrong = refused(body["questions"], self.refuses)
+            if wrong:                      # (one bad question, and none of the request is answered: as on the device)
+                return 400, {"error": {"message": wrong}}
             answers = {}
             for qid, q in body["questions"].items():
                 if self.no_odds:

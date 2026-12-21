@@ -1185,6 +1185,10 @@ and goes on by itself when
 - one of its models was unloaded (someone needed the room: it waits two minutes, then loads it again if it fits);
 - you pressed **Let go of the Tiiny**: its models are unloaded at once, until you press **Resume**.
 
+A question the Tiiny answers with an error is asked three times. Then the town goes on without the answer: an
+inhabitant does nothing for a while, and what the whole town waits for (a trade, a stranger who asks to stay …) is
+settled by who its people are, as in a town without a Tiiny.
+
 It never unloads a model it didn't load, and not one of its own while another app is working with it: stopping waits
 a few seconds for that app, and otherwise leaves the model loaded and says so. Its requests carry the name
 "Tiiny People", so the Tiiny's own statistics show the town as its own row. (Until version 6.0 the name was

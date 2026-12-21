@@ -207,6 +207,22 @@ class OnTheTiiny(WithThoughts):
         orders = [list(body["questions"][q]["criteria"]) for q in sorted(body["questions"])]
         self.assertEqual(orders, [["s1", "s2", "s3"], ["s2", "s3", "s1"], ["s3", "s1", "s2"]])
 
+    def test_founders_the_tiiny_never_answers_choose_by_their_nature(self):
+        rules = land_rules(21)
+        s = engine.new_world(21, rules, "T")
+        cmds = self.always_refused(minds.OnTiiny(self.sched, seed=21), s, rules, "looking for a place to settle")
+        self.assertEqual(cmds, minds.Scripted(21).pending(s, rules))                     # (as in a town without a Tiiny)
+        self.assertEqual([e["k"] for e in engine.command(s, rules, cmds[0])], ["founded"])
+
+    def test_a_single_place_to_settle_is_no_question(self):
+        rules = land_rules(21)
+        s = engine.new_world(21, rules, "T")
+        del s["arriving"]["sites"][1:]
+        cmds = minds.OnTiiny(self.sched, seed=21).pending(s, rules)
+        self.assertEqual(cmds, [{"settle": 0, "votes": {b: 0 for b in s["bots"]}}])
+        self.assertFalse(self.fake.asked("/v1/systemone"))
+        self.assertEqual([e["k"] for e in engine.command(s, rules, cmds[0])], ["founded"])
+
 
 class Places(unittest.TestCase):
     def setUp(self):

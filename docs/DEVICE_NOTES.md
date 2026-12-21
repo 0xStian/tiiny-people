@@ -51,7 +51,9 @@ since its version 1.4.1. **Tiiny People's own code for this has only ever run ag
 - **Decisions:** `POST /v1/systemone` on a "Text Classification" model such as KnowLine-4B. You send a state (text)
   and questions; it answers with a probability for every possible answer in one pass, without writing text. Kinds of
   question: `noul` (yes or no), `choice` (one of several labels, each with a description), `score` (a scale). About
-  0.2 s for one question, 7.6 s for the most it takes (64).
+  0.2 s for one question, 7.6 s for the most it takes (64). **A `choice` needs 2 to 255 labels:** over one with a
+  single label the Tiiny refuses the whole request (400, "choice needs 2..255 criteria, got 1"). That stopped towns of
+  8.1 to 8.4 for good; since 8.4.1 a question with one possible answer is never sent (`scheduler.Scheduler.decide`).
 - **Embeddings:** `POST /v1/embeddings`; about 0.2 s, even while a chat model is writing.
 - **Different models work at the same time** but share the NPU: two chat models writing at once each took about
   twice as long.

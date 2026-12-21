@@ -357,6 +357,12 @@ class Scheduler:
                 pass
 
     def decide(self, state: str, questions: dict, timeout=60, purpose="choice", bot="") -> dict:
+        # A choice of one is no question. The Tiiny refuses it, and with it everything else in the same request (400:
+        # "choice needs 2..255 criteria, got 1"), so it is never sent: what would be answered is known.
+        known = {qid: {label: 1.0 for label in q["criteria"]} for qid, q in questions.items() if q["type"] == "choice" and len(q["criteria"]) < 2}
+        questions = {qid: q for qid, q in questions.items() if qid not in known}
+        if not questions:
+            return known
         mid = self.model("decision")
         with self.ask["decision"]:
             t0 = self.clock()
@@ -372,7 +378,7 @@ class Scheduler:
                 self.stats["decision_s"] += took
         asked = state + "".join(f"\n\n{q.get('instructions', '')}" + "".join(f"\n  - {text}" for text in (q.get("criteria") or {}).values()) for q in questions.values())
         self._note("decision", mid, purpose, bot, took, read, 0, asked, json.dumps(out, separators=(",", ":")))
-        return out
+        return dict(out, **known)
 
     def chat(self, system: str, user: str, max_tokens=60, thinking=False, purpose="", bot="", on_text=None, stop=None, cool=None) -> str:
         """`on_text`: called with each piece of the answer as it is written. `stop`: where the model is to stop writing

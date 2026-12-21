@@ -41,6 +41,15 @@ class Base(unittest.TestCase):
     def stops(self):
         return [r["path"] for r in self.fake.requests if r["path"].endswith("/stop")]
 
+    def always_refused(self, mind, state, rules, words):
+        """What `mind` decides when the Tiiny refuses the question that holds `words` every time it is asked: the world
+        is told what is wrong and waits, GIVE_UP - 1 times, and then it is decided without the Tiiny."""
+        self.fake.refuses = words
+        for _ in range(minds.OnTiiny.GIVE_UP - 1):
+            e = self.why(lambda: mind.pending(state, rules))
+            self.assertEqual((e.kind, "refused by the test" in str(e)), ("error", True), e)
+        return mind.pending(state, rules)
+
 
 class Choices(Base):
     def test_every_choice_is_asked_of_the_tiiny_under_the_towns_name(self):
@@ -169,6 +178,30 @@ class Choices(Base):
             town.turn()
         self.assertEqual(len(town.record.events(0, 10 ** 9, kinds=["born"])), 1)
         self.assertEqual(engine.digest(town.record.latest()), engine.digest(s))
+
+
+class ChoiceOfOne(Base):
+    """A choice of one is no question: the Tiiny refuses it ("choice needs 2..255 criteria, got 1"), and what it
+    would answer is known."""
+    def test_it_is_never_sent_and_its_answer_is_known(self):
+        one = {"type": "choice", "instructions": "Which?", "criteria": {"stay": "stay here"}}
+        self.assertEqual(self.sched.decide("Mira stands by the fire.", {"q": one}), {"q": {"stay": 1.0}})
+        self.assertFalse(self.fake.asked("/v1/systemone"))
+        self.assertEqual(self.sched.status()["decisions"], 0)              # (nobody was asked: nothing to count)
+
+    def test_what_is_asked_beside_it_still_is(self):
+        one = {"type": "choice", "instructions": "Which?", "criteria": {"stay": "stay here"}}
+        two = {"type": "choice", "instructions": "Which?", "criteria": {"stay": "stay here", "go": "go home"}}
+        got = self.sched.decide("Mira stands by the fire.", {"a": one, "b": two, "c": {"type": "noul", "instructions": "Is she glad?"}})
+        self.assertEqual(got["a"], {"stay": 1.0})
+        self.assertEqual((sorted(got["b"]), sorted(got["c"])), (["go", "stay"], ["no", "yes"]))
+        asked = self.fake.asked("/v1/systemone")
+        self.assertEqual([sorted(r["body"]["questions"]) for r in asked], [["b", "c"]])
+
+    def test_the_stand_in_refuses_one_as_the_real_one_does(self):
+        one = {"q0": {"type": "choice", "instructions": "Which?", "criteria": {"stay": "stay here"}}}
+        e = self.why(lambda: self.dev.decide(DECISION, "Mira stands by the fire.", one))
+        self.assertEqual((str(e), e.kind), ("The Tiiny answered 400: questions.q0: choice needs 2..255 criteria, got 1", "error"))
 
 
 class Sharing(Base):

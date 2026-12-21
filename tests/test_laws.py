@@ -3,6 +3,7 @@ turns, no work after dark, a tree planted for every one felled, a feast at every
 on; and how the town looks: its doors, lanterns, flowers, a flag). At the assembly the world offers a few that fit,
 the proposer chooses, the town votes; and a custom it has kept for some days can be put to the vote again."""
 import json, os, tempfile, threading, unittest
+from unittest import mock
 from town import bots as botlib
 from town import engine, host, minds, record, runner, server, society, story
 from tests.test_growth import still, world, stands, flat, village, do, kinds, ids, RULES
@@ -772,6 +773,20 @@ class Words(WithThoughts):
         self.assertEqual(e["yes"] + e["no"], len(kinds(events, "assembly")[0]["there"]))
         self.assertFalse(self.chats())                                          # no words were written for it
         self.assertEqual(server.frame(state, RULES)["laws"], {"flag": colour})
+
+    def test_a_single_custom_on_offer_is_proposed_without_a_question(self):
+        self.fake.lean = {"attend": 400}
+        rec, state = record.Record.create(os.path.join(self.dir.name, "one.db"), 4, RULES)
+        self.addCleanup(rec.close)
+        self.at_evening(state, "flag")
+        rec._snapshot(state)
+        town, offers = runner.Town(rec, state, minds.OnTiiny(self.sched, seed=4)), engine.offers
+        with mock.patch.object(engine, "offers", lambda *a: [o for o in offers(*a) if o["id"] == "flag"]):
+            events = self.held(town)
+        self.assertEqual([e["law"] for e in kinds(events, "custom")], ["flag"])      # (asked to choose among one, the Tiiny answered 400, and nothing was proposed that evening)
+        asked = [q for r in self.fake.asked("/v1/systemone") for q in r["body"]["questions"].values()]
+        self.assertFalse([q for q in asked if "may propose a custom" in q["instructions"]])
+        self.assertTrue([q for q in asked if "Does" in q["instructions"] and "agree" in q["instructions"]])      # the others are still asked what they think of it
 
 
 class Before(unittest.TestCase):

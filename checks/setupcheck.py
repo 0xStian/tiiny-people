@@ -84,7 +84,7 @@ try:
         pg.click("text=Create this world"); pg.wait_for_timeout(9000)
         check("the town loads its three models by itself", len(fake.running) == 3, str(fake.running))
         fake.locked = True
-        try: pg.wait_for_selector("#wait:not([hidden])", timeout=60000)      # it notices when it next needs the Tiiny
+        try: pg.wait_for_selector("#wait:not([hidden])", timeout=200000)     # it notices when it next needs the Tiiny (on some lands its founders walk for 50 minutes and more before anyone has a choice to make)
         except Exception: pass
         pg.wait_for_timeout(600)
         check("when the Tiiny locks, the town says so and offers to unlock it", "The Tiiny is locked" in txt("#wait") and pg.locator("#wait .btn:has-text('Unlock it')").count() == 1, txt("#wait"))

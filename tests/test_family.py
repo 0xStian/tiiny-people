@@ -270,6 +270,15 @@ class InWords(WithThoughts):
             wed = [r["body"] for r in self.fake.asked("/v1/systemone") if "to share a roof from now on as a pair" in json.dumps(r["body"]["questions"])]
             self.assertTrue(wed and wed[-1]["questions"]["q"]["type"] == "noul")
 
+    def test_a_trade_the_tiiny_never_chooses_is_the_one_practised_most(self):
+        s, rules, kid = ComingOfAge.young(self)
+        to(s, rules, 0, s["tick"] // DAY + 1)
+        engine.step(s, rules)
+        to(s, rules, 61)
+        cmds = [c for c in self.always_refused(minds.OnTiiny(self.sched, seed=4), s, rules, "has come of age today") if "trade" in c]
+        self.assertEqual(cmds, [{"bot": "b5", "trade": "farm"}])
+        self.assertEqual([e["k"] for e in engine.command(s, rules, cmds[0])], ["of_age"])
+
 
 if __name__ == "__main__":
     unittest.main()
